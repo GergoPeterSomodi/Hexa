@@ -82,18 +82,22 @@ func _army(hex: Vector2i, count: int = 1, kind: int = 0) -> Army:
 	return ArmyFixture.army(_g, SEAT, hex, kind, count)
 
 
+## The seat's companies: in its armies and in its queue (RQ6: a raise queues the company; the muster step makes it stand).
 func _companies() -> int:
-	var n := 0
+	var n := Recruiting.of_country(_g, SEAT).size()
 	for a: Army in AiKnow.own_armies(_g, SEAT):
 		n += a.units.size()
 	return n
 
 
+## The kinds of the seat's companies, in its armies and then in its queue.
 func _kinds_raised() -> Array[int]:
 	var out: Array[int] = []
 	for a: Army in AiKnow.own_armies(_g, SEAT):
 		for u: Unit in a.units:
 			out.append(u.kind)
+	for m: Muster in Recruiting.of_country(_g, SEAT):
+		out.append(m.kind)
 	return out
 
 
@@ -245,7 +249,8 @@ func test_no_raise_once_the_men_reach_the_goal() -> void:
 	b.army_room = 100000
 	_forces(b)
 	assert_eq(_companies(), 1, "one company of 500 men reaches a goal of 500")
-	assert_eq(AiKnow.men(_g, SEAT), 500)
+	assert_eq([AiKnow.men(_g, SEAT), int(AiKnow.queued(_g, SEAT)["men"])], [0, 500],
+		"the queued company counts toward the goal (RQ6): a second is not queued")
 
 
 # ----- raising: the kinds and the places -------------------------------------------------------------------------------------
@@ -337,7 +342,11 @@ func test_p_a_place_whose_check_refuses_moves_to_the_next() -> void:
 	b.goal_men = 100000
 	b.army_room = 100000
 	var first := AiForces.place_order(_g, b)[0]
-	ArmyFixture.army(_g, SEAT, first, 0, Military.raise_cap(_g, first), _g.turn)
+	# RQ6: the per-season cap is gone; the check refuses the first place for want of men (its people and its ring's are 0).
+	ArmyFixture.people_at(_g, first, 0)
+	for d: int in 6:
+		ArmyFixture.people_at(_g, ImproveRules.neighbour(first, d), 0)
+	assert_eq(AiForces.place_order(_g, b)[0], first, "still the first place")
 	AiForces.forces(_hook, _g, b, 0)
 	var raised := _acts_of("raise")
 	assert_gt(raised.size(), 0, "the other town takes it")

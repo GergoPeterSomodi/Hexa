@@ -100,6 +100,10 @@ func _raise_companies(session: Node, g: Game) -> int:
 		g.version += 1
 		var verdict := session.call("act", "raise", {"hex": hex, "kind": kind, "count": 1}) as Dictionary
 		if bool(verdict.get("ok", false)):
+			# The queue (recruitment-queue.md, RQ6): the company stands now through the logged developer muster.
+			var ids: Array[int] = []
+			ids.assign(verdict.get("musters", []) as Array)
+			session.call("dev_muster", ids)
 			raised += 1
 		elif tries <= 3:
 			printerr("perf_ui: a raise refused: %s" % str(verdict.get("reason", "")))

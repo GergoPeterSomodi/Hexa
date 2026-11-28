@@ -94,6 +94,7 @@ func _bus_links() -> Array:
 		[Events.work_cancelled, _on_work_cancelled],
 		[Events.country_chosen, _on_country_chosen],
 		[Events.army_raised, _on_army_event],
+		[Events.queue_changed, _on_army_event],
 		[Events.army_disbanded, _on_army_event],
 		[Events.army_changed, _on_army_event],
 		[Events.march_halted, _on_army_event],

@@ -279,10 +279,10 @@ func test_raise_is_refused_on_land_held_by_an_enemy() -> void:
 	var home := _home()
 	assert_ne(home, Movement.NO_HEX)
 	WarFixture.set_occupier(_g, home, MLO)
-	assert_string_contains(str(Military.raise_check(_g, {"hex": home, "kind": 0, "count": 1, "tag": SAV}).reason),
+	assert_string_contains(str(Recruiting.raise_check(_g, {"hex": home, "kind": 0, "count": 1, "tag": SAV}).reason),
 		"held by the")
 	WarFixture.set_occupier(_g, home, &"")
-	assert_false(str(Military.raise_check(_g, {"hex": home, "kind": 0, "count": 1, "tag": SAV}).reason).contains("held by"),
+	assert_false(str(Recruiting.raise_check(_g, {"hex": home, "kind": 0, "count": 1, "tag": SAV}).reason).contains("held by"),
 		"planted twin: the same hex, not held, is not refused for that")
 
 

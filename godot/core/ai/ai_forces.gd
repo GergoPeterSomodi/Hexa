@@ -1,6 +1,7 @@
-## The AI's forces steps (docs/architecture/m8-build-spec.md 4.8, 5.5, D19 to D21): `forces` raises companies for the seat's goal of
-## men, disbands one when the seat is broke or far over its goal, merges armies standing together, then appends one army step
-## for each army; `peace_army` is an army's step while the seat is at peace: its standing order is Hold, then it marches to its
+## The AI's forces steps (docs/architecture/m8-build-spec.md 4.8, 5.5, D19 to D21): `forces` queues companies for the seat's goal
+## of men (recruitment-queue.md section 7: its queued companies count toward the goal, the upkeep room and the mix; it queues
+## only where its queue is shorter than AiDef.queue_depth), disbands one when the seat is broke or far over its goal (men under
+## arms only), merges armies standing together, then appends one army step for each army; `peace_army` is an army's step while the seat is at peace: its standing order is Hold, then it marches to its
 ## post or halts on it. A step reads only AiKnow and AiBrief (never another step module) and acts only through AiKnow.act.
 @warning_ignore_start("integer_division")
 class_name AiForces
@@ -50,19 +51,27 @@ static func _army(game: Game, tag: StringName, id: int) -> Army:
 # ----- raising --------------------------------------------------------------------------------------------------------------
 
 
-## 4.8's raising: while the seat's men are under its goal and it has raised fewer companies than the season's cap.
+## 4.8's raising: while the seat's men, with those of its queued companies that count, are under its goal and it has queued
+## fewer companies this turn than the season's cap (raises_peace, raises_war).
 static func _raise(turn: AiTurn, game: Game, brief: AiBrief) -> void:
 	var at_war := not brief.enemies.is_empty()
 	var cap := brief.ai.raises_war if at_war else brief.ai.raises_peace
 	for _n: int in cap:
-		if AiKnow.men(game, brief.tag) >= brief.goal_men or not _raise_one(turn, game, brief, at_war):
+		var queued := AiKnow.queued(game, brief.tag)
+		if AiKnow.men(game, brief.tag) + int(queued["men"]) >= brief.goal_men:
+			return
+		if not _raise_one(turn, game, brief, at_war, queued):
 			return
 
 
-## One company: the kinds by want, the places by nearness to the front; the first kind the money allows and a place whose
-## check passes. False when none does.
-static func _raise_one(turn: AiTurn, game: Game, brief: AiBrief, at_war: bool) -> bool:
+## One company: the kinds by want, the places by nearness to the front; the first kind the money allows and a place that takes
+## a company into its queue (AiKnow.may_queue) and whose check passes. The queued companies (`queued`, AiKnow.queued) count in
+## the mix and the upkeep. False when none does.
+static func _raise_one(turn: AiTurn, game: Game, brief: AiBrief, at_war: bool, queued: Dictionary) -> bool:
 	var companies := _companies(game, brief.tag)
+	var waiting: Dictionary = queued["kinds"]
+	for kind: Variant in waiting:
+		companies[kind] = int(companies.get(kind, 0)) + int(waiting[kind])
 	var kinds := kind_order(game, brief, companies, at_war)
 	var places := place_order(game, brief)
 	var reserve := brief.reserve if not at_war else brief.reserve / 2
@@ -71,11 +80,13 @@ static func _raise_one(turn: AiTurn, game: Game, brief: AiBrief, at_war: bool) -
 		total += n
 	for kind: int in kinds:
 		var ud := game.defs.unit_def(kind)
-		if total > 0 and AiKnow.army_upkeep(game, brief.tag) + ud.upkeep > brief.army_room:
+		if total > 0 and AiKnow.army_upkeep(game, brief.tag) + int(queued["upkeep"]) + ud.upkeep > brief.army_room:
 			continue
 		if AiKnow.treasury(game, brief.tag) - ud.cost < reserve:
 			continue
 		for hex: Vector2i in places:
+			if not AiKnow.may_queue(game, brief.tag, hex, brief.ai.queue_depth):
+				continue
 			var args := {"hex": hex, "kind": kind, "count": 1}
 			if bool(AiKnow.check(game, brief.tag, "raise", args).get("ok", false)):
 				return bool(AiKnow.act(turn, game, brief.tag, "raise", args).get("ok", false))

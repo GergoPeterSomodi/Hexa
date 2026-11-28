@@ -30,7 +30,9 @@ func before_each() -> void:
 	_raised_tags = {}
 
 
-## Each country's people on its land and its men under arms: {tag: [people, men]}.
+## Each country's people on its land, its men under arms with those of its queue (RQ6: queued men are in neither the people
+## nor an army; the raised flow takes them from the people at queuing, the muster step moves them into an army) and its
+## garrisons: {tag: [people, men, garrison]}.
 func _census(g: Game) -> Dictionary:
 	var out := {}
 	for c: Country in g.countries:
@@ -39,7 +41,7 @@ func _census(g: Game) -> Dictionary:
 		for i: int in Territory.districts(g, c.id):
 			people += int(g.state.people[i])
 			garrison += int(g.state.garrison[i])
-		out[c.tag] = [people, Armies.men_of_country(g, c.tag), garrison]
+		out[c.tag] = [people, Armies.men_of_country(g, c.tag) + Recruiting.queued_men(g, c.tag), garrison]
 	return out
 
 
@@ -302,7 +304,7 @@ func test_forty_seasons_every_country_conserves_its_men_and_its_people() -> void
 	# The random players make wars in the forty seasons (M7 B13): the identity below covers them. No battle is fought here yet:
 	# the random player orders no attack (its war actions are B12's); the battle rows wait for that.
 	assert_gt(int(_seen.get("war_seasons", 0)), 0, "a war stood in some season: %s" % str(_seen))
-	assert_gt(int(_seen["raised"]), 3, "armies were raised: %s" % str(_seen))
+	assert_gt(int(_seen["raised"]), 3, "companies were queued: %s" % str(_seen))
 	assert_gt(int(_seen["marched"]), 3, "armies were ordered on the march")
 	assert_gt(int(_seen["walks"]), 3, "armies walked")
 	assert_gt(int(_seen["disbanded"]), 0, "armies were disbanded")

@@ -44,6 +44,8 @@ static func run(map: MapData, defs: GameDefs, scenario_id: String, seed_value: i
 				game.dev_transfer(_hexes(args.get("hexes")), int(args.get("to_id", 0)))
 			"dev_barracks":
 				game.dev_barracks(_hex(args.get("hex")))
+			"dev_muster":
+				game.dev_muster(_ints(args.get("ids")))
 			_:
 				game.act(action, args)
 	return game
@@ -51,6 +53,15 @@ static func run(map: MapData, defs: GameDefs, scenario_id: String, seed_value: i
 
 static func _hex(raw: Variant) -> Vector2i:
 	return raw as Vector2i if raw is Vector2i else People.NO_HEX
+
+
+static func _ints(raw: Variant) -> Array[int]:
+	var out: Array[int] = []
+	if raw is Array or raw is PackedInt32Array:
+		for item: Variant in raw:
+			if typeof(item) == TYPE_INT or typeof(item) == TYPE_FLOAT:
+				out.append(int(item))
+	return out
 
 
 static func _hexes(raw: Variant) -> Array[Vector2i]:

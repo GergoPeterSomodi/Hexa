@@ -9,7 +9,8 @@
 ##   army(game, tag, hex, kind, count, raised_turn): an army of `tag` on `hex` made through the door (no raise), with its full
 ##                      move points (a fresh army).
 ##   spent(game, army, points): the army has only `points` move points left (moves-build-spec.md R12; cut to 0 and its full).
-##   raise_now(game, args, door): a setup's raise, its companies standing now (the action `raise`; its verdict).
+##   raise_now(game, args, door, muster): a setup's raise, its companies standing now (the logged `raise`, then the logged
+##                      developer muster; its verdict with the army).
 class_name ArmyFixture
 extends RefCounted
 
@@ -95,14 +96,37 @@ static func army(g: Game, tag: StringName, hex: Vector2i, kind: int, count: int,
 	return a
 
 
-## A raised company, standing now (docs/design/recruitment-queue.md, task RQ0): paid, levied and in an army this season.
-## A test that needs a raised company only as its setup gets it here, so the recruitment queue changes this function and not
-## the tests; a test about raising calls the action itself. Today the action `raise` does all of it at once and the action
-## log holds its record. `args` are the action's, {hex, kind, count, tag}; `door` takes (action, args) and is g.act when none
-## is given (Session.act in a window test, which adds the player's tag and sends the events). The verdict: {ok, reason, army}.
-static func raise_now(g: Game, args: Dictionary, door: Callable = Callable()) -> Dictionary:
+## A raised company, standing now (docs/design/recruitment-queue.md, tasks RQ0 and RQ6): paid, levied and in an army this
+## season. A test that needs a raised company only as its setup gets it here; a test about raising calls the action itself.
+## The action `raise` queues the companies, then the developer muster (dev_muster, logged like the raise, so a replay gives the
+## same game) puts them in an army now, with no move points left this season (it waits, as a raised army did). `args` are the
+## action's, {hex, kind, count, tag}; `door` takes (action, args) and is g.act when none is given (Session.act in a window test,
+## which adds the player's tag and sends the events); `muster` takes the queued ids and returns those placed: the door's own
+## dev_muster when its object has one (Session), else g.dev_muster. The verdict: {ok, reason, army, musters}; not ok when a
+## company could not stand (no room on the hex).
+static func raise_now(g: Game, args: Dictionary, door: Callable = Callable(), muster: Callable = Callable()) -> Dictionary:
 	var through: Callable = g.act if door.is_null() else door
-	return through.call("raise", args)
+	var verdict: Dictionary = through.call("raise", args)
+	if not bool(verdict.get("ok", false)):
+		return verdict
+	var ids: Array[int] = []
+	ids.assign(verdict.get("musters", []) as Array)
+	var finish := muster
+	if finish.is_null():
+		var holder: Object = door.get_object() if not door.is_null() else null
+		finish = Callable(holder, "dev_muster") if holder != null and holder.has_method("dev_muster") else g.dev_muster
+	var first_unit := g.next_unit_id
+	var placed: Array[int] = []
+	placed.assign(finish.call(ids) as Array)
+	if placed.size() != ids.size():
+		return {"ok": false, "reason": "only %d of %d queued companies could stand now" % [placed.size(), ids.size()],
+			"musters": ids}
+	var out := verdict.duplicate()
+	for a: Army in g.armies:
+		for u: Unit in a.units:
+			if u.id >= first_unit:
+				out["army"] = a.id
+	return out
 
 
 ## The army has `points` move points left: what a walk would leave it (the walks come with the moves build).

@@ -146,6 +146,34 @@ func test_building_a_barracks_keeps_its_check() -> void:
 	assert_gt(int(counts["refused"]), 0, "a barracks was refused: %s" % str(counts))
 
 
+## RQ6: withdrawing a queued company keeps its check, beside raises that queue, the season's muster step and transfers of the
+## settlements that hold a queue (a queue that waits on land its country lost refuses the withdrawal).
+func test_withdrawing_keeps_its_check() -> void:
+	var g := EconomyFixture.game(&"MLO")
+	var counts := {"ok": 0, "refused": 0}
+	var problems: Array[String] = []
+	var extra: Array[String] = ["withdraw"]
+	for n: int in 1500:
+		var tag := g.countries[_luck.randi_range(0, g.countries.size() - 1)].tag
+		var pick: Dictionary = RandomPlayer.next(g, tag, _luck, false, false, extra)
+		var action := str(pick["action"])
+		if action == "withdraw" or action == "raise":
+			var logged := g.action_log.size()
+			var problem := contract_problem(g, action, pick["args"] as Dictionary)
+			if problem != "":
+				problems.append(problem)
+			if action == "withdraw":
+				counts["ok" if g.action_log.size() > logged else "refused"] += 1
+		if (n + 1) % 300 == 150 and not g.musters.is_empty():
+			var moved: Array[Vector2i] = [g.musters[0].hex]
+			g.dev_transfer(moved, Countries.by_tag(g, g.countries[_luck.randi_range(0, g.countries.size() - 1)].tag).id)
+		if (n + 1) % EVERY == 0:
+			assert_true(bool(Season.run(g)["ok"]))
+	assert_eq(problems.size(), 0, "the contract holds: %s" % str(problems.slice(0, 5)))
+	assert_gt(int(counts["ok"]), 0, "a company was withdrawn: %s" % str(counts))
+	assert_gt(int(counts["refused"]), 0, "a withdrawal was refused: %s" % str(counts))
+
+
 func test_marches_with_random_stops_keep_their_checks() -> void:
 	var g := ArmyFixture.game()
 	var town := ArmyFixture.find_town(g)

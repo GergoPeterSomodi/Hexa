@@ -14,6 +14,10 @@ const ACTION_OWNERS := {
 	"clear": ["works", "next_work_id", "purse", "stores"],
 	"cancel_work": ["works", "next_work_id", "purse", "stores"],
 	"build_barracks": ["works", "next_work_id", "purse", "stores"],
+	# RQ6 (recruitment-queue.md 5.4): the queue is Recruiting's; the payment and the refund go through the purse and the
+	# stores, the men through People (levy, give_back).
+	"raise": ["musters", "purse", "stores", "people", "people_flows"],
+	"withdraw": ["musters", "purse", "stores", "people", "people_flows"],
 	"choose_country": ["countries", "player"],
 	"set_tax": ["countries"],
 }
@@ -30,6 +34,7 @@ const PHASE_OWNERS := {
 	&"people": ["people", "people_flows", "food", "main_use", "level"],
 	# The End-turn leg (moves-build-spec.md R22a): the movement phase's walks, then the battles they open, fought as that phase.
 	&"march_on": ["armies", "countries", "battles", "wars", "occupier", "garrison", "unsupported", "people", "people_flows", "luck"],
+	&"muster": ["musters", "armies"],  # the company in training counts down; a ready one joins an army (RQ6, through Armies)
 	&"stats": ["stats", "purse", "stores", "people_close", "people_flows"],  # People.close zeroes the open flows
 	&"calendar": ["turn", "weather", "luck"],
 	&"ready_units": ["armies", "people", "people_flows"],  # the refill: People.levy, then Armies.add_men
@@ -178,6 +183,36 @@ func test_building_a_barracks_writes_only_the_owners_fields() -> void:
 		Season.finish(g)
 	assert_true(wrote, "the works phase put the barracks")
 	assert_true(Recruiting.has_barracks(g, hex))
+
+
+## RQ6: queuing, withdrawing and the muster step write only the queue, the purse, the stores, the people and the armies; every
+## phase keeps to its owners while companies are queued, and the muster step is the one that puts a ready company in an army.
+func test_the_queue_writes_only_its_owners_fields() -> void:
+	var g := ArmyFixture.game()
+	var town := ArmyFixture.find_town(g)
+	ArmyFixture.town(g, town)
+	ArmyFixture.rich(g)
+	var changed := _act(g, "raise", {"hex": town, "kind": 0, "count": 3, "tag": ArmyFixture.TAG})
+	for key: String in ["musters", "purse", "stores", "people", "people_flows"]:
+		assert_true(changed.has(key), "the raise wrote %s: %s" % [key, str(changed)])
+	assert_false(changed.has("armies"), "a queued company is in no army")
+	changed = _act(g, "withdraw", {"muster": g.musters[2].id, "tag": ArmyFixture.TAG})
+	for key: String in ["musters", "purse", "stores", "people"]:
+		assert_true(changed.has(key), "the withdrawal wrote %s: %s" % [key, str(changed)])
+	_act(g, "withdraw", {"muster": 999, "tag": ArmyFixture.TAG})  # refused: changes nothing
+	var mustered := 0
+	for n: int in 3:
+		for phase: StringName in Season.PHASES:
+			var before := _fields(g)
+			Season.run_phase(g, phase)
+			var diff := _changed(before, _fields(g))
+			assert_eq(_violations(diff, PHASE_OWNERS[phase] as Array), [] as Array[String], "phase %s" % phase)
+			if diff.has("musters"):
+				assert_eq(phase, &"muster", "only the muster step changes the queue")
+				mustered += 1
+		Season.finish(g)
+	assert_eq(mustered, 2, "two muster steps: one company ready each")
+	assert_true(g.musters.is_empty(), "both queued companies are ready")
 
 
 func test_refused_actions_change_nothing() -> void:

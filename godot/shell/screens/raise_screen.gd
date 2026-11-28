@@ -113,9 +113,9 @@ func set_filter(id: StringName) -> void:
 ## A click on a hammer, or the tests' call: one company of `kind_id` through Session.act, which checks again and does it or
 ## refuses with its words. The toast is the raise's words, or the refusal's reason.
 func raise_company(kind_id: int) -> void:
-	var words := ArmyTab.raised_text(Session.game, kind_id, _hex)
 	var verdict := Session.act("raise", {"hex": _hex, "kind": kind_id, "count": 1})
 	var ok := bool(verdict.get("ok", false))
+	var words := ArmyTab.raised_text(Session.game, kind_id, _hex, int(verdict.get("ready_turn", 0))) if ok else ""
 	if ctx != null:
 		ctx.toast(words if ok else str(verdict.get("reason", "")), &"plain" if ok else &"warn")
 	_refresh(kind_id)

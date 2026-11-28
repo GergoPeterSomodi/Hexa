@@ -41,8 +41,9 @@ func test_raise_wording() -> void:
 	var g := _rich_town_game()
 	var hex := ArmyFixture.find_town(g)
 	assert_true(bool(g.act("raise", {"hex": hex, "kind": 0, "count": 2, "tag": ArmyFixture.TAG})["ok"]))
-	var cost := int(Military.cost_of(g, 0, 2)["ducats"])
-	var want := "Raised %s %s (▼ %s%s)." % [Words.units(2, g.defs.unit_def(0)), Words.at(g, hex), Words.MINUS, Words.number(cost)]
+	# RQ6: the two are queued; the first is ready at this season's muster step and its army_raised, told with no cost, is the
+	# line (the queue's own report lines are task RQ10's).
+	var want := "Raised %s %s." % [Words.units(1, g.defs.unit_def(0)), Words.at(g, hex)]
 	var texts := _orders_after_season(g)
 	assert_true(texts.has(want), "the raise reads %s in %s" % [want, str(texts)])
 

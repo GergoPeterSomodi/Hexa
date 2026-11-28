@@ -254,6 +254,19 @@ func dev_barracks(hex: Vector2i) -> bool:
 	return bool(verdict["ok"])
 
 
+## Developer muster (logged for the replay, recruitment-queue.md 6): the queued companies of `ids` that can stand now appear
+## at once (Recruiting.dev_finish), their army with no move points left this season. The ids placed, in order; none placed:
+## nothing logged.
+func dev_muster(ids: Array[int]) -> Array[int]:
+	if not has_countries():
+		return [] as Array[int]
+	var placed: Array[int] = Recruiting.dev_finish.call(self, ids)
+	if not placed.is_empty():
+		action_log.append({"turn": turn, "action": "dev_muster", "args": {"ids": Array(placed)}})
+		version += 1
+	return placed
+
+
 ## Whether the action may be done now: {ok, reason} ("" when ok). Changes nothing.
 func check(action: String, args: Dictionary) -> Dictionary:
 	var pair := Actions.pair_of(action)

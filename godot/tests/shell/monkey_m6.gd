@@ -127,13 +127,14 @@ func _m6_screen_pos(app: App, hex: Vector2i) -> Vector2:
 	return view.get_global_transform_with_canvas() * view.centre_of(hex)
 
 
-## The people and the men of every army, all countries: a raise, a split, a merge or a disband moves them, none creates them.
+## The people, the men of every army and of every queue (RQ6), all countries: a raise, a split, a merge or a disband moves them,
+## none creates them.
 static func _m6_total(game: Game) -> int:
 	var total := 0
 	for value: int in game.state.people:
 		total += value
 	for country: Country in game.countries:
-		total += Armies.men_of_country(game, country.tag)
+		total += Armies.men_of_country(game, country.tag) + Recruiting.queued_men(game, country.tag)  # RQ6: the queue holds men
 	return total
 
 

@@ -20,7 +20,7 @@ const HELP_LINES: Array[String] = [
 	"choose TAG   end [n]   goto c r   look spring|summer|autumn|winter|calendar",
 	"give c r [c r ...] TAG|none   digest   seed   help",
 	"money N [TAG]   goods KEY N [TAG]   tax low|normal|high   people c r N",
-	"raise c r kind [n]   march ID c r   hold ID   armies   as TAG action ...",
+	"raise c r kind [n]   muster   march ID c r   hold ID   armies   as TAG action ...",
 	"declare TAG   peace TAG take|white|yield   storm ID c r   standing ID hold|withdraw   wars",
 	"ai TAG   ai off|on   ai pass|play TAG   watch",
 ]
@@ -67,6 +67,8 @@ static func parse(text: String, game: Game) -> Dictionary:
 			return _parse_people(rest, game)
 		"raise":
 			return _parse_raise(rest, game)
+		"muster":
+			return _parse_muster(rest, game)
 		"march":
 			return _parse_march(rest, game)
 		"hold":
@@ -127,6 +129,15 @@ static func run(text: String, ctx: ShellContext) -> String:
 			return "Looking at the calendar's season." if season < 0 else "Looking at %s." % LOOK_WORDS.find_key(season)
 		&"armies":
 			return _armies_words(Session.game)
+		&"muster":
+			var ids: Array[int] = []
+			for m: Muster in Session.game.musters:
+				ids.append(m.id)
+			var placed := Session.dev_muster(ids)
+			ctx.request(&"refresh_hud")
+			if placed.is_empty():
+				return "Refused: no queued company can stand now."
+			return "Done: %s ready." % Words.plural(placed.size(), "company", "companies")
 		&"wars":
 			return _wars_words(Session.game)
 		&"give":
@@ -345,7 +356,7 @@ static func _parse_people(rest: PackedStringArray, game: Game) -> Dictionary:
 	return _made(&"people", "", {"hex": hex, "people": rest[2].to_int()})
 
 
-## `raise c r kind [n]`: n companies (1 by default) of a kind, raised at a hex (Military.raise through Session.act). The
+## `raise c r kind [n]`: n companies (1 by default) of a kind, queued at a hex (Recruiting.raise through Session.act). The
 ## kind is a unit's key (pikemen, crossbowmen, knights, bombards) or its id 0 to 3.
 static func _parse_raise(rest: PackedStringArray, game: Game) -> Dictionary:
 	if rest.size() < 3 or rest.size() > 4:
@@ -364,6 +375,17 @@ static func _parse_raise(rest: PackedStringArray, game: Game) -> Dictionary:
 			return _problem("'%s' is not a number." % rest[3])
 		count = rest[3].to_int()
 	return _made(&"act", "raise", {"hex": hex, "kind": kind, "count": count})
+
+
+## `muster`: every queued company of every country that can stand now appears at once (Session.dev_muster, logged), its army
+## with no move points left this season.
+static func _parse_muster(rest: PackedStringArray, game: Game) -> Dictionary:
+	if not rest.is_empty():
+		return _problem("muster takes no arguments.")
+	var shut := _economy_problem(game)
+	if shut != "":
+		return _problem(shut)
+	return _made(&"muster", "", {})
 
 
 ## `march ID c r`: the army goes to the hex (Movement.march through Session.act).

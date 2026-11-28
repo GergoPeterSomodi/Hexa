@@ -12,7 +12,7 @@ const STATE_READY := &"ready"
 const STATE_SHORT := &"short"
 const STATE_LOCKED := &"locked"
 const STATE_REFUSED := &"refused"
-## The words a kind's settlement level gate gives (Military.raise_check: "<kind> are raised in a village or larger").
+## The words a kind's settlement level gate gives (Recruiting.raise_check: "<kind> are raised in a village or larger").
 const LEVEL_GATE_WORDS := " are raised in a "
 
 
@@ -27,17 +27,17 @@ static func of(game: Game, tag: StringName, hex: Vector2i) -> Dictionary:
 	return {"armies": _armies_here(game, tag, hex), "raise": _raise(game, tag, hex)}
 
 
-## The largest count n (0 when none) with Military.raise_check ok for n companies of `kind` on `hex`. Every refusal of the check
-## is monotone in the count, so the bound (the cap left, and the men at hand for whole companies) is stepped down until a count
-## passes; the check itself has the last word, so n passes and n + 1 is refused.
+## The largest count n (0 when none) with Recruiting.raise_check ok for n companies of `kind` on `hex`. Every refusal of the
+## check is monotone in the count, so the bound (the room left in the queue, and the men at hand for whole companies) is
+## stepped down until a count passes; the check itself has the last word, so n passes and n + 1 is refused.
 static func can_raise(game: Game, tag: StringName, hex: Vector2i, kind: int) -> int:
 	var ud := Military.unit_def(game, kind)
 	if ud == null or ud.men <= 0 or not Military.raise_offered(game, tag, hex):
 		return 0
-	var left := Military.raise_cap(game, hex) - Military.raised_here(game, tag, hex)
+	var left := Recruiting.queue_size(game, tag, hex) - Recruiting.queue_at(game, tag, hex).size()
 	var bound := mini(left, Military.men_at_hand(game, tag, hex) / ud.men)
 	for n: int in range(bound, 0, -1):
-		if bool(Military.raise_check(game, {"hex": hex, "kind": kind, "count": n, "tag": tag}).get("ok", false)):
+		if bool(Recruiting.raise_check(game, {"hex": hex, "kind": kind, "count": n, "tag": tag}).get("ok", false)):
 			return n
 	return 0
 
@@ -109,14 +109,13 @@ static func _raise(game: Game, tag: StringName, hex: Vector2i) -> Dictionary:
 	for ud: UnitDef in game.defs.units:
 		if ud != null:
 			rows.append(_row(game, tag, hex, ud))
-	var head := "Men to levy %s · %d of %d raised this season" % [
-		Words.number(Military.men_at_hand(game, tag, hex)), Military.raised_here(game, tag, hex),
-		Military.raise_cap(game, hex)]
+	var head := "Men to levy %s · queue %d of %d" % [Words.number(Military.men_at_hand(game, tag, hex)),
+		Recruiting.queue_at(game, tag, hex).size(), Recruiting.queue_size(game, tag, hex)]
 	return {"head": head, "arms": {}, "rows": rows}
 
 
 static func _row(game: Game, tag: StringName, hex: Vector2i, ud: UnitDef) -> Dictionary:
-	var verdict := Military.raise_check(game, {"hex": hex, "kind": ud.id, "count": 1, "tag": tag})
+	var verdict := Recruiting.raise_check(game, {"hex": hex, "kind": ud.id, "count": 1, "tag": tag})
 	var parts := _parts(game, ud)
 	var texts := PackedStringArray()
 	for part: Dictionary in parts:

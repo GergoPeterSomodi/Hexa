@@ -1,7 +1,9 @@
 ## The worked example of docs/architecture/m6-build-spec.md 4.13 on "Italy, 1480", seed 1480, as Savoy, calm weather, people
 ## growing (done-when 1 to 3; L13). (a) raising at Turin, (b) across the Po, (c) across the Little St Bernard, (d) out of
 ## supply to (4, 8), and (e) upkeep and the report's lines of Spring 1480. Numbers as the spec states them; a number the
-## code does not give is a finding for the report, not a number to change here.
+## code does not give is a finding for the report, not a number to change here. RQ6 (recruitment-queue.md 5): (a) and (e)
+## raise through the queue now, the two companies ready one a season; the marches of (b) to (d) start from the developer's
+## muster (ArmyFixture.raise_now), which leaves the army standing as an instant raise did.
 extends GutTest
 
 const SAV := &"SAV"
@@ -19,7 +21,7 @@ const SPRING_1481 := 5
 const TURIN_PEOPLE := 10000
 const TREASURY := 1500
 const IRON := 20
-const TURIN_REASON := "Turin (5, 9) has raised its 2 companies this season"
+const TURIN_REASON := "Turin (5, 9) has its queue full: 5 of 5 companies"
 
 var _g: Game = null
 
@@ -45,10 +47,10 @@ func _iron() -> int:
 	return _g.defs.good_id(&"iron")
 
 
-func _raise_two() -> Army:
+## Two companies of pikemen queued at Turin (RQ6: no army yet).
+func _raise_two() -> void:
 	var verdict := _g.act("raise", {"hex": TURIN, "kind": 0, "count": 2, "tag": SAV})
-	assert_true(bool(verdict["ok"]), "two companies are raised at Turin: %s" % verdict["reason"])
-	return Armies.at(_g, TURIN)[0]
+	assert_true(bool(verdict["ok"]), "two companies are queued at Turin: %s" % verdict["reason"])
 
 
 ## The same two companies where the army is only the setup of a march (ArmyFixture.raise_now).
@@ -84,22 +86,25 @@ func test_a_raising_at_turin_costs_fifty_ducats_and_two_iron() -> void:
 	var c := Countries.by_tag(_g, SAV)
 	var treasury := c.treasury
 	var iron := c.stock[_iron()]
-	var a := _raise_two()
-	assert_eq(c.treasury, treasury - 50, "two companies of pikemen cost 50 ducats")
+	_raise_two()
+	assert_eq(c.treasury, treasury - 50, "two companies of pikemen cost 50 ducats, paid when queued")
 	assert_eq(c.stock[_iron()], iron - 2, "and 2 iron")
-	assert_eq(a.name, "Army of Turin")
-	assert_eq(a.hex, TURIN)
-	assert_eq(a.units.size(), 2)
-	assert_eq(a.units[0].id, 1)
-	assert_eq(a.units[1].id, 2)
-	assert_eq(_men(a), 1000, "1,000 men: 500 a company")
-	assert_eq(a.order, Army.ORDER_NONE)
 	assert_eq(int(_g.state.people[_g.map.index_of(TURIN)]), TURIN_PEOPLE - 1000, "Turin 10,000 -> 9,000 people")
 	assert_eq(c.people_flows[People.FLOWS.find(&"raised")], -1000, "the flow raised, 1,000")
+	assert_eq(Armies.at(_g, TURIN).size(), 0, "queued: no army yet")
+	Season.run(_g)
+	var a := Armies.at(_g, TURIN)[0]
+	assert_eq(a.name, "Army of Turin")
+	assert_eq(a.hex, TURIN)
+	assert_eq([a.units.size(), a.units[0].id, _men(a)], [1, 1, 500], "the first company stands in summer")
+	assert_eq(a.order, Army.ORDER_NONE)
+	Season.run(_g)
+	assert_eq([a.units.size(), a.units[1].id, _men(a)], [2, 2, 1000], "the second in autumn: 1,000 men, 500 a company")
 
 
-func test_a_a_third_raise_at_turin_is_refused_this_season() -> void:
+func test_a_a_sixth_company_at_turin_is_refused() -> void:
 	_raise_two()
+	assert_true(bool(_g.act("raise", {"hex": TURIN, "kind": 0, "count": 3, "tag": SAV})["ok"]), "five queued")
 	var verdict := _g.act("raise", {"hex": TURIN, "kind": 0, "count": 1, "tag": SAV})
 	assert_false(bool(verdict["ok"]))
 	assert_eq(str(verdict["reason"]), TURIN_REASON)
@@ -110,8 +115,8 @@ func test_e_the_spring_income_pays_the_upkeep_of_one_army() -> void:
 	_raise_two()
 	var before := c.treasury
 	assert_true(bool(Season.run(_g)["ok"]))
-	assert_eq(_g.stats.value(SAV, SPRING_1480, "upkeep_army"), 12, "Army upkeep, 1 army: -12")
-	assert_eq(_g.stats.value(SAV, SPRING_1480, "army_raised"), 1000, "the men raised in spring")
+	assert_eq(_g.stats.value(SAV, SPRING_1480, "upkeep_army"), 0, "a queued company pays no upkeep in its queued season")
+	assert_eq(_g.stats.value(SAV, SPRING_1480, "army_raised"), 500, "the men of the company ready in spring")
 	var lines := c.ledger_closed["lines"] as Array
 	var raise_lines := 0
 	for line: Dictionary in lines:
@@ -119,6 +124,9 @@ func test_e_the_spring_income_pays_the_upkeep_of_one_army() -> void:
 			raise_lines += 1
 	assert_eq(raise_lines, 1, "one raise line of -50 in the closed ledger")
 	assert_eq(c.ledger_closed["turn"], SPRING_1480)
+	Season.run(_g)
+	assert_eq(_g.stats.value(SAV, SUMMER_1480, "upkeep_army"), 6, "summer: the one ready company, -6")
+	assert_eq(_g.stats.value(SAV, SUMMER_1480, "army_raised"), 500, "and the second ready")
 
 
 # ----- (b): across the Po, on the wooden bridge -----------------------------------------------------------------------

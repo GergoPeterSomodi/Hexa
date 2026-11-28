@@ -53,7 +53,7 @@ func test_every_command_parses_to_its_kind() -> void:
 		"build 9 9 wheat": &"act", "upgrade 9 9": &"act", "clear 9 9": &"act", "cancel 9 9": &"act",
 		"choose GEN": &"act", "end": &"end", "end 4": &"end", "goto 15 8": &"goto", "look spring": &"look",
 		"look calendar": &"look", "give 9 9 GEN": &"give", "give 9 9 10 9 none": &"give", "digest": &"digest",
-		"seed": &"seed", "help": &"help",
+		"seed": &"seed", "help": &"help", "muster": &"muster",
 	}
 	for line: String in cases:
 		var parsed := DevCommands.parse(line, _game())
@@ -349,6 +349,7 @@ func test_m6_commands_parse_to_their_actions() -> void:
 	assert_eq(_problem("raise %d %d nosuchkind" % [hex.x, hex.y]), "no such kind 'nosuchkind'.")
 	assert_eq(_problem("raise %d %d pikemen x" % [hex.x, hex.y]), "'x' is not a number.")
 	assert_eq(_problem("raise 1 2"), "Use: raise c r kind [n]")
+	assert_eq(_problem("muster 3"), "muster takes no arguments.")
 	assert_eq(_problem("march 999 1 1"), "no army ID 999.")
 	assert_eq(_problem("hold x"), "no army ID x.")
 	assert_eq(_problem("as ZZZ raise %d %d pikemen" % [hex.x, hex.y]), "no country ZZZ.")
@@ -362,6 +363,11 @@ func test_m6_raise_armies_march_hold_run_through_the_console() -> void:
 	var hex := _capital()
 	var said := DevCommands.run("as GEN raise %d %d pikemen 1" % [hex.x, hex.y], _ctx)
 	assert_true(said.begins_with("Done"), said)
+	# RQ6: the raise queues the company; `muster` (the developer's muster, logged) makes it stand now.
+	assert_eq(DevCommands.run("armies", _ctx), "You have no army.", "a queued company is in no army")
+	assert_eq(DevCommands.run("muster", _ctx), "Done: 1 company ready.")
+	assert_eq(DevCommands.run("muster", _ctx), "Refused: no queued company can stand now.", "nothing left to muster")
+	assert_eq(_game().action_log.filter(func(r: Dictionary) -> bool: return r["action"] == "dev_muster").size(), 1, "logged")
 	var army := Armies.of_country(_game(), &"GEN")[0]
 	assert_true(DevCommands.run("armies", _ctx).begins_with("%d " % army.id), "armies lists the army by id")
 	var goal := _march_goal(army, hex)
@@ -371,6 +377,7 @@ func test_m6_raise_armies_march_hold_run_through_the_console() -> void:
 	assert_true(DevCommands.run("hold %d" % army.id, _ctx).begins_with("Done"), "hold is done")
 	Session.new_game(MapScene.MAP_ID, MapScene.START_SEED)
 	assert_eq(DevCommands.run("raise 6 13 pikemen", _ctx), "Refused: the sandbox has no armies", "the sandbox refuses raise")
+	assert_eq(DevCommands.run("muster", _ctx), "This map has no countries.", "and muster")
 	assert_eq(DevCommands.run("armies", _ctx), "You have no army.")
 
 

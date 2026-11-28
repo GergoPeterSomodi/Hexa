@@ -2,10 +2,11 @@
 ## tabs, made in a Genoa game on seed 1480 the way a player meets them. A standalone script like shot_ui_fog.gd; the shell is
 ## reached through call() and get() only, so it compiles before the autoloads.
 ##   tile_own_town, tile_own_army, tile_own_ships
-##                         Genoa (an own walled port town) on each tab; one company raised there (an army stands on it)
+##                         Genoa (an own walled port town) on each tab; one company raised there (queued, then stood up by
+##                         the developer's muster: an army stands on it)
 ##   tile_own_town_facts   the Town tab scrolled to its foot (the land facts under the strips)
 ##   tile_own_town_hover   the Town tab with the first buildable tile hovered (its hover card beside the window)
-##   tile_own_army_cap     the Army tab after the season's three companies are raised (every row refused by the cap)
+##   tile_own_army_cap     the Army tab with a full queue after three companies stand (every row refused: "Queue full")
 ##   tile_wild_town        own land with no settlement (the bare-land picture; Army dimmed)
 ##   tile_castle_town      a castle (an own one when Genoa has one, else the first discovered; the picture's castle kind)
 ##   tile_foreign_town     a light-fog fortress of another country on the thin game (Army dimmed, its reason under the facts)
@@ -286,6 +287,7 @@ func _prepare(app: Node, scene_name: String, session: Node) -> bool:
 			hex = GENOA
 		"tile_own_army_cap":
 			_raise(session, g, RAISE_CAP)
+			_raise(session, g, g.defs.recruit_queue_size, false)  # and a full queue: the stop line "Queue full: 5 of 5"
 			hex = GENOA
 			tab = &"army"
 		"tile_wild_town":
@@ -445,8 +447,9 @@ func _many_groups() -> Array:
 	return out
 
 
-## Raises `count` companies of pikemen at Genoa through the door (an army then stands on the town).
-func _raise(session: Node, g: Game, count: int) -> void:
+## Raises `count` companies of pikemen at Genoa through the door. They are queued (recruitment-queue.md, RQ6); with `stand` the
+## logged developer muster puts them in an army on the town now.
+func _raise(session: Node, g: Game, count: int, stand: bool = true) -> void:
 	var kind := 0
 	for unit: UnitDef in g.defs.units:
 		if unit.key == &"pikemen":
@@ -454,6 +457,10 @@ func _raise(session: Node, g: Game, count: int) -> void:
 	var verdict := session.call("act", "raise", {"hex": GENOA, "kind": kind, "count": count}) as Dictionary
 	if not bool(verdict.get("ok", false)):
 		printerr("shot_ui_tile: the raise at Genoa was refused: %s" % str(verdict.get("reason", "")))
+	elif stand:
+		var ids: Array[int] = []
+		ids.assign(verdict.get("musters", []) as Array)
+		session.call("dev_muster", ids)
 
 
 ## The first hex (by index) whose TileView for Genoa passes `pred`; (-1, -1) when none.

@@ -3,7 +3,8 @@
 ## acts. The UI and the AI change the game only through Game.act, which looks the pair up here.
 ##   build {hex, family, tag}   upgrade {hex, tag}   clear {hex, tag}   cancel_work {hex, tag}   choose_country {tag}
 ##   build_barracks {hex, tag}   (Works, recruitment-queue.md 4.2)
-##   set_tax {level, tag}   raise, split_army, merge_armies, disband (Military)
+##   raise {hex, kind, count, tag} queues companies, withdraw {muster, tag} takes one back (Recruiting, recruitment-queue.md 5.5)
+##   set_tax {level, tag}   split_army, merge_armies, disband (Military)
 ##   march {army, goal}   halt {army}   continue_march {army}   (Movement)
 ##   declare_war {target, tag}   (Wars, M7 B5)
 ##   make_peace {target, terms, tag}   (Wars, M7 B11)
@@ -14,7 +15,7 @@ extends RefCounted
 
 const NAMES: Array[String] = ["build", "upgrade", "clear", "cancel_work", "choose_country", "set_tax", "raise",
 	"split_army", "merge_armies", "disband", "march", "halt", "continue_march", "declare_war", "make_peace", "storm",
-	"set_standing", "build_barracks"]
+	"set_standing", "build_barracks", "withdraw"]
 
 static var _test_pairs: Dictionary[String, Array] = {}
 
@@ -37,7 +38,9 @@ static func pair_of(action: String) -> Array[Callable]:
 		"set_tax":
 			return [EconomySeason.set_tax_check, EconomySeason.set_tax]
 		"raise":
-			return [Military.raise_check, Military.raise]
+			return [Recruiting.raise_check, Recruiting.raise]
+		"withdraw":
+			return [Recruiting.withdraw_check, Recruiting.withdraw]
 		"split_army":
 			return [Military.split_check, Military.split_army]
 		"merge_armies":

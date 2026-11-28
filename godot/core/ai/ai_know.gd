@@ -253,6 +253,36 @@ static func men_at_hand(game: Game, tag: StringName, hex: Vector2i) -> int:
 	return Military.men_at_hand(game, tag, hex)
 
 
+## The seat's own queued companies that count (recruitment-queue.md section 7): those of queues that do not wait (no siege, no
+## enemy army, its own unoccupied settlement, room for the company in training when it is due). {men, upkeep (ducats a
+## season once ready), kinds: {kind id: companies}}.
+static func queued(game: Game, tag: StringName) -> Dictionary:
+	var out := {"men": 0, "upkeep": 0, "kinds": {}}
+	var waits := {}  # settlement -> whether its queue waits
+	for m: Muster in Recruiting.of_country(game, tag):
+		if not waits.has(m.hex):  # a settlement's first entry (id order) is its company in training
+			waits[m.hex] = Recruiting.wait_of(game, m) != Recruiting.WAIT_NONE
+		if bool(waits[m.hex]):
+			continue
+		var ud := Military.unit_def(game, m.kind)
+		out["men"] = int(out["men"]) + Recruiting.men_of(m)
+		out["upkeep"] = int(out["upkeep"]) + (ud.upkeep if ud != null else 0)
+		var kinds: Dictionary = out["kinds"]
+		kinds[m.kind] = int(kinds.get(m.kind, 0)) + 1
+	return out
+
+
+## Whether the seat queues at its settlement `hex` now (section 7, "Using the queue"): fewer than `depth` of its companies
+## queued there, the queue not waiting (a siege, an enemy army, the settlement not its own: usable_barracks counts a besieged
+## barracks, this does not), and fewer than the stack limit of its companies on the hex (a ready company would wait there).
+static func may_queue(game: Game, tag: StringName, hex: Vector2i, depth: int) -> bool:
+	if Recruiting.queue_at(game, tag, hex).size() >= depth:
+		return false
+	if Recruiting.halt_of(game, tag, hex) != Recruiting.WAIT_NONE:
+		return false
+	return Armies.units_at(game, tag, hex) < Military.stack_limit(game, tag)
+
+
 static func depots(game: Game, tag: StringName) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	for hex: Vector2i in settlements(game, tag):

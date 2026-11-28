@@ -48,10 +48,13 @@ const MP_MAX := 1000
 @export var fire_permille: int = 0
 ## Added to a siege's rate (4.5).
 @export var siege_points: int = 0
+## Seasons a queued company of this kind trains before it is ready (docs/design/recruitment-queue.md 5.2; 1 for all four).
+@export var raise_seasons: int = 1
 
 
 ## Problems found, empty when valid: a key of lowercase letters and underscores, a known branch, men, cost, upkeep and mp
-## above 0, sight 1 to 3, min_level 1 to 5, refill 1 to men, cost_goods naming known goods with loads above 0, a figure.
+## above 0, sight 1 to 3, min_level 1 to 5, refill 1 to men, cost_goods naming known goods with loads above 0, a figure,
+## raise_seasons 1 to FamilyDef.MAX_SEASONS (the bound of a saved muster entry's seasons_left, Muster.SEASONS_MAX).
 ## `defs` is a GameDefs, typed Resource here and read by call: GameDefs lists UnitDefs, and a typed use either way makes the
 ## two scripts need each other to parse (as M6 A14 says of Game and the systems).
 func validate(defs: Resource = null) -> Array[String]:
@@ -99,6 +102,8 @@ func validate(defs: Resource = null) -> Array[String]:
 		errors.append("%s: fire_permille is %d, expected 0 to 200" % [label, fire_permille])
 	if siege_points < 0 or siege_points > 6:
 		errors.append("%s: siege_points is %d, expected 0 to 6" % [label, siege_points])
+	if raise_seasons < 1 or raise_seasons > FamilyDef.MAX_SEASONS:
+		errors.append("%s: raise_seasons is %d, expected 1 to %d" % [label, raise_seasons, FamilyDef.MAX_SEASONS])
 	return errors
 
 

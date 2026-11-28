@@ -363,6 +363,16 @@ func dev_goods(tag: StringName, good: int, amount: int) -> bool:
 	return done
 
 
+## Developer console and tests only: the queued companies `ids` that can stand now appear at once (Game.dev_muster, logged
+## for the replay), then drains. The ids placed; none with no game.
+func dev_muster(ids: Array[int]) -> Array[int]:
+	if game == null:
+		return [] as Array[int]
+	var placed := game.dev_muster(ids)
+	drain()
+	return placed
+
+
 ## Developer console only: sets the people of a hex, logged for the replay, then drains. False with no game, for a value
 ## below 0 or when People.move refuses (sea, off the map, unowned land, a map-only game, a result over its limit).
 func dev_people(hex: Vector2i, people_value: int) -> bool:
@@ -547,6 +557,8 @@ func drain() -> void:
 					StringName(event["why"]))
 			"army_raised":
 				Events.army_raised.emit(StringName(event["tag"]), event["hex"], int(event["army"]))
+			"muster_queued", "muster_withdrawn":
+				Events.queue_changed.emit(StringName(event["tag"]), event["hex"])
 			"army_disbanded":
 				Events.army_disbanded.emit(StringName(event["tag"]), event["hex"], int(event["army"]))
 			"army_changed":

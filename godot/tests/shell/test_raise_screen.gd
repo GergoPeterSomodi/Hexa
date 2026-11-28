@@ -92,7 +92,7 @@ func test_one_tall_row_per_kind_with_the_hammer_following_the_verdict() -> void:
 	for i: int in rows.size():
 		assert_eq(rows[i].layout, CompanyRow.TALL)
 		assert_eq(rows[i].kind, int(data[i]["kind"]))
-		var verdict := Military.raise_check(_g, {"hex": _hex, "kind": rows[i].kind, "count": 1, "tag": TAG})
+		var verdict := Recruiting.raise_check(_g, {"hex": _hex, "kind": rows[i].kind, "count": 1, "tag": TAG})
 		assert_eq(rows[i].hammer().disabled, not bool(verdict["ok"]), "the hammer follows the verdict")
 	assert_false(rows[0].hammer().disabled, "the first kind is affordable here")
 
@@ -113,20 +113,20 @@ func test_disabled_rows_show_their_reason() -> void:
 	assert_eq(reasons, rows.size(), "each refused row shows its reason")
 
 
-func test_cap_words_show_on_every_row_once_the_settlement_has_raised_its_cap() -> void:
-	assert_true(Session.act("raise", {"hex": _hex, "kind": 0, "count": 2}).get("ok", false), "two companies raised")
+## RQ6 (recruitment-queue.md 5.5): the queue's limit of 5 replaces the season's cap.
+func test_full_queue_words_show_on_every_row_once_the_settlement_has_queued_its_limit() -> void:
+	assert_true(Session.act("raise", {"hex": _hex, "kind": 0, "count": 5}).get("ok", false), "five companies queued")
 	var screen := await _open(_hex)
-	assert_eq(Military.raise_cap(_g, _hex), 2, "a town raises 2 a season")
 	for row: CompanyRow in screen.company_rows():
 		assert_true(row.hammer().disabled)
-		assert_true(row.hammer().tooltip_text.contains("has raised its 2 companies this season"), row.hammer().tooltip_text)
+		assert_true(row.hammer().tooltip_text.contains("has its queue full: 5 of 5 companies"), row.hammer().tooltip_text)
 
 
 func test_head_line_reads_men_to_levy_and_companies() -> void:
 	var screen := await _open(_hex)
 	var head := screen.head_label().text
 	assert_true(head.contains("Men to levy "), head)
-	assert_true(head.contains("of %d raised this season" % Military.raise_cap(_g, _hex)), head)
+	assert_true(head.contains("queue 0 of %d" % Recruiting.queue_size(_g, TAG, _hex)), head)
 	assert_true(head.contains(Military.hex_text(_g, _hex)), "the place is named")
 
 
@@ -141,11 +141,12 @@ func test_hammer_goes_through_session_act_and_moves_the_treasury() -> void:
 	row.hammer().pressed.emit()
 	assert_eq(Session.unsaved_actions, acts + 1, "the click is one Session.act")
 	assert_eq(Countries.by_tag(_g, TAG).treasury, before - cost, "the ducats are paid")
-	assert_eq(Military.raised_here(_g, TAG, _hex), 1, "one company raised here")
-	assert_signal_emitted(Events, "army_raised")
+	assert_eq(Recruiting.queue_at(_g, TAG, _hex).size(), 1, "one company queued here (RQ6)")
+	assert_signal_not_emitted(Events, "army_raised", "a queued company is in no army yet")
 	assert_eq(toasts.size(), 1)
 	assert_eq(toasts[0][1], &"plain")
-	assert_true(str(toasts[0][0]).begins_with("Raised 1 company of "), str(toasts[0][0]))
+	assert_true(str(toasts[0][0]).begins_with("Queued 1 company of "), str(toasts[0][0]))
+	assert_true(str(toasts[0][0]).ends_with("Ready %s." % Calendar.date_text(_g.turn + 1, _g.start_year)), "ready next season")
 
 
 func test_a_stale_click_is_refused_with_the_words() -> void:
@@ -153,7 +154,7 @@ func test_a_stale_click_is_refused_with_the_words() -> void:
 	var toasts := _record_toasts()
 	Countries.by_tag(_g, TAG).treasury = 0
 	screen.raise_company(0)
-	assert_eq(Military.raised_here(_g, TAG, _hex), 0, "a refused raise changes nothing")
+	assert_eq(Recruiting.queue_at(_g, TAG, _hex).size(), 0, "a refused raise changes nothing")
 	assert_eq(toasts.size(), 1)
 	assert_eq(toasts[0][1], &"warn")
 	assert_true(str(toasts[0][0]).contains("not enough ducats"), str(toasts[0][0]))
@@ -226,12 +227,12 @@ func test_it_refreshes_when_the_game_version_changes() -> void:
 	var before := screen.company_rows()[0].count_text()
 	assert_ne(before, CompanyRow.NO_COUNT)
 	var version := _g.version
-	assert_true(Session.act("raise", {"hex": _hex, "kind": 0, "count": 2}).get("ok", false), "raised from outside")
+	assert_true(Session.act("raise", {"hex": _hex, "kind": 0, "count": 5}).get("ok", false), "queued from outside")
 	assert_ne(_g.version, version, "the act moved the version")
 	await _harness.wait_frames(self, 2)
-	assert_true(screen.head_label().text.contains("2 of 2 raised"), screen.head_label().text)
+	assert_true(screen.head_label().text.contains("queue 5 of 5"), screen.head_label().text)
 	for row: CompanyRow in screen.company_rows():
-		assert_true(row.hammer().disabled, "the cap is reached: the window followed")
+		assert_true(row.hammer().disabled, "the queue is full: the window followed")
 
 
 func test_the_arms_banner_shows_only_when_the_model_gives_arms() -> void:

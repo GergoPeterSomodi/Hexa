@@ -181,8 +181,14 @@ func test_m6_flow_raise_orders_seasons_report_ladder_save_and_supply() -> void:
 	Session.dev_money(GENOA, 500)
 	Session.dev_goods(GENOA, game.defs.good_id(&"iron"), 2)
 	await _raise_at(app, vp, capital)
+	# RQ6: the click queues the company (its toast says when it is ready); the developer's muster makes it stand now (logged),
+	# as the old instant raise did, so the rest of the flow is the one of M6.
+	assert_eq(Recruiting.of_country(game, GENOA).size(), 1, "one company queued")
+	assert_true(AppFlowHelpers.has_toast(app, "Queued"), "the raise says so")
+	var queued: Array[int] = [Recruiting.of_country(game, GENOA)[0].id]
+	assert_eq(Session.dev_muster(queued), queued, "it stands now")
+	await _wait_frames(2)
 	assert_eq(Armies.of_country(game, GENOA).size(), 1, "one army of Genoa's")
-	assert_true(AppFlowHelpers.has_toast(app, "Raised"), "the raise says so")
 	assert_eq(app.hud().chips().army_chip().value_label().text, Words.number(_men_of(game, GENOA)), "the Army chip shows the men raised")
 
 	# The army selected (a token's click): its panel is in the dock, the hex panel is not.

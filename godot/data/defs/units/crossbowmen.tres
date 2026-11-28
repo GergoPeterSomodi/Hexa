@@ -24,3 +24,4 @@ attack = 5
 defence = 2
 fire_permille = 25
 siege_points = 0
+raise_seasons = 1

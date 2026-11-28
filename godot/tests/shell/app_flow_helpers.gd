@@ -59,13 +59,18 @@ static func has_toast(app: App, part: String) -> bool:
 
 
 ## A console raise as a test's setup ("raise c r kind [n]", also with "as TAG"): ArmyFixture.raise_now with the console as its
-## door, so the companies stand now. The console's answer. A test about the console's raise calls DevCommands.run itself.
+## door and Session.dev_muster as its muster, so the companies are queued by the console and stand now (both logged). The
+## console's answer of the raise. A test about the console's raise calls DevCommands.run itself.
 static func console_raise(ctx: ShellContext, line: String) -> String:
 	var said: Array[String] = [""]
 	var door := func(_action: String, _args: Dictionary) -> Dictionary:
+		var first := Session.game.next_muster_id
 		said[0] = DevCommands.run(line, ctx)
-		return {"ok": said[0].begins_with("Done"), "reason": said[0]}
-	ArmyFixture.raise_now(Session.game, DevCommands.parse(line, Session.game)["args"], door)
+		var ids: Array[int] = []
+		for id: int in range(first, Session.game.next_muster_id):
+			ids.append(id)
+		return {"ok": said[0].begins_with("Done"), "reason": said[0], "musters": ids}
+	ArmyFixture.raise_now(Session.game, DevCommands.parse(line, Session.game)["args"], door, Session.dev_muster)
 	return said[0]
 
 

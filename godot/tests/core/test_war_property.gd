@@ -118,7 +118,8 @@ func _act_all(g: Game, luck: Rng) -> void:
 			_count(("ok " if ok else "refused ") + action)
 
 
-## The world's men under arms, garrisons and people now: [people on the land, men under arms, garrison men].
+## The world's men under arms, garrisons and people now: [people on the land, men under arms with the queued companies' men
+## (RQ6: in neither the people nor an army), garrison men].
 func _census(g: Game) -> Array:
 	var people := 0
 	var garrison := 0
@@ -129,6 +130,8 @@ func _census(g: Game) -> Array:
 	var men := 0
 	for a: Army in g.armies:
 		men += a.men()
+	for m: Muster in g.musters:
+		men += Recruiting.men_of(m)
 	return [people, men, garrison]
 
 

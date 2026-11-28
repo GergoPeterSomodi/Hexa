@@ -539,6 +539,6 @@ func test_genoas_first_turn_works_and_tax() -> void:
 	var text := "\n".join(hook.trace_of(GEN))
 	for part: String in ["works_scan 0: 11 candidates", "works_card 0: build grazing at (8, 12) prior 750 x priority 1000 = score 750",
 			"payback 8 seasons x jitter", "works_act: takes build grazing at (8, 12), payback 8 (limit 40), cost 40",
-			"works_act: 2 of 2 works begun, W 0", "tax: T ", " N_low 56 N_normal 77, at peace, level Normal: row 5 gives Low",
+			"works_act: 2 of 2 works begun, W 0", "tax: T ", " N_low 63 N_normal 85, at peace, level Normal: row 5 gives Low",
 			"did build hex=(8, 12) family=9", "did set_tax level=0"]:
 		assert_true(text.contains(part), "%s in the trace" % part)

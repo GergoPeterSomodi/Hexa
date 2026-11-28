@@ -104,6 +104,8 @@ extends Resource
 @export var forage_loss_permille := 20
 @export var starve_permille: PackedInt32Array = PackedInt32Array([100, 100, 100, 200, 150, 100])
 @export var stack_limit := 8
+## Companies a settlement with a barracks may hold queued (docs/design/recruitment-queue.md 5.2, decision 15).
+@export var recruit_queue_size := 5
 @export var march_seasons_max := 12
 @export var wait_ratio_percent := 200
 @export var wait_extra_seasons := 2
@@ -433,6 +435,7 @@ func _check_armies(errors: Array[String]) -> void:
 		errors.append("river_wade_class %d should be under river_wall_class %d" % [river_wade_class, river_wall_class])
 	_check_value(errors, "supply_reach", supply_reach, 1, 40)
 	_check_value(errors, "stack_limit", stack_limit, 1, 20)
+	_check_value(errors, "recruit_queue_size", recruit_queue_size, 1, 20)
 	_check_value(errors, "army_food_milli", army_food_milli, 1, 5000)
 	_check_value(errors, "forage_loss_permille", forage_loss_permille, 0, 1000)
 	_check_value(errors, "depot_min_level", depot_min_level, 1, 5)

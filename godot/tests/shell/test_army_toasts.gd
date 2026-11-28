@@ -45,8 +45,10 @@ func test_raise_click_toasts_its_words_once() -> void:
 	assert_true(panel.show_tab(&"army"), "the Army tab is live on an own settlement")
 	await _settle()
 	var cost := Military.cost_of(_g, 0, 1)
-	var expected := "Raised 1 company of pikemen at %s: −%d ducats, −%d iron." % [
-		Military.hex_text(_g, _hex), int(cost["ducats"]), int((cost["goods"] as Dictionary)["iron"])]
+	# RQ6: the click queues the company; the toast says what it cost and when it is ready (recruitment-queue.md section 8).
+	var expected := "Queued 1 company of pikemen at %s: −%d ducats, −%d iron. Ready %s." % [
+		Military.hex_text(_g, _hex), int(cost["ducats"]), int((cost["goods"] as Dictionary)["iron"]),
+		Calendar.date_text(_g.turn + 1, _g.start_year)]
 	(panel.tab_node() as ArmyTab).company_rows()[0].hammer().pressed.emit()
 	assert_eq(_toasts.size(), 1, "one click, one toast")
 	assert_eq(_toasts[0][0], expected, "the raise's words")
@@ -66,7 +68,7 @@ func test_refused_raise_toasts_its_reason_as_a_warning() -> void:
 	assert_eq(_toasts.size(), 1, "one refused click, one toast")
 	assert_true(str(_toasts[0][0]).contains("not enough ducats"), str(_toasts[0][0]))
 	assert_eq(_toasts[0][1], &"warn")
-	assert_eq(Military.raised_here(_g, TAG, _hex), 0, "and nothing was raised")
+	assert_eq(Recruiting.queue_at(_g, TAG, _hex).size(), 0, "and nothing was queued")
 
 
 func test_disband_toasts_its_words_once() -> void:

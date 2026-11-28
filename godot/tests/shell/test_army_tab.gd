@@ -72,6 +72,28 @@ func _has_text(node: Node, prefix: String) -> bool:
 	return false
 
 
+func test_each_click_in_the_window_shows_the_longer_queue_a_frame_later() -> void:
+	var window := (load("res://shell/panels/tile_window.tscn") as PackedScene).instantiate() as TileWindow
+	window.theme = KitTheme.load_for(1.0)
+	add_child_autofree(window)
+	Session.drain()  # the setup's events, which would refresh the window on their own
+	window.show_hex(_hex)
+	assert_true(window.show_tab(&"army"))
+	var seen := PackedStringArray()
+	for click: int in 3:
+		await get_tree().process_frame
+		await get_tree().process_frame
+		(window.tab_node() as ArmyTab).raise_company(0)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var head := ""
+		for text: String in _texts(window.tab_node()):
+			if text.contains("queue "):
+				head = text.substr(text.find("queue "))
+		seen.append(head)
+	assert_eq(seen, PackedStringArray(["queue 1 of 5", "queue 2 of 5", "queue 3 of 5"]))
+
+
 func test_registry_constants_and_place() -> void:
 	assert_eq(TAB.ID, &"army")
 	assert_eq(TAB.ORDER, 30)
@@ -102,7 +124,7 @@ func test_one_row_per_kind_and_the_hammer_follows_the_check() -> void:
 	var rows: Array[CompanyRow] = tab.company_rows()
 	assert_eq(rows.size(), _g.defs.units.size(), "one row a kind")
 	for row: CompanyRow in rows:
-		var verdict := Military.raise_check(_g, {"hex": _hex, "kind": row.kind, "count": 1, "tag": TAG})
+		var verdict := Recruiting.raise_check(_g, {"hex": _hex, "kind": row.kind, "count": 1, "tag": TAG})
 		assert_eq(row.hammer().disabled, not bool(verdict["ok"]), "the hammer of kind %d follows raise_check" % row.kind)
 
 
@@ -121,13 +143,13 @@ func test_disabled_rows_show_their_reason() -> void:
 	assert_eq(reasons, rows.size(), "each refused row shows its reason")
 
 
-func test_cap_words_show_on_every_row_once_the_settlement_has_raised_its_cap() -> void:
-	assert_true(Session.act("raise", {"hex": _hex, "kind": 0, "count": 2}).get("ok", false), "two companies raised")
+## RQ6 (recruitment-queue.md 5.5): the queue's limit of 5 replaces the season's cap.
+func test_full_queue_words_show_on_every_row_once_the_settlement_has_queued_its_limit() -> void:
+	assert_true(Session.act("raise", {"hex": _hex, "kind": 0, "count": 5}).get("ok", false), "five companies queued")
 	var tab := _tab(_hex)
-	assert_eq(Military.raise_cap(_g, _hex), 2, "a town raises 2 a season")
 	for row: CompanyRow in tab.company_rows():
 		assert_true(row.hammer().disabled)
-		assert_true(row.hammer().tooltip_text.contains("has raised its 2 companies this season"), row.hammer().tooltip_text)
+		assert_true(row.hammer().tooltip_text.contains("has its queue full: 5 of 5 companies"), row.hammer().tooltip_text)
 
 
 func test_head_line_reads_men_to_levy_and_companies() -> void:
@@ -154,10 +176,11 @@ func test_clicking_the_hammer_goes_through_session_act_and_moves_the_treasury() 
 	row.hammer().pressed.emit()
 	assert_eq(Session.unsaved_actions, acts + 1, "the click is one Session.act")
 	assert_eq(Countries.by_tag(_g, TAG).treasury, before - cost, "the ducats are paid")
-	assert_eq(Military.raised_here(_g, TAG, _hex), 1, "one company raised here")
-	assert_signal_emitted(Events, "army_raised")
+	assert_eq(Recruiting.queue_at(_g, TAG, _hex).size(), 1, "one company queued here (RQ6)")
+	assert_signal_not_emitted(Events, "army_raised", "a queued company is in no army yet")
 	assert_eq(toasts.size(), 1)
-	assert_true(str(toasts[0][0]).begins_with("Raised 1 company of "), "the old raise words")
+	assert_true(str(toasts[0][0]).begins_with("Queued 1 company of "), str(toasts[0][0]))
+	assert_true(str(toasts[0][0]).ends_with("Ready %s." % Calendar.date_text(_g.turn + 1, _g.start_year)), "ready next season")
 	assert_eq(toasts[0][1], &"plain")
 
 
@@ -167,7 +190,7 @@ func test_a_refused_raise_changes_nothing_and_says_why() -> void:
 	var toasts: Array = []
 	tab.toast_requested.connect(func(text: String, tone: StringName) -> void: toasts.append([text, tone]))
 	tab.raise_company(0)
-	assert_eq(Military.raised_here(_g, TAG, _hex), 0, "a refused raise changes nothing")
+	assert_eq(Recruiting.queue_at(_g, TAG, _hex).size(), 0, "a refused raise changes nothing")
 	assert_eq(toasts.size(), 1)
 	assert_eq(toasts[0][1], &"warn", "the refusal is a warn toast")
 

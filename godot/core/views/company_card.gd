@@ -1,6 +1,6 @@
 ## The hover card of a Raise companies row (docs/architecture/tilewin-build-spec.md R26, TW7): the men and the fighting of a
-## kind of company, what raising one takes, what it costs afterwards, and the verdict line ("You can raise 6 companies here
-## this season." or the refusal in bad tone). A refused kind keeps its whole card. Raising is the player's own settlements
+## kind of company, what raising one takes, what it costs afterwards, and the verdict line ("You can queue 5 companies here."
+## or the refusal in bad tone; recruitment-queue.md 5.5, task RQ6). A refused kind keeps its whole card. Raising is the player's own settlements
 ## only: {} wherever Military.raise_offered says no. Pure core/views/ code: no nodes, no engine calls, no writes; the numbers
 ## come from Military (the rules), Supply (food) and Countries (the stores). Optional M9.5 sections (arms) are left out until
 ## their data exists.
@@ -76,12 +76,12 @@ static func _after_lines(game: Game, ud: UnitDef) -> Array:
 	]
 
 
-## The largest number of companies of the kind the hex takes this season (0 for none); the stepping down of Military's
-## raise rules, bounded by the settlement's cap left.
+## The largest number of companies of the kind the settlement's queue takes now (0 for none); the stepping down of the raise
+## rules (Recruiting.raise_check), bounded by the room left in the queue.
 static func can_raise(game: Game, tag: StringName, hex: Vector2i, kind: int) -> int:
-	var left := Military.raise_cap(game, hex) - Military.raised_here(game, tag, hex)
+	var left := Recruiting.queue_size(game, tag, hex) - Recruiting.queue_at(game, tag, hex).size()
 	for n: int in range(left, 0, -1):
-		if bool(Military.raise_check(game, {"hex": hex, "kind": kind, "count": n, "tag": tag})["ok"]):
+		if bool(Recruiting.raise_check(game, {"hex": hex, "kind": kind, "count": n, "tag": tag})["ok"]):
 			return n
 	return 0
 
@@ -89,9 +89,9 @@ static func can_raise(game: Game, tag: StringName, hex: Vector2i, kind: int) -> 
 static func _verdict(game: Game, tag: StringName, hex: Vector2i, kind: int, ud: UnitDef) -> Dictionary:
 	var n := can_raise(game, tag, hex, kind)
 	if n > 0:
-		return {"ok": true, "text": "You can raise %s here this season." % Words.plural(n, "company", "companies"),
+		return {"ok": true, "text": "You can queue %s here." % Words.plural(n, "company", "companies"),
 			"tone": TONE_GOOD}
-	var reason := str(Military.raise_check(game, {"hex": hex, "kind": kind, "count": 1, "tag": tag})["reason"])
+	var reason := str(Recruiting.raise_check(game, {"hex": hex, "kind": kind, "count": 1, "tag": tag})["reason"])
 	if reason == "":
 		reason = "You cannot raise %s here." % ud.many
 	return {"ok": false, "text": _sentence(reason), "tone": TONE_BAD}

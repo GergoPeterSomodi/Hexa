@@ -58,9 +58,10 @@ func test_raise_is_refused_on_a_hex_where_an_enemy_army_stands() -> void:
 		return
 	WarFixture.at_war(_g, SAV, MLO)
 	ArmyFixture.army(_g, MLO, home, 0, 1, 0)
-	var verdict := Military.raise_check(_g, {"hex": home, "kind": 0, "count": 1, "tag": SAV})
+	var verdict := Recruiting.raise_check(_g, {"hex": home, "kind": 0, "count": 1, "tag": SAV})
 	assert_false(bool(verdict.ok), "a company raised beside an enemy army would share its hex without a battle")
-	assert_eq(str(verdict.reason), "another country's army stands at %s" % Military.hex_text(_g, home))
+	assert_eq(str(verdict.reason), "an enemy army stands at %s: nothing can be queued" % Military.hex_text(_g, home),
+		"RQ6: an enemy army stops the queue (recruitment-queue.md 5.5)")
 
 
 func test_planted_twin_raise_on_the_same_hex_without_the_enemy_is_not_refused_for_it() -> void:
@@ -70,7 +71,7 @@ func test_planted_twin_raise_on_the_same_hex_without_the_enemy_is_not_refused_fo
 		pending("Savoy owns no settlement")
 		return
 	WarFixture.at_war(_g, SAV, MLO)
-	var verdict := Military.raise_check(_g, {"hex": home, "kind": 0, "count": 1, "tag": SAV})
+	var verdict := Recruiting.raise_check(_g, {"hex": home, "kind": 0, "count": 1, "tag": SAV})
 	assert_false(str(verdict.reason).contains("another country's army"), "no enemy army: not refused for that")
 
 
@@ -107,9 +108,9 @@ func test_a_raise_does_not_count_men_on_an_occupied_ring_hex() -> void:
 	for g: int in c.stock.size():
 		c.stock[g] = 1000
 	var people_before := _savoy_people()
-	var verdict := Military.raise_check(_g, {"hex": home, "kind": 0, "count": 1, "tag": SAV})
+	var verdict := Recruiting.raise_check(_g, {"hex": home, "kind": 0, "count": 1, "tag": SAV})
 	if bool(verdict.ok):
-		assert_true(bool(Military.raise(_g, {"hex": home, "kind": 0, "count": 1, "tag": SAV}).ok))
+		assert_true(bool(Recruiting.raise(_g, {"hex": home, "kind": 0, "count": 1, "tag": SAV}).ok))
 		assert_eq(people_before - _savoy_people(), 500, "a raise takes exactly the men it books: none minted")
 	else:
 		assert_string_contains(str(verdict.reason), "only", "refused: the hex cannot give 500 men")

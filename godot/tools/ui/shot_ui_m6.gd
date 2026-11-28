@@ -31,7 +31,7 @@ const LOGICAL_W := 1280
 const NARROW_W := 1024
 const TAG := &"GEN"
 const GENOA := Vector2i(8, 13)
-const RAISE_COUNT_A := 3  # a hex raises three companies a season (its raise cap)
+const RAISE_COUNT_A := 3  # three companies queued at Genoa, standing at once through the developer muster
 const RAISE_COUNT_B := 2
 const TURNS_PLAYED := 2
 ## SeasonFlow.State.REPLAY (the shell's classes compile after the autoloads, so the number stands for it here).
@@ -248,6 +248,15 @@ static func _own_hex_at(g: Game, from: Vector2i, steps: int) -> Vector2i:
 	return frontier[0] if not frontier.is_empty() else Vector2i(-1, -1)
 
 
+## The companies a raise queued stand now (recruitment-queue.md, RQ6): the logged developer muster, their army with no move points
+## left this season (a march ordered now walks next season, as a raised army's did).
+static func _stand(session: Node, verdict: Dictionary) -> void:
+	var ids: Array[int] = []
+	ids.assign(verdict.get("musters", []) as Array)
+	if not ids.is_empty():
+		session.call("dev_muster", ids)
+
+
 ## The fixture: calm weather, money through the dev action, two armies raised through Session.act, the first one marching out.
 ## Returns the armies' ids (the first is the marching one); empty when the raise or the walk did not come up.
 static func _fixture(tree: SceneTree, session: Node, g: Game) -> Array[int]:
@@ -257,9 +266,10 @@ static func _fixture(tree: SceneTree, session: Node, g: Game) -> Array[int]:
 	var verdict := session.call("act", "raise", {"hex": GENOA, "kind": kind, "count": RAISE_COUNT_A}) as Dictionary
 	if not bool(verdict.get("ok", false)):
 		printerr("shot_ui_m6: the raise at Genoa was refused: %s" % str(verdict.get("reason", "")))
+	_stand(session, verdict)
 	var inland := _own_hex_at(g, GENOA, 2)
 	if inland.x >= 0:
-		session.call("act", "raise", {"hex": inland, "kind": kind, "count": RAISE_COUNT_B})
+		_stand(session, session.call("act", "raise", {"hex": inland, "kind": kind, "count": RAISE_COUNT_B}) as Dictionary)
 	var ids: Array[int] = []
 	for army: Army in Armies.of_country(g, TAG):
 		ids.append(army.id)

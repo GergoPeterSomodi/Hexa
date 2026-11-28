@@ -156,6 +156,7 @@ func _wiring() -> Array:
 		[Events.district_declined, _on_district_declined],
 		[Events.season_ended, _on_event],
 		[Events.army_raised, _on_event],
+		[Events.queue_changed, _on_event],
 		[Events.army_disbanded, _on_event],
 		[Events.tax_set, _on_event],
 		[Events.goods_short, _on_event],

@@ -1,6 +1,6 @@
-## Military (docs/architecture/m6-build-spec.md 4.5, 4.6, 4.9, 5.3, 5.0 A3 to A8, A10, A15): raising companies in towns and
-## villages, disbanding, splitting and merging armies, the room of a hex (`can_stand`), the refill of the ready_units phase,
-## the upkeep, the names and the options a raise menu shows. Every change of an army goes through Armies, every ducat
+## Military (docs/architecture/m6-build-spec.md 4.5, 4.6, 4.9, 5.3, 5.0 A3 to A8, A10, A15): the numbers of raising (the
+## queue itself, raise and withdraw, is Recruiting's: recruitment-queue.md 5), disbanding, splitting and merging armies, the
+## room of a hex (`can_stand`), the refill of the ready_units phase, the upkeep, the names and the options a raise menu shows. Every change of an army goes through Armies, every ducat
 ## through Treasury.move (reason raise, refund), every good through Stores.move, every man through People (levy, give_back).
 ## Each check returns {ok, reason} with the first refusal as the verdict; each action checks again, then acts.
 class_name Military
@@ -28,7 +28,8 @@ static func stack_limit(game: Game, _tag: StringName) -> int:
 	return game.defs.stack_limit if game != null and game.defs != null else 0
 
 
-## Companies a settlement may raise on its hex in one season: FamilyDef.raise_cap of its level; 0 on any other hex.
+## Companies a settlement could raise on its hex in one season: FamilyDef.raise_cap of its level; 0 on any other hex. No rule
+## reads it since the queue (RQ6: Recruiting.queue_size is the limit); kept with its data for tools/army_report.gd until RQ9.
 static func raise_cap(game: Game, hex: Vector2i) -> int:
 	if game == null or game.map == null or game.state == null or game.defs == null:
 		return 0
@@ -54,7 +55,8 @@ static func raise_offered(game: Game, tag: StringName, hex: Vector2i) -> bool:
 	return int(game.state.main_use[game.map.index_of(hex)]) == SETTLEMENTS
 
 
-## Companies of `tag` raised on `hex` this season (their home is the hex and their raising turn is now).
+## Companies of `tag` raised on `hex` this season (their home is the hex and their raising turn is now). No rule reads it since
+## the queue (RQ6); RQ9 removes it with the cap.
 static func raised_here(game: Game, tag: StringName, hex: Vector2i) -> int:
 	var n := 0
 	for a: Army in Armies.of_country(game, tag):
@@ -154,7 +156,7 @@ static func raise_options(game: Game, tag: StringName, hex: Vector2i) -> Array[D
 			text += " · " + ", ".join(parts)
 		rows.append({
 			"kind": ud.id, "name": ud.name, "men": ud.men, "mp": ud.mp,
-			"verdict": raise_check(game, {"hex": hex, "kind": ud.id, "count": 1, "tag": tag}), "cost_text": text,
+			"verdict": Recruiting.raise_check(game, {"hex": hex, "kind": ud.id, "count": 1, "tag": tag}), "cost_text": text,
 		})
 	return rows
 
@@ -246,103 +248,7 @@ static func _place_near(game: Game, hex: Vector2i) -> String:
 # --- raising ---------------------------------------------------------------------------------------------------------
 
 
-## Whether `tag` may raise `count` companies of `kind` on `hex` now (4.5): the first refusal in the table's order.
-static func raise_check(game: Game, args: Dictionary) -> Dictionary:
-	if not (args.get("hex") is Vector2i):
-		return _refusal("no hex given")
-	var kind: Variant = args.get("kind", null)
-	if typeof(kind) != TYPE_INT:
-		return _refusal("no kind given")
-	var hex: Vector2i = args["hex"]
-	var count := int(args.get("count", 1))
-	var tag := StringName(str(args.get("tag", "")))
-	if count < 1:
-		return _refusal("count the companies: 1 or more")
-	if game == null or not game.has_countries():
-		return _refusal("the sandbox has no armies")
-	var home := Territory.at_home_check(game, tag, hex)
-	if not bool(home["ok"]):
-		return _refusal(str(home["reason"]))
-	if Occupation.is_occupied(game, hex):
-		return _refusal("held by the %s: no men can be raised here" % Occupation.occupier_long_name(game, hex))
-	var i := game.map.index_of(hex)
-	if i < 0 or int(game.state.main_use[i]) != SETTLEMENTS:
-		return _refusal("companies are raised in towns and villages: no settlement here")
-	var ud := unit_def(game, int(kind))
-	if ud == null:
-		return _refusal("no such kind of company")
-	var level := int(game.state.level[i])
-	if level < ud.min_level:
-		return _refusal("%s are raised in a %s or larger" % [ud.name, FamilyIds.LEVEL_WORDS["settlements"][ud.min_level]])
-	var cap := raise_cap(game, hex)
-	var raised := raised_here(game, tag, hex)
-	if raised + count > cap:
-		var left := cap - raised
-		if left <= 0:
-			return _refusal("%s has raised its %d companies this season" % [hex_text(game, hex), cap])
-		return _refusal("%s can raise %s this season" % [hex_text(game, hex),
-			"1 more company" if left == 1 else "%d more companies" % left])
-	if Armies.held_by_other(game, tag, hex):
-		return _refusal("another country's army stands at %s" % hex_text(game, hex))
-	var stand := can_stand(game, tag, hex, count)
-	if stand != "":
-		return _refusal(stand)
-	var need := count * ud.men
-	var have := men_at_hand(game, tag, hex)
-	if have < need:
-		return _refusal("only %d men can be raised here this season: %d are needed" % [have, need])
-	var cost := cost_of(game, ud.id, count)
-	var c := Countries.by_tag(game, tag)
-	if not Treasury.can_pay(game, tag, int(cost["ducats"])):
-		return _refusal("not enough ducats: %d needed, %d in the treasury" % [int(cost["ducats"]), c.treasury])
-	var short := Stores.short_of(game, tag, cost["goods"])
-	if short != "":
-		return _refusal(short)
-	var signed := {}
-	for key: Variant in cost["goods"]:
-		signed[key] = -int(cost["goods"][key])
-	var books := _books_room(game, tag, hex, -int(cost["ducats"]), signed, &"raise")
-	if books != "":
-		return _refusal(books)
-	return {"ok": true, "reason": ""}
-
-
-## Raises the companies (after checking again): the ducats and the goods are paid, the men levied (the hex, then its ring
-## in direction order), and the companies join the first army of `tag` on the hex that is fresh and does not march (R15),
-## else a new army; the army's points are its full after the companies are in.
-static func raise(game: Game, args: Dictionary) -> Dictionary:
-	var verdict := raise_check(game, args)
-	if not bool(verdict["ok"]):
-		return verdict
-	var hex: Vector2i = args["hex"]
-	var kind := int(args["kind"])
-	var count := int(args.get("count", 1))
-	var tag := StringName(str(args.get("tag", "")))
-	var ud := unit_def(game, kind)
-	var cost := cost_of(game, kind, count)
-	var goods: Dictionary = cost["goods"]
-	var per_unit: Dictionary = cost_of(game, kind, 1)["goods"]
-	for gid: int in game.defs.goods.size():
-		var key := String(game.defs.good(gid).key)
-		if goods.has(key):
-			var moved := Stores.move(game, tag, gid, -int(goods[key]), &"raise")
-			assert(moved, "the stores refused a raise the check passed")
-	var paid := Treasury.move(game, tag, -int(cost["ducats"]), &"raise", hex, count)
-	assert(paid, "the treasury refused a raise the check passed")
-	_levy_ring(game, tag, hex, count * ud.men)
-	var army: Army = null
-	for a: Army in Armies.at(game, hex):
-		if a.tag == tag and a.order != Army.ORDER_MARCH and Allowance.fresh(game, a):
-			army = a
-			break
-	if army == null:
-		army = Armies.create(game, tag, hex, army_name(game, tag, hex))
-	var ids := Armies.add_units(game, army, kind, count, game.turn, hex, ud.cost, per_unit)
-	Armies.set_points(game, army, Allowance.full(game, army))
-	Sight.refresh(game)  # the army part of the sight (5.0 R4): a live game sees what a loaded one does
-	game.emit({"kind": "army_raised", "tag": tag, "hex": hex, "army": army.id, "units": Array(ids), "kind_id": kind,
-		"count": count, "men": count * ud.men, "ducats": int(cost["ducats"]), "goods": goods, "name": army.name})
-	return {"ok": true, "reason": "", "army": army.id}
+## Raising queues companies: Recruiting.raise_check and Recruiting.raise (docs/design/recruitment-queue.md 5.5, task RQ6).
 
 
 ## Takes `men` for a raise from the hex, then from its ring held by `tag` in direction order (People.levy each).
@@ -425,7 +331,7 @@ static func disband_check(game: Game, args: Dictionary) -> Dictionary:
 			refund += u.paid
 			for key: Variant in u.paid_goods:
 				back[key] = int(back.get(key, 0)) + int(u.paid_goods[key])
-	var books := _books_room(game, tag, army.hex, refund, back, &"refund")
+	var books := books_room(game, tag, army.hex, refund, back, &"refund")
 	if books != "":
 		return _refusal(books)
 	return {"ok": true, "reason": ""}
@@ -504,7 +410,7 @@ static func _room_for(game: Game, hex: Vector2i, pending: Dictionary, men: int) 
 ## "" when the country's books can take these money and goods moves (the limits of Treasury.move and Stores.move and the
 ## open lines), else the refusal's words. The check asks it, so an action never meets a refused move half way: `goods` is
 ## {good key: signed loads}.
-static func _books_room(game: Game, tag: StringName, hex: Vector2i, ducats: int, goods: Dictionary, why: StringName) -> String:
+static func books_room(game: Game, tag: StringName, hex: Vector2i, ducats: int, goods: Dictionary, why: StringName) -> String:
 	var c := Countries.by_tag(game, tag)
 	var word := "spending" if why == &"raise" else "refund"
 	if c == null:

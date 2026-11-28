@@ -50,7 +50,8 @@ hex panel, the hover card, the report, the task flag and the log tell of it. The
 and fell last season, the countries that went hungry).
 
 **M6 Armies (the App is wired; the owner's playtest is next).** Armies walk the map. The **Raise** tab of an own settlement's hex
-panel (its Works | Raise segment) raises companies, and the **Army chip** (men under arms) appears with the first one. A token
+panel (its Works | Raise segment) queues companies (up to 5 a settlement; one is ready a season, at the end of the season), and
+the **Army chip** (men under arms) appears with the first one. A token
 on the map is an army: a click selects it (or, on a hex with several, the next one), and its **army panel** opens in the dock:
 Hold, Continue march, Split off, Join and Disband, Raise here, its supply and its upkeep. A right click on a hex (or `O` at
 the cursor) orders a march, which walks at once (below); with an army selected a right click on its own hex halts it, and with
@@ -58,7 +59,8 @@ none it opens the hex menu. `Tab` selects the next army that needs orders, `R` c
 cursor (the route follows, and the move card says what the way costs). Key `6` is **Supply**: where your armies are fed, your land striped where it starves;
 the Layers popover's **Sight** switch shades what you cannot see. The Army chip opens the **Military** page (`[` `]` reach it
 too), the report has an **Armies** section, and `Esc` clears a selected army before anything else. The developer console takes
-`raise c r kind [n]`, `march ID c r`, `hold ID`, `armies` and `as TAG action ...`; F3 shows an armies line. The movement replay
+`raise c r kind [n]` (it queues), `muster` (every queued company that can stand stands now), `march ID c r`, `hold ID`, `armies`
+and `as TAG action ...`; F3 shows an armies line. The movement replay
 (`game/movement`) plays your own walk as you order it and the computer's walks after the season; Space skips it.
 
 **M7 War (the App is wired; the owner's playtest is next).** A neighbour's country panel has **Declare war** (it asks first);

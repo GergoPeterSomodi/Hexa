@@ -51,6 +51,14 @@ const BARRACKS_FIELDS: Array[String] = ["barracks"]
 ## (An entry's other names, kind, paid, seasons_left, are shared with units and works.)
 const MUSTER_FIELDS: Array[String] = ["musters", "next_muster_id"]
 const MUSTER_VALUE_FIELDS: Array[String] = ["queued_turn", "levy"]
+## RQ6: every field of an entry, the shared names too, is written only by Recruiting (and read from a save by Muster). A shared
+## name is a write of an entry only on a receiver known to hold one, so a unit's `u.paid = 3` is never flagged: a local typed
+## Muster in the function (a parameter, `var m: Muster`, `for m: Muster in`, `Muster.new()`, `as Muster`, `Recruiting.entry(`),
+## an element of the list (`game.musters[0].paid`, `musters.back().kind`), and a local that takes an entry's levy or paid_goods
+## (the storage is shared). Read by _entry_scan.
+const ENTRY_FIELDS: Array[String] = ["id", "tag", "hex", "kind", "queued_turn", "seasons_left", "paid", "paid_goods", "levy"]
+const ENTRY_CONTAINERS: Array[String] = ["paid_goods", "levy"]
+const ENTRY_DOORS: Array[String] = ["res://core/systems/recruiting.gd", "res://core/state/muster.gd"]
 
 
 ## The doors of a field: the systems and state files named by their base names.
@@ -201,9 +209,73 @@ func _writers(text: String, fields: Array[String] = FIELDS) -> Array[String]:
 	return out
 
 
+## The writes of a queued company's fields in `text` (ENTRY_FIELDS, RQ6): [field, line] for each line that writes one through a
+## receiver known to hold an entry. The names typed Muster are read per function (a file-level one holds everywhere).
+func _entry_scan(text: String) -> Array:
+	var fields := "|".join(ENTRY_FIELDS)
+	var write := "(\\s*\\[\\])*\\s*(=(?!=)|[-+*/%%|&]=|\\.(%s)\\()" % MUTATORS
+	var typed := RegEx.new()
+	typed.compile("\\b(\\w+)\\s*:\\s*Muster\\b|\\b(\\w+)\\s*:?=\\s*(?:Muster\\.new\\(|Recruiting\\.entry\\(|.*\\bas Muster\\b)")
+	var listed := RegEx.new()
+	listed.compile("\\bmusters(\\[\\]|\\.(back|front|get|pick_random|pop_back|pop_front)\\([^)]*\\))\\.(%s)\\b%s" % [fields, write])
+	var file_names: Array[String] = []
+	var names: Array[String] = []
+	var aliases: Array[String] = []
+	var in_func := false
+	var out: Array = []
+	for line: String in _code_lines(text):
+		if line.begins_with("func ") or line.begins_with("static func "):
+			in_func = true
+			names = file_names.duplicate()
+			aliases = []
+		for m: RegExMatch in typed.search_all(line):
+			var name := m.get_string(1) if m.get_string(1) != "" else m.get_string(2)
+			if not names.has(name):
+				names.append(name)
+			if not in_func and not file_names.has(name):
+				file_names.append(name)
+		var hit := listed.search(line)
+		if hit != null:
+			out.append([hit.get_string(3), line])
+			continue
+		var found := false
+		for name: String in names:
+			var own := RegEx.new()
+			own.compile("(?<![\\w.])%s\\.(%s)\\b%s" % [name, fields, write])
+			var w := own.search(line)
+			if w != null:
+				out.append([w.get_string(1), line])
+				found = true
+				break
+			var take := RegEx.new()
+			take.compile("^(?:var\\s+)?(\\w+)\\s*(?::\\s*[\\w\\[\\]]+\\s*)?:?=\\s*(?:%s|[\\w.]*musters\\[\\])\\.(%s)\\s*$" % [name,
+				"|".join(ENTRY_CONTAINERS)])
+			var t := take.search(line)
+			if t != null and not aliases.has(t.get_string(1)):
+				aliases.append(t.get_string(1))
+		if found:
+			continue
+		var listed_take := RegEx.new()
+		listed_take.compile("^(?:var\\s+)?(\\w+)\\s*(?::\\s*[\\w\\[\\]]+\\s*)?:?=\\s*[\\w.]*musters\\[\\]\\.(%s)\\s*$" % "|".join(ENTRY_CONTAINERS))
+		var lt := listed_take.search(line)
+		if lt != null and not aliases.has(lt.get_string(1)):
+			aliases.append(lt.get_string(1))
+			continue
+		for alias: String in aliases:
+			var through := RegEx.new()
+			through.compile("(?<![\\w.])%s%s" % [alias, write])
+			if through.search(line) != null and not line.begins_with("var "):
+				out.append(["entry alias " + alias, line])
+				break
+	return out
+
+
 ## The violations of one file: each write of a guarded field in a file outside that field's doors and not allowed.
 func _violations(text: String, path: String) -> Array[String]:
 	var out: Array[String] = []
+	if not ENTRY_DOORS.has(path):
+		for hit: Array in _entry_scan(text):
+			out.append("%s: %s" % [path, String(hit[1])])
 	for group: Array in _guards():
 		var doors: Array[String] = []
 		doors.assign(group[1])
@@ -220,7 +292,7 @@ func _violations(text: String, path: String) -> Array[String]:
 
 ## Every write of a guarded field in one line or text, whatever file it is in: [field, line] hits across all groups.
 func _all_hits(text: String) -> Array:
-	var out: Array = []
+	var out: Array = _entry_scan(text)
 	for group: Array in _guards():
 		var fields: Array[String] = []
 		fields.assign(group[0])
@@ -517,6 +589,17 @@ func test_each_planted_write_is_caught() -> void:
 		["game.next_muster_id += 1", "next_muster_id"],
 		["entry.queued_turn = 3", "queued_turn"],
 		["game.musters[0].levy.clear()", "levy"],
+		# RQ6: the shared names of an entry, on a receiver that holds one.
+		["func f(entry: Muster) -> void:\n\tentry.seasons_left = 0", "seasons_left"],
+		["game.musters[0].paid = 0", "paid"],
+		["g.musters.back().kind = 2", "kind"],
+		["func f(m: Muster) -> void:\n\tm.paid_goods.clear()", "paid_goods"],
+		["func f(g: Game) -> void:\n\tfor m: Muster in g.musters:\n\t\tm.hex = Vector2i(1, 1)", "hex"],
+		["func f(g: Game) -> void:\n\tvar m := Recruiting.entry(g, 3)\n\tm.tag = &\"SAV\"", "tag"],
+		["func f(g: Game) -> void:\n\tvar m := Muster.new()\n\tm.id = 9", "id"],
+		["func f(m: Muster) -> void:\n\tvar goods := m.paid_goods\n\tgoods[\"iron\"] = 3", "entry alias goods"],
+		["func f(m: Muster) -> void:\n\tvar l: Array = m.levy\n\tl.append([Vector2i(1, 1), 5])", "entry alias l"],
+		["func f(g: Game) -> void:\n\tvar src := g.musters[0].levy\n\tsrc.clear()", "entry alias src"],
 	]
 	for case: Array in planted:
 		var names: Array[String] = []
@@ -534,6 +617,19 @@ func test_the_scan_sees_each_kind_of_m7_writer() -> void:
 	]
 	for line: String in bad:
 		assert_eq(_all_hits(line).size(), 1, line)
+
+
+## RQ6: an entry's shared names on a unit, a work or a dictionary, and reads and copies of an entry, are not flagged.
+func test_the_shared_names_of_an_entry_are_flagged_only_on_an_entry() -> void:
+	var fine: Array[String] = [
+		"func f(u: Unit) -> void:\n\tu.paid = 3\n\tu.paid_goods = {}\n\tu.kind = 1",
+		"func f(m: Muster, w: Work) -> void:\n\tw.seasons_left = 2\n\tvar p := m.paid\n\tif m.seasons_left == 0:\n\t\tpass",
+		"func f(m: Muster) -> void:\n\tvar copy := m.levy.duplicate()\n\tcopy.append(1)\n\tkinds[m.kind] = 1",
+		"func f(m: Muster) -> void:\n\tpass\nfunc g(m: Unit) -> void:\n\tm.paid = 4",
+		"func f(g: Game) -> void:\n\tvar n := g.musters[0].paid\n\tids.append(g.musters[0].id)",
+	]
+	for text: String in fine:
+		assert_eq(_entry_scan(text), [], text)
 
 
 ## Reads and the names that are not writes are not flagged.

@@ -108,6 +108,14 @@ func test_leaving_the_tree_drops_the_settings_link() -> void:
 	assert_true(settings.changed.is_connected(_flag._on_setting_changed), "relinked on re-entry")
 
 
+func test_a_changed_queue_reads_the_reminders_again() -> void:
+	var before := _flag.line_count()
+	Countries.by_tag(_g, &"GEN").treasury = -5  # a reminder about money, which queuing spends
+	_g.version += 1
+	Events.queue_changed.emit(&"GEN", SAVONA)
+	assert_eq(_flag.line_count(), before + 1)
+
+
 func test_hidden_without_a_game() -> void:
 	Session.game = null
 	_flag.refresh()

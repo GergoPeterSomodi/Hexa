@@ -182,6 +182,7 @@ func test_progress_counts_seats_done_one_by_one() -> void:
 
 func test_army_steps_one_an_army_and_a_refusal_adds_one_up_to_order_tries() -> void:
 	var g := AiFixture.watch()
+	Season.run(g)  # RQ6: the first turn only queues companies; they stand from the second season, with army steps
 	var hook := g.orders as AiTurn
 	hook.begin(g)
 	_run_out(hook, g)
@@ -258,6 +259,8 @@ func test_clear_drops_the_turn() -> void:
 func test_a_turn_stepped_one_at_a_time_equals_the_turn_at_once() -> void:
 	var once := AiFixture.watch()
 	var piece := AiFixture.watch()
+	Season.run(once)  # RQ6: the companies the first turn queues stand in the second, which has army steps
+	Season.run(piece)
 	Season.run_phase(once, &"ai_orders")
 	Season.orders_begin(piece)
 	var steps := 0

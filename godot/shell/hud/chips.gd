@@ -94,6 +94,7 @@ func _enter_tree() -> void:
 	_link(Events.owners_changed, _on_owners_changed)
 	_link(Events.town_grew, _on_town_grew)
 	_link(Events.army_raised, _on_army_raised)
+	_link(Events.queue_changed, _on_queue_changed)
 	_link(Events.army_disbanded, _on_army_disbanded)
 	_link(Events.army_changed, _on_army_changed)
 	_link(Events.army_starved, _on_army_starved)
@@ -113,6 +114,7 @@ func _exit_tree() -> void:
 	_unlink(Events.owners_changed, _on_owners_changed)
 	_unlink(Events.town_grew, _on_town_grew)
 	_unlink(Events.army_raised, _on_army_raised)
+	_unlink(Events.queue_changed, _on_queue_changed)
 	_unlink(Events.army_disbanded, _on_army_disbanded)
 	_unlink(Events.army_changed, _on_army_changed)
 	_unlink(Events.army_starved, _on_army_starved)
@@ -365,6 +367,11 @@ func _on_work_cancelled(_tag: StringName, _hex: Vector2i, _work: Dictionary, _wh
 
 ## The armies moved (M6): men under arms, the upkeep, the Ducats of a raise or a disband, the Army chip's card.
 func _on_army_raised(_tag: StringName, _hex: Vector2i, _army: int) -> void:
+	refresh()
+
+
+## A company queued or withdrawn (RQ6): the Ducats and the goods it paid or got back.
+func _on_queue_changed(_tag: StringName, _hex: Vector2i) -> void:
 	refresh()
 
 

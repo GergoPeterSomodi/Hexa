@@ -345,7 +345,8 @@ class Moves extends RefCounted:
 # --- the censuses ----------------------------------------------------------------------------------------------------------
 
 
-## {tag: [people on its land, men under arms, garrison men]} in one pass over the hexes.
+## {tag: [people on its land, men under arms and in its queue (RQ6: a queued company's men are in neither the people nor an
+## army), garrison men]} in one pass over the hexes.
 static func _census(game: Game) -> Dictionary:
 	var people := PackedInt64Array()
 	people.resize(SLOTS)
@@ -359,7 +360,8 @@ static func _census(game: Game) -> Dictionary:
 			garrison[o] += int(state.garrison[i]) if i < state.garrison.size() else 0
 	var out := {}
 	for c: Country in game.countries:
-		out[c.tag] = [int(people[c.id]), Armies.men_of_country(game, c.tag), int(garrison[c.id])]
+		out[c.tag] = [int(people[c.id]), Armies.men_of_country(game, c.tag) + Recruiting.queued_men(game, c.tag),
+			int(garrison[c.id])]
 	return out
 
 

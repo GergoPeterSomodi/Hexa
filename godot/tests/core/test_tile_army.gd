@@ -45,7 +45,7 @@ func _unseen_land() -> Vector2i:
 
 
 func _ok(hex: Vector2i, kind: int, count: int) -> bool:
-	return bool(Military.raise_check(_g, {"hex": hex, "kind": kind, "count": count, "tag": TAG}).get("ok", false))
+	return bool(Recruiting.raise_check(_g, {"hex": hex, "kind": kind, "count": count, "tag": TAG}).get("ok", false))
 
 
 func _row(view: Dictionary, kind: int) -> Dictionary:
@@ -138,11 +138,11 @@ func test_head_line_counts_men_and_companies() -> void:
 	var town := _three_towns()[1]
 	var head := str((TileArmy.of(_g, TAG, town).raise as Dictionary).head)
 	var men := Words.number(Military.men_at_hand(_g, TAG, town))
-	assert_eq(head, "Men to levy %s · 0 of 2 raised this season" % men)
-	assert_true(Military.raise_check(_g, {"hex": town, "kind": _kind("pikemen"), "count": 1, "tag": TAG}).ok)
-	assert_true(Military.raise(_g, {"hex": town, "kind": _kind("pikemen"), "count": 1, "tag": TAG}).ok)
+	assert_eq(head, "Men to levy %s · queue 0 of 5" % men, "RQ6: the head counts the queue (recruitment-queue.md 8)")
+	assert_true(Recruiting.raise_check(_g, {"hex": town, "kind": _kind("pikemen"), "count": 1, "tag": TAG}).ok)
+	assert_true(Recruiting.raise(_g, {"hex": town, "kind": _kind("pikemen"), "count": 1, "tag": TAG}).ok)
 	var after := str((TileArmy.of(_g, TAG, town).raise as Dictionary).head)
-	assert_true(after.ends_with("1 of 2 raised this season"), "the head counts the raised companies")
+	assert_true(after.ends_with("queue 1 of 5"), "the head counts the queued companies")
 
 
 func test_row_fields_and_cost_parts_of_pikemen() -> void:
@@ -211,7 +211,7 @@ func test_a_kind_above_the_settlement_level_is_locked_in_the_rules_words() -> vo
 	var village := _owned_land(TAG, 1)[0]
 	ArmyFixture.town(_g, village, 1, 20000)
 	var kind := _kind("knights")
-	var verdict := Military.raise_check(_g, {"hex": village, "kind": kind, "count": 1, "tag": TAG})
+	var verdict := Recruiting.raise_check(_g, {"hex": village, "kind": kind, "count": 1, "tag": TAG})
 	var r := _row(TileArmy.of(_g, TAG, village), kind)
 	assert_eq(StringName(r.state), &"locked")
 	assert_eq(str(r.reason), str(verdict.reason), "the rule's own words")
@@ -226,7 +226,7 @@ func test_short_horses_are_refused_in_the_rules_words() -> void:
 		if String(_g.defs.good(gid).key) == "horses":
 			horses = gid
 	Countries.by_tag(_g, TAG).stock[horses] = 1
-	var verdict := Military.raise_check(_g, {"hex": town, "kind": kind, "count": 1, "tag": TAG})
+	var verdict := Recruiting.raise_check(_g, {"hex": town, "kind": kind, "count": 1, "tag": TAG})
 	var r := _row(TileArmy.of(_g, TAG, town), kind)
 	assert_eq(StringName(r.state), &"short")
 	assert_eq(str(r.reason), str(verdict.reason))
@@ -236,18 +236,18 @@ func test_short_horses_are_refused_in_the_rules_words() -> void:
 func test_short_ducats_are_short_with_the_check_words() -> void:
 	var town := _three_towns()[1]
 	Countries.by_tag(_g, TAG).treasury = 10
-	var verdict := Military.raise_check(_g, {"hex": town, "kind": _kind("pikemen"), "count": 1, "tag": TAG})
+	var verdict := Recruiting.raise_check(_g, {"hex": town, "kind": _kind("pikemen"), "count": 1, "tag": TAG})
 	var r := _row(TileArmy.of(_g, TAG, town), _kind("pikemen"))
 	assert_eq(StringName(r.state), &"short")
 	assert_eq(str(r.reason), str(verdict.reason))
 	assert_eq(int(r.can_raise), 0)
 
 
-func test_a_refusal_of_the_cap_keeps_its_words_and_state() -> void:
+func test_a_refusal_of_a_full_queue_keeps_its_words_and_state() -> void:
 	var town := _three_towns()[0]
 	var kind := _kind("pikemen")
-	assert_true(Military.raise(_g, {"hex": town, "kind": kind, "count": 1, "tag": TAG}).ok)
-	var verdict := Military.raise_check(_g, {"hex": town, "kind": kind, "count": 1, "tag": TAG})
+	assert_true(Recruiting.raise(_g, {"hex": town, "kind": kind, "count": _g.defs.recruit_queue_size, "tag": TAG}).ok)
+	var verdict := Recruiting.raise_check(_g, {"hex": town, "kind": kind, "count": 1, "tag": TAG})
 	var r := _row(TileArmy.of(_g, TAG, town), kind)
 	assert_eq(StringName(r.state), &"refused", "a rule refusal that is not short or locked")
 	assert_eq(str(r.reason), str(verdict.reason))

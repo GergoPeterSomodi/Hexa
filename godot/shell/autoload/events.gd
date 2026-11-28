@@ -27,8 +27,12 @@ signal tax_set(tag: StringName, level: int)
 signal town_grew(tag: StringName, hex: Vector2i, level: int)
 ## A settlement fell a level in the people phase; `why` is `hunger` or `people`.
 signal district_declined(tag: StringName, hex: Vector2i, level: int, why: StringName)
-## A company or army was raised in a hex (Military.raise): the army tokens, the panels, the chips, the ribbons.
+## A company stood in an army on a hex (the muster step or the developer's muster, Recruiting): the army tokens, the panels,
+## the chips, the ribbons.
 signal army_raised(tag: StringName, hex: Vector2i, army: int)
+## The country's queue at a settlement changed: a company queued or withdrawn (Recruiting.raise, Recruiting.withdraw; the
+## events muster_queued and muster_withdrawn). The chips (the money and goods paid or given back) and the queue's views.
+signal queue_changed(tag: StringName, hex: Vector2i)
 ## An army was disbanded in a hex (Military.disband); the army may be gone now (listeners check Armies.by_id).
 signal army_disbanded(tag: StringName, hex: Vector2i, army: int)
 ## An army's order, place, companies or men changed (split, merge, march, halt, refill): tokens, panels, path marks.

@@ -9,7 +9,7 @@
 ## storm {army, goal, tag}, set_standing {army, standing, tag}. MV19: with `stops`, a march now and then carries `via` (one to
 ## three stops: near land, any land, the army's own hex or the stop before it again), so refusals and successes both occur.
 ## RQ2 (recruitment-queue.md 12): the list is fixed, so an action added to Actions.NAMES shifts no older test's stream; a test
-## that wants a newer one passes it in `extra` (ADDED): build_barracks {hex, tag}.
+## that wants a newer one passes it in `extra` (ADDED): build_barracks {hex, tag}, withdraw {muster, tag} (RQ6).
 class_name RandomPlayer
 extends RefCounted
 
@@ -18,7 +18,7 @@ const NAMES: Array[String] = ["build", "upgrade", "clear", "cancel_work", "choos
 	"split_army", "merge_armies", "disband", "march", "halt", "continue_march", "declare_war", "make_peace", "storm",
 	"set_standing"]
 ## The actions added since, picked only when a test asks (`extra`).
-const ADDED: Array[String] = ["build_barracks"]
+const ADDED: Array[String] = ["build_barracks", "withdraw"]
 
 ## Land hexes tried for a random pick before a random one is taken as it is.
 const TRIES := 12
@@ -54,6 +54,8 @@ static func _args(game: Game, tag: StringName, action: String, luck: Rng) -> Dic
 			return {"hex": _hex_of_land(game, tag, luck), "tag": tag}
 		"build_barracks":
 			return _barracks_args(game, tag, luck)
+		"withdraw":
+			return _withdraw_args(game, tag, luck)
 		"choose_country":
 			return {"tag": _any_tag(game, tag, luck)}
 		"set_tax":
@@ -165,6 +167,17 @@ static func _barracks_args(game: Game, tag: StringName, luck: Rng) -> Dictionary
 	if towns.is_empty() or luck.randi_range(0, STRAY - 1) == 0:
 		return {"hex": _hex_of_land(game, tag, luck), "tag": tag}
 	return {"hex": towns[luck.randi_range(0, towns.size() - 1)], "tag": tag}
+
+
+## A withdrawal of one of the country's queued companies (most picks), or of another country's or of none (refused).
+static func _withdraw_args(game: Game, tag: StringName, luck: Rng) -> Dictionary:
+	var own: Array[int] = []
+	for m: Muster in game.musters:
+		if m.tag == tag:
+			own.append(m.id)
+	if own.is_empty() or luck.randi_range(0, STRAY - 1) == 0:
+		return {"muster": luck.randi_range(0, game.next_muster_id), "tag": tag}
+	return {"muster": own[luck.randi_range(0, own.size() - 1)], "tag": tag}
 
 
 ## A raise at a settlement of the country's land (most picks) or at any hex; a kind and 1 to 4 companies.

@@ -318,8 +318,15 @@ func test_a_raise_through_the_door_updates_the_army_and_ducats_chips() -> void:
 	assert_eq(army.value_label().text, "0", "no men before the raise")
 	var kinds := Military.raise_options(game, GEN, hex)
 	assert_false(kinds.is_empty(), "a raise is on offer")
-	var verdict := Session.act("raise", {"hex": hex, "kind": int(kinds[0]["kind"]), "count": 1})
-	assert_true(bool(verdict.get("ok", false)), str(verdict))
+	# RQ6: the raise queues the company (the Ducats chip follows the payment on the bus, Events.queue_changed) and the
+	# developer's muster makes it stand (army_raised).
+	var queued := Session.act("raise", {"hex": hex, "kind": int(kinds[0]["kind"]), "count": 1})
+	assert_true(bool(queued.get("ok", false)), str(queued))
+	assert_eq(ducats.value_label().text, Words.number(Countries.by_tag(game, GEN).treasury), "the Ducats chip follows the queuing")
+	assert_eq(army.value_label().text, "0", "a queued company is no man under arms")
+	var ids: Array[int] = []
+	ids.assign(queued["musters"] as Array)
+	assert_eq(Session.dev_muster(ids), ids, "the company stands")
 	var men := Armies.men_of_country(game, GEN)
 	assert_gt(men, 0)
 	assert_eq(army.value_label().text, Words.number(men), "the Army chip follows the raise on the bus")

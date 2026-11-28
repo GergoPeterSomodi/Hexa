@@ -73,7 +73,7 @@ static func _barracks(game: Game, tag: StringName, hex: Vector2i) -> Dictionary:
 	var built := Recruiting.has_barracks(game, hex)
 	if not (built or building or BarracksView.offered(game, hex)):
 		return {}
-	var sections: Array = [{"head": "", "lines": [[BarracksView.ABOUT, TONE_PLAIN]]}]
+	var sections: Array = [{"head": "", "lines": [[BarracksView.about(game), TONE_PLAIN]]}]
 	var upkeep := BarracksView.upkeep_a_year(game)
 	if upkeep != 0:
 		sections.append({"head": "" if built else HEAD_YEAR,

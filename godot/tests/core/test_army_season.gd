@@ -26,22 +26,28 @@ func _saved(g: Game) -> Dictionary:
 	return bytes_to_var(var_to_bytes(Snapshot.of(g, {}))) as Dictionary
 
 
+## RQ6 (recruitment-queue.md 6, statistics): the spending counts in the season the companies are queued, the men raised in the
+## season each is ready (one a season), the upkeep from the season after it is ready; men under arms leave queued men out.
 func test_a_raise_and_its_upkeep_reach_the_stats_in_their_season() -> void:
 	var g := _town_game()
 	var hex := ArmyFixture.find_town(g)
 	assert_true(bool(g.act("raise", {"hex": hex, "kind": 0, "count": 2, "tag": ArmyFixture.TAG})["ok"]))
-	assert_eq(Armies.men_of_country(g, ArmyFixture.TAG), 1000, "two pikemen of 500")
+	assert_eq(Armies.men_of_country(g, ArmyFixture.TAG), 0, "two pikemen of 500 queued: none under arms yet")
 	Season.run(g)
 	var stats := g.stats
-	assert_eq(stats.value(ArmyFixture.TAG, 1, "army_raised"), 1000, "the men raised in season 1")
-	assert_eq(stats.value(ArmyFixture.TAG, 1, "army_men"), 1000)
-	assert_eq(stats.value(ArmyFixture.TAG, 1, "spending"), 50, "two companies at 25 ducats")
-	assert_eq(stats.value(ArmyFixture.TAG, 1, "upkeep_army"), 12, "two companies at 6 ducats a season")
+	assert_eq(stats.value(ArmyFixture.TAG, 1, "army_raised"), 500, "the first company is ready in season 1")
+	assert_eq(stats.value(ArmyFixture.TAG, 1, "army_men"), 500)
+	assert_eq(stats.value(ArmyFixture.TAG, 1, "spending"), 50, "two companies at 25 ducats, paid when queued")
+	assert_eq(stats.value(ArmyFixture.TAG, 1, "upkeep_army"), 0, "no upkeep for the queued season")
 	Season.run(g)
-	assert_eq(stats.value(ArmyFixture.TAG, 2, "army_raised"), 0, "a raise counts in its season only")
-	assert_eq(stats.value(ArmyFixture.TAG, 2, "army_starved"), 0)
-	assert_eq(stats.value(ArmyFixture.TAG, 2, "upkeep_army"), 12, "upkeep is paid every season")
+	assert_eq(stats.value(ArmyFixture.TAG, 2, "army_raised"), 500, "the second is ready in season 2")
+	assert_eq(stats.value(ArmyFixture.TAG, 2, "spending"), 0, "nothing paid when it is ready")
+	assert_eq(stats.value(ArmyFixture.TAG, 2, "upkeep_army"), 6, "the first company's upkeep")
 	assert_eq(stats.value(ArmyFixture.TAG, 2, "army_men"), 1000)
+	Season.run(g)
+	assert_eq(stats.value(ArmyFixture.TAG, 3, "army_raised"), 0, "a company counts in its season only")
+	assert_eq(stats.value(ArmyFixture.TAG, 3, "army_starved"), 0)
+	assert_eq(stats.value(ArmyFixture.TAG, 3, "upkeep_army"), 12, "upkeep is paid every season")
 
 
 func test_the_armies_are_in_the_digest_and_the_save() -> void:
@@ -99,12 +105,14 @@ func _border_town(g: Game) -> Vector2i:
 
 func test_a_live_and_a_loaded_game_agree_on_witnesses_after_a_raise() -> void:
 	# Knights see 2 hexes (UnitDef.sight), so the raised army's sight reaches past its country's land: the live game must
-	# rebuild the army part at the raise (Military.raise refreshes Sight), or it would disagree with a loaded game.
+	# rebuild the army part when the company stands (Recruiting refreshes Sight), or it would disagree with a loaded game.
+	# RQ6: a queued company has no sight; the developer's muster finishes it first (raise_now), and an army must exist.
 	var g := ArmyFixture.game()
 	var hex := _border_town(g)
 	ArmyFixture.town(g, hex)
 	ArmyFixture.rich(g)
-	assert_true(bool(g.act("raise", {"hex": hex, "kind": 2, "count": 1, "tag": ArmyFixture.TAG})["ok"]))
+	assert_true(bool(ArmyFixture.raise_now(g, {"hex": hex, "kind": 2, "count": 1, "tag": ArmyFixture.TAG})["ok"]))
+	assert_eq(Armies.at(g, hex).size(), 1, "the knights stand on the town")
 	var loaded := Snapshot.restore(_saved(g), g.map, g.defs)["game"] as Game
 	for j: int in SightCache.disc(g.map, g.map.index_of(hex), 2):
 		var near := g.map.hex_of(j)

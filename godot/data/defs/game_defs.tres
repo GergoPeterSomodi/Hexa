@@ -147,6 +147,7 @@ forage_percent = PackedInt32Array(100, 100, 100, 0, 50, 100)
 forage_loss_permille = 20
 starve_permille = PackedInt32Array(100, 100, 100, 200, 150, 100)
 stack_limit = 8
+recruit_queue_size = 5
 march_seasons_max = 12
 wait_ratio_percent = 200
 wait_extra_seasons = 2

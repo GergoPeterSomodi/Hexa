@@ -59,11 +59,11 @@ static func of(game: Game, tag: StringName, turn: int) -> Dictionary:
 				lost["action"] = [&"select_army", a.id]
 				lines.append(lost)
 			elif _raised_in(a, turn):
-				var musters := _line("%s %s: %s, mustering." % [a.name, Words.at(game, a.hex), Words.men(a.men())],
+				var ready := _line("%s %s: %s, a company ready." % [a.name, Words.at(game, a.hex), Words.men(a.men())],
 					"plain", 1)
-				musters["hex"] = a.hex
-				musters["action"] = [&"select_army", a.id]
-				lines.append(musters)
+				ready["hex"] = a.hex
+				ready["action"] = [&"select_army", a.id]
+				lines.append(ready)
 		var upkeep := Military.upkeep_country(game, tag)
 		var sub: Array[Dictionary] = []
 		if upkeep > 0:
@@ -135,7 +135,7 @@ static func _sight(game: Game, tag: StringName) -> Array[Dictionary]:
 	return out
 
 
-## Whether a unit of `a` was raised in `turn` (the army's companies are raised in the season that made them).
+## Whether a company of `a` was made ready in `turn`.
 static func _raised_in(a: Army, turn: int) -> bool:
 	return a.mustering(turn)
 
@@ -161,7 +161,10 @@ static func _raised_text(game: Game, entry: Dictionary) -> String:
 	var def := _unit_def(game, entry)
 	var count := int(entry.get("count", 0))
 	var what := Words.units(count, def) if def != null else Words.plural(count, "company", "companies")
-	return "Raised %s %s (▼ %s%s)." % [what, Words.at(game, hex), Words.MINUS, Words.number(int(entry.get("ducats", 0)))]
+	var ducats := int(entry.get("ducats", 0))
+	if ducats <= 0:
+		return "Raised %s %s." % [what, Words.at(game, hex)]  # a company ready from the queue tells no cost (RQ6)
+	return "Raised %s %s (▼ %s%s)." % [what, Words.at(game, hex), Words.MINUS, Words.number(ducats)]
 
 
 static func _disbanded_text(game: Game, entry: Dictionary) -> String:

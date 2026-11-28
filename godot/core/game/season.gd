@@ -11,13 +11,15 @@
 ## moves a marching army, after the season's supply and sieges, and the season's report, stats and battles show the leg.
 ## M8 (m8-build-spec.md 4.2, fourteen): ai_orders first, before movement; Game.orders (an OrdersHook, or null) gives the other
 ## countries' orders in it, in three calls the atomic and the sliced paths share (orders_begin, orders_step, orders_end).
+## The muster step (docs/design/recruitment-queue.md 5.1, task RQ6), after march_on and before stats: the company in training
+## of each settlement's queue counts down, and a ready one joins an army; the season's report and statistics then count it.
 ## The armies' systems are called by reference (A14): a typed call from core/game into a system would make the two
 ## scripts need each other to parse.
 class_name Season
 extends RefCounted
 
 const PHASES: Array[StringName] = [&"ai_orders", &"movement", &"battles", &"supply", &"sieges", &"war", &"production",
-	&"income", &"works", &"people", &"march_on", &"stats", &"calendar", &"ready_units", &"vision"]
+	&"income", &"works", &"people", &"march_on", &"muster", &"stats", &"calendar", &"ready_units", &"vision"]
 
 
 ## {ok, reason}: may the season end now?
@@ -75,6 +77,8 @@ static func run_phase(game: Game, phase: StringName) -> void:
 			People.season(game)
 		&"march_on":
 			MovementPhase.next_leg.call(game)
+		&"muster":
+			Recruiting.season.call(game)
 		&"stats":
 			StatsSystem.season(game)
 		&"calendar":

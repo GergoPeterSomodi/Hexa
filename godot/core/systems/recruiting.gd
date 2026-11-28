@@ -1,8 +1,12 @@
 ## Recruiting (docs/design/recruitment-queue.md sections 4 to 6): where companies are raised. The barracks: which
 ## settlements a new game gives one, where one may be built (Works runs the work), the finished and the developer's one,
-## and its upkeep. The queue: so far only the saved form and the digest of its entries (game.musters, RQ5); no rule makes
-## or reads one yet, and raising reads neither. Writes `state.barracks`, `musters` and `next_muster_id` and nothing else.
-## No change of owner writes the barracks: it stands through capture and passes with ceded land (section 13, question 4).
+## and its upkeep. The queue (task RQ6): the action `raise` queues companies (one Muster entry each) and `withdraw` takes one
+## back with everything paid; the muster step trains the first of each settlement's queue and puts a ready company in an
+## army; the developer's muster finishes entries now. Every ducat goes through Treasury.move (raise, refund), every good
+## through Stores.move, every man through People (levy, give_back). The barracks requirement is task RQ8: until then every
+## settlement queues. Writes `state.barracks`, `musters` and `next_muster_id` (and, through the Armies door, the armies a
+## ready company joins) and nothing else. No change of owner writes the barracks: it stands through capture and passes with
+## ceded land (section 13, question 4).
 class_name Recruiting
 extends RefCounted
 
@@ -13,6 +17,14 @@ const SCHEMA := "hexa-godot/musters/1"
 const PROBLEM_BODY := "body"
 const NO_SETTLEMENT := "no settlement here: a barracks is built in one"
 const ALREADY := "a barracks stands here already"
+## Why a queue or an entry waits (halt_of, wait_of): nothing; the settlement not held by the queue's country (lost: until
+## RQ7 empties such a queue it only waits); a siege; an enemy army on it; behind the company in training; no room.
+const WAIT_NONE := &""
+const WAIT_HELD := &"held"
+const WAIT_SIEGE := &"siege"
+const WAIT_ENEMY := &"enemy"
+const WAIT_TURN := &"turn"
+const WAIT_ROOM := &"room"
 
 
 ## The barracks of a new scenario game (4.1): the settlements the scenario lists, or every capital on the map when it
@@ -193,6 +205,400 @@ static func _levy_ok(game: Game, m: Muster, men: int) -> bool:
 		seen[spot] = true
 		total += int(source[1])
 	return total == men
+
+# --- the queue: queries ------------------------------------------------------------------------------------------------
+
+
+## Companies `tag` may hold queued at the settlement of `hex` (5.2): GameDefs.recruit_queue_size where a barracks stands, else
+## 0. Until the barracks requirement (task RQ8) every settlement queues: the size is the one place a later rule changes.
+static func queue_size(game: Game, _tag: StringName, _hex: Vector2i) -> int:
+	return game.defs.recruit_queue_size if game != null and game.defs != null else 0
+
+
+## The seasons a company of `kind` queued by `tag` at `hex` trains (5.2: UnitDef.raise_seasons): the one place a later
+## modifier of the countdown goes.
+static func train_seasons(game: Game, _tag: StringName, _hex: Vector2i, kind: int) -> int:
+	var ud := game.defs.unit_def(kind) if game != null and game.defs != null else null
+	return clampi(ud.raise_seasons, 1, Muster.SEASONS_MAX) if ud != null else 1
+
+
+## The entry with this id, or null.
+static func entry(game: Game, id: int) -> Muster:
+	for m: Muster in game.musters:
+		if m.id == id:
+			return m
+	return null
+
+
+## The queue of `tag` at `hex` in training order (id order): the first is the company in training.
+static func queue_at(game: Game, tag: StringName, hex: Vector2i) -> Array[Muster]:
+	var out: Array[Muster] = []
+	for m: Muster in game.musters:
+		if m.tag == tag and m.hex == hex:
+			out.append(m)
+	return out
+
+
+## The entries of `tag`, id order.
+static func of_country(game: Game, tag: StringName) -> Array[Muster]:
+	var out: Array[Muster] = []
+	for m: Muster in game.musters:
+		if m.tag == tag:
+			out.append(m)
+	return out
+
+
+## The men an entry holds: the sum of its levy.
+static func men_of(m: Muster) -> int:
+	var total := 0
+	for source: Array in m.levy:
+		total += int(source[1])
+	return total
+
+
+## The men of `tag` in its queue (5.4: in neither the people nor an army).
+static func queued_men(game: Game, tag: StringName) -> int:
+	var total := 0
+	for m: Muster in of_country(game, tag):
+		total += men_of(m)
+	return total
+
+
+## Why the queue of `tag` at `hex` waits (5.6, decisions 6 and 10), or WAIT_NONE: HELD when the settlement is not its own
+## unoccupied land (taken, ceded or transferred: the queue is lost there in task RQ7; until then it only waits, so no company
+## appears for anyone), SIEGE when it is besieged, ENEMY when an army of a country at war with `tag` stands on it. A foreign
+## army that is not an enemy changes nothing.
+static func halt_of(game: Game, tag: StringName, hex: Vector2i) -> StringName:
+	if Territory.owner_tag(game, hex) != tag or Occupation.is_occupied(game, hex):
+		return WAIT_HELD
+	if Sieges.at(game, hex) != null:
+		return WAIT_SIEGE
+	for a: Army in Armies.at(game, hex):
+		if a.tag != tag and Wars.at_war(game, tag, a.tag):
+			return WAIT_ENEMY
+	return WAIT_NONE
+
+
+## The state of one entry: WAIT_NONE when it trains (or is ready at the coming muster step), else what holds it: the
+## settlement's halt (halt_of), TURN behind the company in training, ROOM for a company due at the coming step with no room
+## on the hex now (decision 9).
+static func wait_of(game: Game, m: Muster) -> StringName:
+	var halt := halt_of(game, m.tag, m.hex)
+	if halt != WAIT_NONE:
+		return halt
+	var queue := queue_at(game, m.tag, m.hex)
+	if not queue.is_empty() and queue[0].id != m.id:
+		return WAIT_TURN
+	if m.seasons_left <= 1 and Military.room_text(game, m.tag, m.hex, 1) != "":
+		return WAIT_ROOM
+	return WAIT_NONE
+
+
+## The turn an entry is ready in if nothing makes its queue wait: this turn plus the seasons left of the entries of its queue
+## up to it (each trains in turn, decision 4); a ready one (0 left) counts as the coming season.
+static func ready_turn(game: Game, m: Muster) -> int:
+	var turn := game.turn
+	for q: Muster in queue_at(game, m.tag, m.hex):
+		turn += maxi(q.seasons_left, 1)
+		if q.id == m.id:
+			break
+	return turn
+
+
+# --- the queue: raise and withdraw (5.5) -------------------------------------------------------------------------------
+
+
+## Whether `tag` may queue `count` companies of `kind` at `hex` now (5.5), the first refusal in the table's order: its own
+## settlement, not occupied; the kind and its level; room in the queue (the limit replaces the old per-season cap); no siege
+## and no enemy army; then men, ducats, goods and the books' limits. Room on the hex is not asked here (5.5: it is asked when a
+## company is ready). The barracks row arrives with task RQ8.
+static func raise_check(game: Game, args: Dictionary) -> Dictionary:
+	if not (args.get("hex") is Vector2i):
+		return _refusal("no hex given")
+	var kind: Variant = args.get("kind", null)
+	if typeof(kind) != TYPE_INT:
+		return _refusal("no kind given")
+	var hex: Vector2i = args["hex"]
+	var count := int(args.get("count", 1))
+	var tag := StringName(str(args.get("tag", "")))
+	if count < 1:
+		return _refusal("count the companies: 1 or more")
+	if game == null or not game.has_countries():
+		return _refusal("the sandbox has no armies")
+	var home := Territory.at_home_check(game, tag, hex)
+	if not bool(home["ok"]):
+		return _refusal(str(home["reason"]))
+	if Occupation.is_occupied(game, hex):
+		return _refusal("held by the %s: no men can be raised here" % Occupation.occupier_long_name(game, hex))
+	var i := game.map.index_of(hex)
+	if i < 0 or int(game.state.main_use[i]) != ImproveRules.SETTLEMENT:
+		return _refusal("companies are raised in towns and villages: no settlement here")
+	var ud := game.defs.unit_def(int(kind))
+	if ud == null:
+		return _refusal("no such kind of company")
+	if int(game.state.level[i]) < ud.min_level:
+		return _refusal("%s are raised in a %s or larger" % [ud.name, FamilyIds.LEVEL_WORDS["settlements"][ud.min_level]])
+	var size := queue_size(game, tag, hex)
+	var queued := queue_at(game, tag, hex).size()
+	if queued + count > size:
+		var left := size - queued
+		if left <= 0:
+			return _refusal("%s has its queue full: %d of %d companies" % [Military.hex_text(game, hex), queued, size])
+		return _refusal("%s has room in the queue for %s" % [Military.hex_text(game, hex),
+			"1 more company" if left == 1 else "%d more companies" % left])
+	var halt := halt_of(game, tag, hex)
+	if halt == WAIT_SIEGE:
+		return _refusal("%s is besieged: nothing can be queued" % Military.hex_text(game, hex))
+	if halt == WAIT_ENEMY:
+		return _refusal("an enemy army stands at %s: nothing can be queued" % Military.hex_text(game, hex))
+	var need := count * ud.men
+	var have := Military.men_at_hand(game, tag, hex)
+	if have < need:
+		return _refusal("only %d men can be raised here this season: %d are needed" % [have, need])
+	var cost := Military.cost_of(game, ud.id, count)
+	if not Treasury.can_pay(game, tag, int(cost["ducats"])):
+		return _refusal("not enough ducats: %d needed, %d in the treasury" % [int(cost["ducats"]),
+			Countries.by_tag(game, tag).treasury])
+	var short := Stores.short_of(game, tag, cost["goods"])
+	if short != "":
+		return _refusal(short)
+	var signed := {}
+	for key: Variant in cost["goods"]:
+		signed[key] = -int(cost["goods"][key])
+	var books := Military.books_room(game, tag, hex, -int(cost["ducats"]), signed, &"raise")
+	if books != "":
+		return _refusal(books)
+	return {"ok": true, "reason": ""}
+
+
+## Queues the companies (after checking again), one entry each in id order (5.4): the ducats and the goods are paid now (the
+## flows `raise`), the men are levied once for all of them from the hex, then its ring held by `tag` in direction order, and
+## the sources are shared out in order, so each entry holds exactly its kind's men and each source at most once. The first
+## entry of an empty queue is in training. {ok, reason, musters: [ids], ready_turn: the first one's}.
+static func raise(game: Game, args: Dictionary) -> Dictionary:
+	var verdict := raise_check(game, args)
+	if not bool(verdict["ok"]):
+		return verdict
+	var hex: Vector2i = args["hex"]
+	var kind := int(args["kind"])
+	var count := int(args.get("count", 1))
+	var tag := StringName(str(args.get("tag", "")))
+	var ud := game.defs.unit_def(kind)
+	var cost := Military.cost_of(game, kind, count)
+	var goods: Dictionary = cost["goods"]
+	var per_unit: Dictionary = Military.cost_of(game, kind, 1)["goods"]
+	for gid: int in game.defs.goods.size():
+		var key := String(game.defs.good(gid).key)
+		if goods.has(key):
+			var moved := Stores.move(game, tag, gid, -int(goods[key]), &"raise")
+			assert(moved, "the stores refused a raise the check passed")
+	var paid := Treasury.move(game, tag, -int(cost["ducats"]), &"raise", hex, count)
+	assert(paid, "the treasury refused a raise the check passed")
+	var sources := _levy(game, tag, hex, count * ud.men)
+	var ids: Array[int] = []
+	for _n: int in count:
+		var m := Muster.new()
+		m.id = game.next_muster_id
+		game.next_muster_id += 1
+		m.tag = tag
+		m.hex = hex
+		m.kind = kind
+		m.queued_turn = game.turn
+		m.seasons_left = train_seasons(game, tag, hex, kind)
+		m.paid = ud.cost
+		m.paid_goods = per_unit.duplicate()
+		m.levy.assign(_share(sources, ud.men))
+		game.musters.append(m)
+		ids.append(m.id)
+	# The owner's own news (section 6, fog: no witnesses); the shell refreshes what shows the money and the queue. The log,
+	# report and statistics lines of the queue are task RQ10's.
+	game.emit({"kind": "muster_queued", "tag": tag, "hex": hex, "musters": ids, "kind_id": kind, "count": count,
+		"men": count * ud.men, "ducats": int(cost["ducats"]), "goods": goods})
+	return {"ok": true, "reason": "", "musters": ids, "ready_turn": ready_turn(game, entry(game, ids[0]))}
+
+
+## Whether `tag` may withdraw the queued company `muster` (5.5): any of its own entries on its own unoccupied settlement,
+## under siege or with an enemy army there too; refused when the people, the treasury or the stores cannot take it back. An
+## entry of another country reads as no entry at all (section 6, fog: no refusal may tell of another country's queue).
+static func withdraw_check(game: Game, args: Dictionary) -> Dictionary:
+	var raw: Variant = args.get("muster", null)
+	if typeof(raw) != TYPE_INT:
+		return _refusal("no queued company given")
+	if game == null or not game.has_countries():
+		return _refusal("the sandbox has no armies")
+	var tag := StringName(str(args.get("tag", "")))
+	var m := entry(game, int(raw))
+	if m == null or m.tag != tag or tag == &"":
+		return _refusal("no queued company %d" % int(raw))
+	if halt_of(game, tag, m.hex) == WAIT_HELD:
+		return _refusal("%s is not in your hands: its queue cannot be changed" % Military.hex_text(game, m.hex))
+	var plan := _return_plan(game, m)
+	if not bool(plan["ok"]):
+		return _refusal(str(plan["reason"]))
+	var books := Military.books_room(game, tag, m.hex, m.paid, m.paid_goods, &"refund")
+	if books != "":
+		return _refusal(books)
+	return {"ok": true, "reason": ""}
+
+
+## Withdraws the company (after checking again): everything back (decision 3), the ducats and goods on the flows `refund`, the
+## men to their source hexes (to the settlement for a source no longer the country's), and the entry leaves the queue; the
+## next one is in training. {ok, reason, men}.
+static func withdraw(game: Game, args: Dictionary) -> Dictionary:
+	var verdict := withdraw_check(game, args)
+	if not bool(verdict["ok"]):
+		return verdict
+	var m := entry(game, int(args["muster"]))
+	var plan: Array = _return_plan(game, m)["plan"]
+	var back := Treasury.move(game, m.tag, m.paid, &"refund", m.hex)
+	assert(back, "the treasury refused a refund the check passed")
+	for gid: int in game.defs.goods.size():
+		var key := String(game.defs.good(gid).key)
+		if m.paid_goods.has(key) and int(m.paid_goods[key]) > 0:
+			var moved := Stores.move(game, m.tag, gid, int(m.paid_goods[key]), &"refund")
+			assert(moved, "the stores refused a refund the check passed")
+	for give: Array in plan:
+		var placed := People.give_back(game, give[0], give[1])
+		assert(placed == int(give[1]), "the people refused men the check found room for")
+	game.musters.erase(m)
+	game.emit({"kind": "muster_withdrawn", "tag": m.tag, "hex": m.hex, "muster": m.id, "kind_id": m.kind, "men": men_of(m),
+		"ducats": m.paid, "goods": m.paid_goods.duplicate()})
+	return {"ok": true, "reason": "", "men": men_of(m)}
+
+
+## Where a withdrawn entry's men go (5.4): each source hex while `tag` holds it and it has room, else the settlement.
+## {ok, plan: [[hex, men], ...], reason}.
+static func _return_plan(game: Game, m: Muster) -> Dictionary:
+	var pending := {}
+	var plan: Array = []
+	for source: Array in m.levy:
+		var spot: Vector2i = source[0]
+		var men := int(source[1])
+		var target := m.hex
+		if Territory.owner_tag(game, spot) == m.tag and _room_for(game, spot, pending, men):
+			target = spot
+		elif not _room_for(game, m.hex, pending, men):
+			return {"ok": false, "reason": "no room for %d people at %s" % [men, Military.hex_text(game, m.hex)], "plan": []}
+		var i := game.map.index_of(target)
+		pending[i] = int(pending.get(i, 0)) + men
+		plan.append([target, men])
+	return {"ok": true, "reason": "", "plan": plan}
+
+
+static func _room_for(game: Game, hex: Vector2i, pending: Dictionary, men: int) -> bool:
+	var i := game.map.index_of(hex)
+	if i < 0 or i >= game.state.people.size():
+		return false
+	return game.state.people[i] + int(pending.get(i, 0)) + men <= People.PEOPLE_MAX
+
+
+## Takes `men` from the hex, then from its ring held by `tag` in direction order (People.levy each): [[hex, men], ...] in the
+## order taken, no source with 0.
+static func _levy(game: Game, tag: StringName, hex: Vector2i, men: int) -> Array:
+	var out: Array = []
+	var left := men
+	var spots: Array[Vector2i] = [hex]
+	for d: int in 6:
+		spots.append(ImproveRules.neighbour(hex, d))
+	for spot: Vector2i in spots:
+		if left <= 0:
+			break
+		if spot != hex and Territory.owner_tag(game, spot) != tag:
+			continue
+		var take := mini(left, People.available(game, spot))
+		if take > 0:
+			var taken := People.levy(game, tag, spot, take)
+			if taken > 0:
+				out.append([spot, taken])
+				left -= taken
+	assert(left == 0, "the raise's men were not all levied: the check counted men that cannot be taken")
+	return out
+
+
+## The next `men` of the levied sources, taken from the front of `sources` (which shrinks): [[hex, men], ...] in order.
+static func _share(sources: Array, men: int) -> Array:
+	var out: Array = []
+	var left := men
+	while left > 0 and not sources.is_empty():
+		var source: Array = sources[0]
+		var take := mini(left, int(source[1]))
+		out.append([source[0], take])
+		left -= take
+		if take == int(source[1]):
+			sources.pop_front()
+		else:
+			sources[0] = [source[0], int(source[1]) - take]
+	return out
+
+
+# --- the muster step (5.1, 5.6) and the developer's muster ------------------------------------------------------------
+
+
+## The muster step, after march_on and before stats (5.1): in each queue (a country's entries at one settlement, taken in id
+## order) the company in training counts down one season unless the queue waits (halt_of); at 0 it appears when the hex has
+## room for it, else it holds the training place and those behind it do not train (decision 9). No luck.
+static func season(game: Game) -> void:
+	if game == null or game.defs == null or game.musters.is_empty():
+		return
+	var done := {}
+	var placed := false
+	for m: Muster in game.musters.duplicate():
+		var key := "%s|%d,%d" % [String(m.tag), m.hex.x, m.hex.y]
+		if done.has(key):
+			continue
+		done[key] = true
+		if halt_of(game, m.tag, m.hex) != WAIT_NONE:
+			continue
+		if m.seasons_left > 0:
+			m.seasons_left -= 1
+		if m.seasons_left > 0 or Military.room_text(game, m.tag, m.hex, 1) != "":
+			continue
+		_place(game, m, false)
+		placed = true
+	if placed:
+		Sight.refresh(game)
+
+
+## The developer's muster (section 6, dev_muster): each named entry, in the order given, appears now on its settlement when
+## that is its country's own unoccupied land with no other country's army and room for one more company; the others stay
+## queued. The receiving army has no move points left this season. The ids placed, in order.
+static func dev_finish(game: Game, ids: Array[int]) -> Array[int]:
+	var out: Array[int] = []
+	if game == null or game.defs == null:
+		return out
+	for id: int in ids:
+		var m := entry(game, id)
+		if m == null or out.has(id) or halt_of(game, m.tag, m.hex) == WAIT_HELD:
+			continue
+		if Armies.held_by_other(game, m.tag, m.hex) or Military.room_text(game, m.tag, m.hex, 1) != "":
+			continue
+		_place(game, m, true)
+		out.append(id)
+	if not out.is_empty():
+		Sight.refresh(game)
+	return out
+
+
+## A ready company joins the first army of its country on the hex (id order) that neither marches nor storms and did not walk
+## the End-turn leg, else a new army (5.1); its men are the entry's, its raising turn this one. The army's points: a new one
+## its full, a joined one cut to its full (a slower company); the developer's (`now`) none. The entry leaves the queue, and
+## army_raised tells of the company, with no cost (the cost was told at queuing).
+static func _place(game: Game, m: Muster, now: bool) -> void:
+	var army: Army = null
+	for a: Army in Armies.at(game, m.hex):
+		if a.tag == m.tag and a.order != Army.ORDER_MARCH and a.order != Army.ORDER_STORM \
+				and StringName(game.leg_marks.get(a.id, &"")) != MovementPhase.MARK_NEXT:
+			army = a
+			break
+	var fresh := army == null
+	if fresh:
+		army = Armies.create(game, m.tag, m.hex, Military.army_name(game, m.tag, m.hex))
+	var ids := Armies.add_units(game, army, m.kind, 1, game.turn, m.hex, m.paid, m.paid_goods)
+	var full := Allowance.full(game, army)
+	Armies.set_points(game, army, 0 if now else (full if fresh else mini(army.points, full)))
+	game.musters.erase(m)
+	game.emit({"kind": "army_raised", "tag": m.tag, "hex": m.hex, "army": army.id, "units": Array(ids), "kind_id": m.kind,
+		"count": 1, "men": men_of(m), "name": army.name})
 
 
 static func _refusal(reason: String) -> Dictionary:

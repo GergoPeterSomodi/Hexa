@@ -10,11 +10,16 @@ const NAME := "Barracks"
 const ICON := "barracks"
 ## The `kind` of a barracks row of TileBuildings.
 const KIND := &"barracks"
-## The hover card's sentence (section 8). The 5 is the queue limit of decision 15; RQ6 brings it as data.
-const ABOUT := "Companies are raised here: up to 5 queued, one ready a season."
+## The hover card's sentence (section 8), with the queue limit of decision 15 from the data (GameDefs.recruit_queue_size).
+const ABOUT_WORDS := "Companies are raised here: up to %d queued, one ready a season."
 const SEASONS_A_YEAR := 4
 ## The works card's first need on a village or hamlet of a country with no town and no barracks (decision 25).
 const SMALL_NEED := "any settlement: you have no town and no barracks"
+
+
+## The hover card's sentence with the game's queue limit (a game without definitions: the limit 0).
+static func about(game: Game) -> String:
+	return ABOUT_WORDS % (game.defs.recruit_queue_size if game != null and game.defs != null else 0)
 
 
 ## The option of the barracks' tile, as the works rule and the cards take it.
@@ -82,4 +87,4 @@ static func fill_card(game: Game, tag: StringName, hex: Vector2i, cost: Dictiona
 	card["requirements"] = needs
 	if upkeep_a_year(game) != 0:
 		card["lands"] = {"upkeep": upkeep_a_year(game)}
-	card["next_stages"] = [{"level": 0, "ok": true, "text": ABOUT}]
+	card["next_stages"] = [{"level": 0, "ok": true, "text": about(game)}]

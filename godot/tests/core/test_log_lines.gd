@@ -710,7 +710,8 @@ func test_the_live_game_names_the_army_and_the_kind() -> void:
 	ArmyFixture.rich(g)
 	var town := ArmyFixture.find_town(g)
 	ArmyFixture.town(g, town)
-	assert_true(bool(g.act("raise", {"hex": town, "kind": 0, "count": 1, "tag": ArmyFixture.TAG})["ok"]))
+	# RQ6: army_raised is told when the company stands (here the developer's muster finishes the queued one at once).
+	assert_true(bool(ArmyFixture.raise_now(g, {"hex": town, "kind": 0, "count": 1, "tag": ArmyFixture.TAG})["ok"]))
 	var raised := _last_of(g, "army_raised")
 	var army := Armies.by_id(g, int(raised["army"]))
 	assert_eq(raised["kind_id"], 0, "the raise names its kind")

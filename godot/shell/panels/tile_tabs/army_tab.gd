@@ -1,15 +1,15 @@
 ## The Army tab of the tile window (tile-window spec R14, R21, R22, R24, R26, R27; the approved mockups, Appendix B). Two parts:
 ##   Armies here: the viewer's own armies on the hex (name, state line, men, and an open arrow that selects the army) and the
 ##   foreign armies in sight (named "An army of <country>", men exact, read-only: no arrow, no state line).
-##   Raise a company here (own settlements only): the head line ("Men to levy ... raised this season"), the arms banner when
+##   Raise a company here (own settlements only): the head line ("Men to levy ... · queue 2 of 5"), the arms banner when
 ##   the model gives arms (absent until M9.5), one compact CompanyRow per kind, and "Show all", which asks the App for the
-##   Raise companies window. A refusal every row shares word for word (the season's cap: "Genoa (8, 13) has raised its 3
-##   companies this season") is said once, under the head line, and the rows keep their own small line (issue 436).
+##   Raise companies window. A refusal every row shares word for word (a full queue, a siege, an enemy army: RQ6) is said
+##   once, on the counts' line after them, and the rows keep their own small line (issue 436).
 ## The 540 banner design (2026-11-26): on your own land, under the raise rows, two pairs of placeholder boxes (TileBoxes): Garrison
 ## and Muster log, Orders and Supply lines. Their rows are examples (muted, "soon"), except where the game already knows the value:
 ## the walls and the men of the garrison (the view's Fortress row) and the move points of your army here (TileArmy). The window's
 ## fit hides them first (Orders and Supply lines before the others); the armies and the raise rows never hide.
-## The tab changes the game only through Session.act (the hammer: the old raise list's rule and toasts, unchanged) and
+## The tab changes the game only through Session.act (the hammer queues one company, RQ6, with its toast) and
 ## requests the App for the rest (app_requested). The company hover card is CompanyCard.of, given through row_hovered.
 ## Only the open tab exists and the window rebuilds it on each refresh, so fill builds everything once.
 class_name ArmyTab
@@ -110,20 +110,19 @@ func show_all_button() -> KitButton:
 	return _show_all
 
 
-## A click on a company's hammer, or the tests' call: the raise of one company through Session.act (the old raise list's
-## rule and its toasts, unchanged).
+## A click on a company's hammer, or the tests' call: one company queued through Session.act (the action `raise`), and its
+## toast (recruitment-queue.md section 8: "Queued ... ready Summer 1481."), or the refusal's reason.
 func raise_company(kind: int) -> void:
-	var words := raised_text(_game, kind, _hex)
 	var verdict := Session.act("raise", {"hex": _hex, "kind": kind, "count": 1})
 	if bool(verdict.get("ok", false)):
-		toast_requested.emit(words, &"plain")
+		toast_requested.emit(raised_text(_game, kind, _hex, int(verdict.get("ready_turn", 0))), &"plain")
 	else:
 		toast_requested.emit(str(verdict.get("reason", "")), &"warn")
 
 
-## The toast of one company raised, before the act (the wording of the old raise list, unchanged):
-## "Raised 1 company of pikemen at Turin (5, 9): −25 ducats, −1 iron."
-static func raised_text(game: Game, kind: int, hex: Vector2i) -> String:
+## The toast of one company queued (the minimal toast of task RQ6; the Raise window says the same):
+## "Queued 1 company of pikemen at Turin (5, 9): −25 ducats, −1 iron. Ready Summer 1481."
+static func raised_text(game: Game, kind: int, hex: Vector2i, ready_turn: int) -> String:
 	var ud := Military.unit_def(game, kind)
 	var cost := Military.cost_of(game, kind, 1)
 	var parts: Array[String] = ["−%d ducats" % int(cost["ducats"])]
@@ -132,7 +131,8 @@ static func raised_text(game: Game, kind: int, hex: Vector2i) -> String:
 		var key := String(good.key)
 		if (cost["goods"] as Dictionary).has(key):
 			parts.append("−%d %s" % [int(cost["goods"][key]), good.name.to_lower()])
-	return "Raised 1 company of %s at %s: %s." % [ud.name.to_lower(), Military.hex_text(game, hex), ", ".join(parts)]
+	return "Queued 1 company of %s at %s: %s. Ready %s." % [ud.name.to_lower(), Military.hex_text(game, hex),
+		", ".join(parts), Calendar.date_text(ready_turn, game.start_year)]
 
 
 func _build_armies(rows: Array) -> void:
@@ -220,12 +220,18 @@ func _build_raise(raise: Dictionary) -> void:
 	add_child(head_line)
 	var head := PanelKit.label(str(raise.get("head", "")), &"TileHint")
 	head.name = &"RaiseCounts"
-	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	add_child(head)
 	var rows: Array = raise.get("rows", [])
 	var shared := shared_reason(rows)
-	if shared != "":
-		add_child(_refusal(_season_words(shared)))
+	if shared == "":
+		head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		add_child(head)
+	else:
+		# RQ6: the shared refusal (a full queue, a siege, an enemy army) stands on the counts' line, so that a besieged
+		# settlement's tab keeps the window's fit at 1280 x 720 (the 540 design's rule); the queue's own layout is RQ11's.
+		var line := _refusal(_season_words(shared))
+		line.add_child(head)
+		line.move_child(head, 0)
+		add_child(line)
 	var arms: Dictionary = raise.get("arms", {})
 	if not arms.is_empty():
 		var banner := PanelKit.label("Arms in stores %s · %s" % [str(arms.get("in_stores", "")), str(arms.get("premium_text", ""))],
@@ -252,12 +258,19 @@ func _build_raise(raise: Dictionary) -> void:
 	head_line.add_child(_show_all)
 
 
-## The shared refusal's words (M4): the season's cap reads "All 3 companies raised this season" (the town and the hex are the
-## window's title already); any other refusal is said as the rule says it.
+## The shared refusal's words (M4; recruitment-queue.md section 8, said once under the head; the town and the hex are the
+## window's title already): a full queue reads "Queue full: 5 of 5. Withdraw one to change it.", a siege "Under siege: nothing
+## can be queued", an enemy army "An enemy army is here: nothing can be queued"; any other refusal as the rule says it.
 func _season_words(shared: String) -> String:
-	var cap := Military.raise_cap(_game, _hex)
-	if cap > 0 and Military.raised_here(_game, _viewer, _hex) >= cap:
-		return "All %s companies raised this season" % Words.number(cap)
+	var size := Recruiting.queue_size(_game, _viewer, _hex)
+	var queued := Recruiting.queue_at(_game, _viewer, _hex).size()
+	if size > 0 and queued >= size:
+		return "Queue full: %d of %d. Withdraw one to change it." % [queued, size]
+	match Recruiting.halt_of(_game, _viewer, _hex):
+		Recruiting.WAIT_SIEGE:
+			return "Under siege: nothing can be queued"
+		Recruiting.WAIT_ENEMY:
+			return "An enemy army is here: nothing can be queued"
 	return shared
 
 
@@ -267,7 +280,7 @@ func _refusal(words: String) -> HBoxContainer:
 	line.name = &"Refusal"
 	line.add_theme_constant_override(&"separation", Tokens.S2)
 	line.mouse_filter = Control.MOUSE_FILTER_PASS
-	line.tooltip_text = words + "\nNo company can be raised here until the next season."
+	line.tooltip_text = words + "\nNo company can be queued here now."
 	var stop := TileGlyph.make(TileGlyph.STOP, 16.0)
 	stop.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(stop)

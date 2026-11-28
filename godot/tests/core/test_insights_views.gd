@@ -284,8 +284,8 @@ func test_the_yield_bytes_are_one_byte_a_hex_and_the_same_each_call() -> void:
 
 func test_the_pins_of_4_13() -> void:
 	# M8 (m8-build-spec.md 4.2): fourteen phases, ai_orders first.
-	assert_eq(Season.PHASES, [&"ai_orders", &"movement", &"battles", &"supply", &"sieges", &"war", &"production", &"income", &"works", &"people", &"march_on", &"stats", &"calendar", &"ready_units", &"vision"] as Array[StringName])
-	assert_eq(Actions.NAMES, ["build", "upgrade", "clear", "cancel_work", "choose_country", "set_tax", "raise", "split_army", "merge_armies", "disband", "march", "halt", "continue_march", "declare_war", "make_peace", "storm", "set_standing", "build_barracks"] as Array[String])
+	assert_eq(Season.PHASES, [&"ai_orders", &"movement", &"battles", &"supply", &"sieges", &"war", &"production", &"income", &"works", &"people", &"march_on", &"muster", &"stats", &"calendar", &"ready_units", &"vision"] as Array[StringName])
+	assert_eq(Actions.NAMES, ["build", "upgrade", "clear", "cancel_work", "choose_country", "set_tax", "raise", "split_army", "merge_armies", "disband", "march", "halt", "continue_march", "declare_war", "make_peace", "storm", "set_standing", "build_barracks", "withdraw"] as Array[String])
 	# RQ2 (recruitment-queue.md 4.2): build_barracks is appended.
 	# RQ1 (recruitment-queue.md 6): the save format is 9 since the barracks; this pin moved with it (8 was the moves build).
 	assert_eq(SaveFile.FORMAT, 9)
@@ -311,10 +311,11 @@ func test_events_gain_the_army_signals_of_m6() -> void:
 	var want: Array[String] = ["army_changed", "army_cleared", "army_disbanded", "army_raised", "army_selected", "army_starved",
 		"battle_ended", "battle_fought", "battle_joined", "battle_mark_clicked", "battle_started", "chronicled", "controllers_changed",
 		"country_chosen", "district_captured", "district_declined", "game_ended", "game_started", "goods_short", "hex_changed",
-		"map_parchment", "march_halted", "owners_changed", "peace_made", "season_ended", "siege_lifted", "siege_progress", "siege_started",
+		"map_parchment", "march_halted", "owners_changed", "peace_made", "queue_changed", "season_ended", "siege_lifted", "siege_progress",
+		"siege_started",
 		"tax_set", "town_grew", "unit_lost", "unit_moved", "war_declared", "work_cancelled", "work_finished", "work_started"]
 	assert_eq(names, want)
-	assert_eq(want.size(), 36, "the M6 list, the eleven war signals of 5.5, battle_mark_clicked and map_parchment")
+	assert_eq(want.size(), 37, "the M6 list, the eleven war signals of 5.5, battle_mark_clicked, map_parchment and the queue's (RQ6)")
 
 
 func test_the_save_body_and_the_digest_are_unchanged() -> void:

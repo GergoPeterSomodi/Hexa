@@ -1,5 +1,5 @@
 ## CompanyCard (docs/architecture/tilewin-build-spec.md R26, R22, R8, R9; TW7): the men and the fighting, what raising takes, the
-## afterwards lines, the ok verdict ("You can raise N here this season."), a refusal in bad tone that keeps the whole card (P:
+## afterwards lines, the ok verdict ("You can queue N here."), a refusal in bad tone that keeps the whole card (P:
 ## the cost lines stay), the own-settlement rule, and the absent M9.5 arms section. Genoa (GEN) is the player on the army fixture.
 extends GutTest
 
@@ -46,8 +46,8 @@ func test_an_ok_kind_says_how_many_it_raises() -> void:
 	var verdict: Dictionary = card["verdict"]
 	assert_eq(verdict["ok"], true)
 	assert_eq(verdict["tone"], &"good")
-	assert_true(str(verdict["text"]).begins_with("You can raise "), str(verdict["text"]))
-	assert_true(str(verdict["text"]).ends_with("here this season."))
+	assert_true(str(verdict["text"]).begins_with("You can queue "), str(verdict["text"]))  # RQ6: the queue
+	assert_true(str(verdict["text"]).ends_with(" here."))
 	assert_true(_has_label(_lines(card, "Men"), "Men"))
 	assert_true(_has_label(_lines(card, "To raise"), "Ducats"))
 	assert_true(_has_label(_lines(card, "Afterwards"), "Upkeep a year"))  # issue 436 round 3 (H5): the hover card says all money a year
@@ -60,8 +60,8 @@ func test_can_raise_is_the_largest_count_that_passes() -> void:
 	var kind := _unit_id(g, "Pikemen")
 	var n := CompanyCard.can_raise(g, ArmyFixture.TAG, hex, kind)
 	assert_true(n >= 1)
-	assert_true(bool(Military.raise_check(g, {"hex": hex, "kind": kind, "count": n, "tag": ArmyFixture.TAG})["ok"]))
-	var over := Military.raise_check(g, {"hex": hex, "kind": kind, "count": n + 1, "tag": ArmyFixture.TAG})
+	assert_true(bool(Recruiting.raise_check(g, {"hex": hex, "kind": kind, "count": n, "tag": ArmyFixture.TAG})["ok"]))
+	var over := Recruiting.raise_check(g, {"hex": hex, "kind": kind, "count": n + 1, "tag": ArmyFixture.TAG})
 	assert_false(bool(over["ok"]), "n + 1 is refused")
 
 

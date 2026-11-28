@@ -171,43 +171,52 @@ func test_disband_cuts_the_points_to_the_new_full_and_never_raises_them() -> voi
 	assert_eq(pikes, a.units[0].id)
 
 
-# ----- raise (R15) ----------------------------------------------------------------------------------------------------------
+# ----- a ready company (R15 as recruitment-queue.md 5.1 amends it, task RQ6) ------------------------------------------------
 
 
+## One company of `kind` queued, then the muster step: the army it stands in.
 func _raise(kind: int) -> Army:
 	var verdict := _g.act("raise", {"hex": _hex, "kind": kind, "count": 1, "tag": _tag})
 	assert_true(bool(verdict["ok"]), str(verdict["reason"]))
-	return Armies.by_id(_g, int(verdict["army"]))
+	var first := _g.next_unit_id
+	Recruiting.season(_g)
+	for a: Army in _g.armies:
+		for u: Unit in a.units:
+			if u.id >= first:
+				return a
+	return null
 
 
-func test_a_raise_makes_a_new_army_with_its_full_points() -> void:
+func test_a_ready_company_makes_a_new_army_with_its_full_points() -> void:
 	var a := _raise(PIKEMEN)
 	assert_eq(a.points, 12)
 	assert_true(Allowance.fresh(_g, a))
 
 
-func test_a_raise_joins_a_fresh_army_and_the_points_follow_the_slowest_company() -> void:
+func test_a_ready_company_joins_a_standing_army_and_the_points_follow_the_slowest_company() -> void:
 	var a := ArmyFixture.army(_g, _tag, _hex, PIKEMEN, 1)
 	var joined := _raise(BOMBARDS)
-	assert_same(joined, a, "the army is fresh and does not march: the company joins it")
-	assert_eq(a.points, 8, "the full is 8 with a bombard in it, and it is still fresh")
-	assert_true(Allowance.fresh(_g, a))
+	assert_same(joined, a, "the army does not march: the company joins it")
+	assert_eq(a.points, 8, "cut to the full of 8 with a bombard in it")
 	assert_eq(_g.armies.size(), 1)
 
 
-func test_p_a_raise_never_joins_an_army_that_has_walked() -> void:
+func test_a_ready_company_joins_an_army_that_walked_this_season() -> void:
 	var a := ArmyFixture.army(_g, _tag, _hex, PIKEMEN, 1)
 	ArmyFixture.spent(_g, a, 11)
+	assert_same(_raise(PIKEMEN), a, "an army that walked this season and stands takes it (5.1; no longer only a fresh one)")
+	assert_eq(a.points, 11, "it keeps the points it had left")
+
+
+func test_p_a_ready_company_never_joins_an_army_that_walked_the_end_turn_leg() -> void:
+	var c := ArmyFixture.army(_g, _tag, _hex, PIKEMEN, 1)
+	_g.leg_marks[c.id] = MovementPhase.MARK_NEXT  # it walked the End-turn leg on the next season's points
 	var fresh_army := _raise(PIKEMEN)
-	assert_ne(fresh_army.id, a.id, "P: a raise into an army that has walked")
-	assert_eq(a.points, 11, "the spent army is not touched")
+	assert_ne(fresh_army.id, c.id, "P: a ready company into an army that walked the End-turn leg")
 	assert_eq(fresh_army.points, 12)
-	var b := ArmyFixture.army(_g, _tag, _hex, PIKEMEN, 1)
-	ArmyFixture.spent(_g, b, 0)
-	assert_ne(_raise(PIKEMEN).id, b.id, "an army with no points left is not joined either")
 
 
-func test_a_raise_does_not_join_a_marching_army() -> void:
+func test_a_ready_company_does_not_join_a_marching_army() -> void:
 	var a := ArmyFixture.army(_g, _tag, _hex, PIKEMEN, 1)
 	Armies.set_order(_g, a, Army.ORDER_MARCH, _hex, PackedInt32Array([_g.map.index_of(_hex)]))
 	assert_ne(_raise(PIKEMEN).id, a.id, "a marching army is not joined (M6), fresh or not")

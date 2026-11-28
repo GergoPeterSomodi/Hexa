@@ -103,44 +103,47 @@ func test_hex_text_names_a_hex_with_its_coordinates() -> void:
 
 
 func test_raise_check_refuses_in_the_table_order() -> void:
-	assert_eq(Military.raise_check(_g, {"kind": 0, "tag": _tag}), {"ok": false, "reason": "no hex given"})
-	assert_eq(Military.raise_check(_g, {"hex": _hex, "tag": _tag}), {"ok": false, "reason": "no kind given"})
-	assert_eq(Military.raise_check(_g, _args(0, 0))["reason"], "count the companies: 1 or more")
+	assert_eq(Recruiting.raise_check(_g, {"kind": 0, "tag": _tag}), {"ok": false, "reason": "no hex given"})
+	assert_eq(Recruiting.raise_check(_g, {"hex": _hex, "tag": _tag}), {"ok": false, "reason": "no kind given"})
+	assert_eq(Recruiting.raise_check(_g, _args(0, 0))["reason"], "count the companies: 1 or more")
 	var sandbox := Game.new_game(EconomyFixture.map(), 1, ArmyFixture.defs())
-	assert_eq(Military.raise_check(sandbox, {"hex": _hex, "kind": 0, "count": 1})["reason"], "the sandbox has no armies")
+	assert_eq(Recruiting.raise_check(sandbox, {"hex": _hex, "kind": 0, "count": 1})["reason"], "the sandbox has no armies")
 	var foreign := _hex_where(ArmyFixture.other_tag(_g), func(_i: int) -> bool: return true)
-	var foreign_reason := str(Military.raise_check(_g, _args(0, 1, foreign))["reason"])
+	var foreign_reason := str(Recruiting.raise_check(_g, _args(0, 1, foreign))["reason"])
 	assert_true(foreign_reason.begins_with("not your land: the "), "%s at %s" % [foreign_reason, foreign])
 	var plain := _hex_where(_tag, func(i: int) -> bool: return int(_g.state.main_use[i]) == 0)
-	assert_eq(Military.raise_check(_g, _args(0, 1, plain))["reason"],
+	assert_eq(Recruiting.raise_check(_g, _args(0, 1, plain))["reason"],
 		"companies are raised in towns and villages: no settlement here")
-	assert_eq(Military.raise_check(_g, _args(9))["reason"], "no such kind of company")
+	assert_eq(Recruiting.raise_check(_g, _args(9))["reason"], "no such kind of company")
 	ArmyFixture.town(_g, _hex, 1)
-	assert_eq(Military.raise_check(_g, _args(2))["reason"], "Knights are raised in a village or larger")
-	assert_eq(Military.raise_check(_g, _args(0))["ok"], true)
+	assert_eq(Recruiting.raise_check(_g, _args(2))["reason"], "Knights are raised in a village or larger")
+	assert_eq(Recruiting.raise_check(_g, _args(0))["ok"], true)
 
 
-func test_raise_cap_per_season_and_its_words() -> void:
+## RQ6 (recruitment-queue.md 5.5, decision 15): the queue's limit replaces the per-season cap (a town's cap was 2).
+func test_the_queue_limit_replaces_the_season_cap_and_its_words() -> void:
 	ArmyFixture.town(_g, _hex, 3)
-	assert_true(bool(Military.raise_check(_g, _args(1, 2))["ok"]), "two of a cap of two")
-	Military.raise(_g, _args(1, 1))
-	assert_eq(Military.raise_check(_g, _args(1, 2))["reason"],
-		"%s can raise 1 more company this season" % Military.hex_text(_g, _hex))
-	Military.raise(_g, _args(1, 1))
-	assert_eq(Military.raise_check(_g, _args(1, 1))["reason"],
-		"%s has raised its 2 companies this season" % Military.hex_text(_g, _hex))
+	assert_true(bool(Recruiting.raise_check(_g, _args(1, 5))["ok"]), "five of a limit of five, over the old cap of two")
+	Recruiting.raise(_g, _args(1, 4))
+	assert_eq(Recruiting.raise_check(_g, _args(1, 2))["reason"],
+		"%s has room in the queue for 1 more company" % Military.hex_text(_g, _hex))
+	Recruiting.raise(_g, _args(1, 1))
+	assert_eq(Recruiting.raise_check(_g, _args(1, 1))["reason"],
+		"%s has its queue full: 5 of 5 companies" % Military.hex_text(_g, _hex))
 
 
-func test_room_on_the_hex_refuses_by_can_stand_words() -> void:
+func test_room_on_the_hex_is_not_asked_when_queuing() -> void:
 	ArmyFixture.army(_g, _tag, _hex, 0, 8, _g.turn - 1)
-	assert_eq(Military.raise_check(_g, _args(0))["reason"],
-		"no room at %s: 9 of 8 companies" % Military.hex_text(_g, _hex))
+	assert_true(bool(Recruiting.raise_check(_g, _args(0))["ok"]), "RQ6: room is asked when the company is ready (5.5)")
 
 
-func test_another_countrys_army_on_the_hex_refuses() -> void:
-	ArmyFixture.army(_g, ArmyFixture.other_tag(_g), _hex, 0, 1)
-	assert_eq(Military.raise_check(_g, _args(0))["reason"],
-		"another country's army stands at %s" % Military.hex_text(_g, _hex))
+func test_another_countrys_army_refuses_only_when_it_is_an_enemy() -> void:
+	var other := ArmyFixture.other_tag(_g)
+	ArmyFixture.army(_g, other, _hex, 0, 1)
+	assert_true(bool(Recruiting.raise_check(_g, _args(0))["ok"]), "no enemy: nothing changes (decision 10)")
+	WarFixture.at_war(_g, _tag, other)
+	assert_eq(Recruiting.raise_check(_g, _args(0))["reason"],
+		"an enemy army stands at %s: nothing can be queued" % Military.hex_text(_g, _hex))
 
 
 func test_men_at_hand_counts_the_hex_and_its_ring_held_by_the_country() -> void:
@@ -148,62 +151,69 @@ func test_men_at_hand_counts_the_hex_and_its_ring_held_by_the_country() -> void:
 	for d: int in 6:
 		ArmyFixture.people_at(_g, ImproveRules.neighbour(_hex, d), 0)
 	assert_eq(Military.men_at_hand(_g, _tag, _hex), 0)
-	assert_eq(Military.raise_check(_g, _args(0))["reason"], "only 0 men can be raised here this season: 500 are needed")
+	assert_eq(Recruiting.raise_check(_g, _args(0))["reason"], "only 0 men can be raised here this season: 500 are needed")
 	ArmyFixture.people_at(_g, ImproveRules.neighbour(_hex, 3), 20000)
 	assert_eq(Military.men_at_hand(_g, _tag, _hex), 2000, "a ring hex held by the country counts")
 
 
 func test_ducats_and_goods_refuse_in_their_words() -> void:
 	Countries.by_tag(_g, _tag).treasury = 10
-	assert_eq(Military.raise_check(_g, _args(0))["reason"], "not enough ducats: 25 needed, 10 in the treasury")
+	assert_eq(Recruiting.raise_check(_g, _args(0))["reason"], "not enough ducats: 25 needed, 10 in the treasury")
 	ArmyFixture.rich(_g)
 	Countries.by_tag(_g, _tag).stock[_iron()] = 0
-	assert_eq(Military.raise_check(_g, _args(0))["reason"], "not enough iron: 1 needed, 0 in store")
+	assert_eq(Recruiting.raise_check(_g, _args(0))["reason"], "not enough iron: 1 needed, 0 in store")
 
 
 # ----- raising: the action ----------------------------------------------------------------------------------------------
 
 
-func test_raise_pays_levies_and_forms_a_new_army() -> void:
+func test_raise_pays_levies_and_queues_and_the_muster_step_forms_a_new_army() -> void:
 	var ducats := _treasury()
 	var iron := _stock(_iron())
 	var men := _people(_hex)
-	var verdict := Military.raise(_g, _args(0, 2))
+	var verdict := Recruiting.raise(_g, _args(0, 2))
 	assert_eq(verdict["ok"], true)
 	assert_eq(_treasury(), ducats - 50)
 	assert_eq(_stock(_iron()), iron - 2)
 	assert_eq(_people(_hex), men - 1000, "the men are levied from the hex")
+	assert_eq(Armies.of_country(_g, _tag).size(), 0, "queued (RQ6): no army yet")
+	assert_eq(_events("army_raised").size(), 0)
+	Recruiting.season(_g)
 	assert_eq(Armies.of_country(_g, _tag).size(), 1)
 	var a := Armies.of_country(_g, _tag)[0]
 	assert_eq(a.hex, _hex)
 	assert_eq(a.order, Army.ORDER_NONE)
-	assert_eq(a.units.size(), 2)
+	assert_eq(a.units.size(), 1, "one company a season")
 	assert_eq(a.units[0].men, 500)
 	assert_eq(a.units[0].raised_turn, _g.turn)
 	assert_eq(a.units[0].paid, 25)
 	assert_eq(a.units[0].paid_goods, {"iron": 1})
 	var raised := _events("army_raised")
 	assert_eq(raised.size(), 1)
-	assert_eq([raised[0]["count"], raised[0]["men"], raised[0]["ducats"]], [2, 1000, 50])
+	var event: Dictionary = raised[0]
+	assert_eq([event["count"], event["men"], event.has("ducats")], [1, 500, false], "told when ready, with no cost")
 
 
 func test_raise_takes_men_from_the_ring_when_the_hex_has_too_few() -> void:
 	ArmyFixture.people_at(_g, _hex, 0)
 	var n := ImproveRules.neighbour(_hex, 0)
 	ArmyFixture.people_at(_g, n, 20000)
-	assert_eq(Military.raise(_g, _args(0))["ok"], true)
+	assert_eq(Recruiting.raise(_g, _args(0))["ok"], true)
 	assert_eq(_people(n), 20000 - 500, "the first ring hex in direction order gives the men")
 	assert_eq(_people(_hex), 0)
 
 
-func test_raise_joins_the_first_army_that_does_not_march() -> void:
-	Military.raise(_g, _args(0))
+func test_a_ready_company_joins_the_first_army_that_does_not_march() -> void:
+	Recruiting.raise(_g, _args(0))
+	Recruiting.season(_g)
 	var first := Armies.of_country(_g, _tag)[0]
-	Military.raise(_g, _args(0))
+	Recruiting.raise(_g, _args(0))
+	Recruiting.season(_g)
 	assert_eq(Armies.of_country(_g, _tag).size(), 1, "joins the army on the hex")
 	assert_eq(first.units.size(), 2)
 	Armies.set_order(_g, first, Army.ORDER_MARCH, _hex, PackedInt32Array())
-	Military.raise(_g, _args(0))
+	Recruiting.raise(_g, _args(0))
+	Recruiting.season(_g)
 	assert_eq(Armies.of_country(_g, _tag).size(), 2, "a marching army is not joined")
 	assert_eq(Armies.of_country(_g, _tag)[1].units.size(), 1, "the new army holds the company")
 
@@ -211,15 +221,30 @@ func test_raise_joins_the_first_army_that_does_not_march() -> void:
 func test_a_raise_that_passes_the_check_changes_no_other_country() -> void:
 	var other := ArmyFixture.other_tag(_g)
 	var before := Countries.by_id(_g, ArmyFixture.id_of(_g, other)).treasury
-	Military.raise(_g, _args(0))
+	Recruiting.raise(_g, _args(0))
 	assert_eq(Countries.by_id(_g, ArmyFixture.id_of(_g, other)).treasury, before)
+
+
+func test_a_withdrawal_the_treasury_cannot_hold_is_refused_before_anything_moves() -> void:
+	Recruiting.raise(_g, _args(0))
+	var c := Countries.by_tag(_g, _tag)
+	c.treasury = Treasury.LIMIT
+	var men := _people(_hex)
+	var id := _g.musters[0].id
+	assert_eq(Recruiting.withdraw_check(_g, {"muster": id, "tag": _tag})["reason"], "the treasury cannot take that refund")
+	assert_eq(Recruiting.withdraw(_g, {"muster": id, "tag": _tag})["ok"], false)
+	assert_eq([_g.musters.size(), _people(_hex)], [1, men], "a refused withdrawal keeps the entry and the men where they are")
+	c.treasury = 0
+	ArmyFixture.people_at(_g, _hex, People.PEOPLE_MAX)
+	assert_eq(Recruiting.withdraw_check(_g, {"muster": id, "tag": _tag})["reason"],
+		"no room for 500 people at %s" % Military.hex_text(_g, _hex), "nor when the people cannot take the men back")
 
 
 func test_raise_through_the_door_is_refused_when_the_check_refuses() -> void:
 	Countries.by_tag(_g, _tag).treasury = 0
 	var res := _g.act("raise", _args(0))
 	assert_eq(res["ok"], false)
-	assert_eq(Armies.of_country(_g, _tag).size(), 0)
+	assert_eq([Armies.of_country(_g, _tag).size(), _g.musters.size()], [0, 0])
 
 
 # ----- names -----------------------------------------------------------------------------------------------------------
@@ -250,8 +275,10 @@ func test_a_name_is_the_army_of_its_place_or_its_country() -> void:
 # ----- disbanding ------------------------------------------------------------------------------------------------------
 
 
+## Until RQ9 removes it, the refund of a company raised this season stays; a company the developer's muster finishes is raised
+## this season (raise_now); one the muster step makes ready was raised in the season before (no refund: the next test's case).
 func test_disband_refunds_a_company_raised_this_season_and_returns_its_men() -> void:
-	Military.raise(_g, _args(0))
+	assert_true(bool(ArmyFixture.raise_now(_g, _args(0))["ok"]))
 	var a := Armies.of_country(_g, _tag)[0]
 	var ducats := _treasury()
 	var iron := _stock(_iron())
@@ -451,14 +478,14 @@ func test_a_raise_the_books_cannot_hold_is_refused_in_the_check() -> void:
 	var c := Countries.by_tag(_g, _tag)
 	var slot := Stores.FLOWS.find(&"raise") * c.stock.size() + _iron()
 	c.flows_open[slot] = -Stores.LIMIT
-	assert_eq(Military.raise_check(_g, _args(0))["reason"], "the stores cannot take that spending")
-	assert_eq(Military.raise(_g, _args(0))["ok"], false, "the action refuses too, and moves nothing")
-	assert_eq(Armies.of_country(_g, _tag).size(), 0)
+	assert_eq(Recruiting.raise_check(_g, _args(0))["reason"], "the stores cannot take that spending")
+	assert_eq(Recruiting.raise(_g, _args(0))["ok"], false, "the action refuses too, and moves nothing")
+	assert_eq([Armies.of_country(_g, _tag).size(), _g.musters.size()], [0, 0])
 	assert_eq(c.flows_open[slot], -Stores.LIMIT)
 
 
 func test_a_refund_the_treasury_cannot_hold_is_refused_before_anything_moves() -> void:
-	Military.raise(_g, _args(0))
+	assert_true(bool(ArmyFixture.raise_now(_g, _args(0))["ok"]))
 	var a := Armies.of_country(_g, _tag)[0]
 	var c := Countries.by_tag(_g, _tag)
 	c.treasury = Treasury.LIMIT
@@ -470,7 +497,7 @@ func test_a_refund_the_treasury_cannot_hold_is_refused_before_anything_moves() -
 
 
 func test_a_raise_is_one_ledger_line_with_its_count() -> void:
-	Military.raise(_g, _args(0, 2))
+	Recruiting.raise(_g, _args(0, 2))
 	var lines := Countries.by_tag(_g, _tag).ledger_open
 	var raised: Array = lines.filter(func(line: Dictionary) -> bool: return line["why"] == &"raise")
 	assert_eq(raised.size(), 1)

@@ -258,10 +258,10 @@ func test_the_hover_card_of_an_offer_has_the_price_the_upkeep_and_no_gain() -> v
 	var card := BuildingCard.of(g, MLO, town, BarracksView.option())
 	assert_eq([card["heading"], card["kind"]], ["Build: Barracks", "Barracks"])
 	assert_eq(card["title"], "Barracks in %s" % ImproveCardParts.named(g, town))
-	assert_eq(_texts(card), [BarracksView.ABOUT, "Each year it would", "Upkeep a year: −4 ducats", "To build",
+	assert_eq(_texts(card), [BarracksView.about(g), "Each year it would", "Upkeep a year: −4 ducats", "To build",
 		"Ducats: 150 ducats", "Timber: 10 timber", "Stone: 10 stone", "Building time: 4 seasons"] as Array[String])
 	assert_eq(_verdict(card), [true, "You can build this: click the tile.", &"good"])
-	assert_eq(BarracksView.ABOUT, "Companies are raised here: up to 5 queued, one ready a season.")
+	assert_eq(BarracksView.about(g), "Companies are raised here: up to 5 queued, one ready a season.")
 	g.dev_money(MLO, -Countries.by_tag(g, MLO).treasury + 100)
 	assert_eq(_verdict(BuildingCard.of(g, MLO, town, BarracksView.option())),
 		[false, "You cannot afford this yet: 50 more ducats.", &"bad"])
@@ -275,7 +275,7 @@ func test_the_hover_card_of_a_standing_and_of_a_building_one() -> void:
 	var g := _game()
 	var standing := BuildingCard.of(g, MLO, MILAN, BarracksView.option())
 	assert_eq([standing["heading"], standing["title"]], ["Barracks", "Barracks in Milan"])
-	assert_eq(_texts(standing), [BarracksView.ABOUT, "Upkeep a year: −4 ducats"] as Array[String])
+	assert_eq(_texts(standing), [BarracksView.about(g), "Upkeep a year: −4 ducats"] as Array[String])
 	assert_eq(_verdict(standing), [true, "It stands here.", &"good"])
 	var town := _settlement(g)
 	g.act("build_barracks", {"hex": town, "tag": MLO})
@@ -305,7 +305,7 @@ func test_the_works_card_has_the_price_the_needs_and_no_gain() -> void:
 	assert_eq(card["lands"], {"upkeep": 4})
 	assert_eq([card["year"], card["by_season"], card["chips"], card["payback"], card["brings"], card["map_marks"], card["ghost"]],
 		[{}, [], [], {}, [], {}, {}])
-	assert_eq(card["next_stages"][0]["text"], BarracksView.ABOUT)
+	assert_eq(card["next_stages"][0]["text"], BarracksView.about(g))
 	assert_eq(card["expensive"], 150 * 1000 > c.treasury * g.defs.expensive_permille)
 	g.dev_money(MLO, -c.treasury + 200)
 	assert_true(bool(ImprovePreview.of(g, MLO, town, BarracksView.option())["expensive"]), "dear for this treasury")

@@ -123,7 +123,7 @@ func _armies_played(seed_value: int) -> Game:
 			if g.state.main_use[i] == Economy.SETTLEMENTS:
 				var hex := g.map.hex_of(i)
 				g.dev_people(hex, 10000)
-				var raised := g.act("raise", {"hex": hex, "kind": 0, "count": 2, "tag": tag})
+				var raised := ArmyFixture.raise_now(g, {"hex": hex, "kind": 0, "count": 2, "tag": tag})  # raise and dev_muster
 				if bool(raised["ok"]):
 					armies.append(int(raised["army"]))
 				break

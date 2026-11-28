@@ -363,9 +363,10 @@ steadfast, aggressive, opportunist][id mod 5]`.
 | `scan_hexes`, `scan_per_step` | 48, 24 | candidate hexes a season, and a step (4.7) |
 | `works_cards` | 4 | works cards opened a season (4.7) |
 | `works_per_season` | 2 | works begun a season |
-| `raises_peace`, `raises_war` | 2, 4 | companies raised a season |
+| `raises_peace`, `raises_war` | 2, 4 | companies raised a season (since `recruitment-queue.md` task RQ6: companies queued a turn) |
 | `merges_per_season` | 4 | merges a season |
 | `companies_per_barracks` | 4 | companies of the war goal of men that one barracks serves (`recruitment-queue.md` section 7) |
+| `queue_depth` | 1 | it queues only at a settlement where fewer of its companies are queued (`recruitment-queue.md` section 7) |
 | `order_tries` | 2 | march checks an army may ask a season |
 | `food_priority`, `walls_priority`, `fortify_priority` | 3,000, 2,000, 2,000 | payback divided by these (4.7) |
 | `jitter_permille` | 50 | a card's payback times a draw of 950 to 1,050 |

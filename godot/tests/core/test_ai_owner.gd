@@ -7,10 +7,14 @@ extends GutTest
 const M := AiFixture.MILAN
 const GEN := AiFixture.GENOA
 ## The war's start_turn, the first season after which Milan holds a Genoese district, the peace's turn and the districts it moved.
+## RQ6 (the recruitment queue) moved two: the companies Milan raises at war in turns 8 and 9 now stand after the End-turn leg
+## (the muster step), one leg later than an instant raise did, so the first district falls in turn 12, not 11; Milan has the
+## same companies through turn 9 (5 by turn 3, 12 by turn 9; from turn 11 some seasons differ by one), and by the peace of
+## turn 19 it holds 4 Genoese districts instead of 1, of which the take peace moves 3.
 const DECLARED := 7
-const FIRST_TAKEN := 11
+const FIRST_TAKEN := 12
 const PEACE_TURN := 19
-const MOVED := 1
+const MOVED := 3
 
 
 func _duel() -> Game:
