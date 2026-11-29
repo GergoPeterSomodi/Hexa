@@ -449,7 +449,24 @@ func _m45_yields(rng: Rng, vp: SubViewport, app: App) -> void:
 		await _wait_frames(2)
 	_m45_untouched(before, "key 4 and the pointer over the map")
 	if rng.randi_range(0, 3) != 0:
-		_send_chord(vp, [KEY_1, KEY_2, KEY_3][rng.randi_range(0, 2)] as Key)
-		await _wait_frames(3)
-		assert_false(legend.visible, "%s: another mode: no legend" % _tag)
+		var number := _m45_mode_key(rng.randi_range(0, 2))
+		assert_gt(number, 0, "%s: a number key still switches to mode 1, 2 or 3" % _tag)
+		if number > 0:
+			_send_chord(vp, (KEY_0 + number) as Key)
+			await _wait_frames(3)
+			assert_false(legend.visible, "%s: another mode: no legend" % _tag)
 	_m45_untouched(before, "a map mode key")
+
+
+## The number (1 to 3, the modes without a legend) whose key still switches to its map mode, the drawn one first; 0 when
+## none does. The monkey rebinds keys in Options (a waiting Rebind takes its next key), and a rebound number switches nothing.
+func _m45_mode_key(drawn: int) -> int:
+	for offset: int in 3:
+		var number := (drawn + offset) % 3 + 1
+		var key := InputEventKey.new()
+		key.keycode = (KEY_0 + number) as Key
+		key.physical_keycode = key.keycode
+		key.pressed = true
+		if key.is_action_pressed(StringName("view_mode_%d" % number), false, true):
+			return number
+	return 0

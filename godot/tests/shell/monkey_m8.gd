@@ -73,6 +73,9 @@ func _m8_check(app: App, prev_game: Game, from_len: int, prev_turn: int, prev_un
 func _m8_force_skip(rng: Rng, vp: SubViewport, app: App) -> void:
 	if not _m8:
 		return
+	if not Session.ai_enabled:  # the monkey's own `ai off`: the computer's armies stand, so season after season has no replay
+		DevCommands.run("ai on", app.context())
+		assert_true(Session.ai_enabled, "%s: `ai on` turns the computer back on" % _tag)
 	for _season: int in M8_FORCE_SEASONS:
 		if not await _m8_settle(rng, vp, app):
 			return
