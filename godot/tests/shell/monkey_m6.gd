@@ -65,7 +65,10 @@ func _m6_force(rng: Rng, vp: SubViewport, app: App) -> void:
 		if app.stack().count() > 0 and not _m6_replaying(app):
 			await _m6_clear(vp, app)  # the screens the random steps opened (a report, a Confirm, the help) block the forced ones
 		return
-	if Armies.of_country(Session.game, Session.player_tag()).is_empty():
+	var sure := _m6_sure_raise(app) if int(_n["m6_raised"]) == 0 else MapScene.NO_HEX
+	if sure != MapScene.NO_HEX:
+		await _m6_raise(rng, vp, app, true, sure)
+	elif Armies.of_country(Session.game, Session.player_tag()).is_empty():
 		await _m6_raise(rng, vp, app, true)
 	elif int(_n["m6_supply_keys"]) == 0:
 		await _m6_supply_key(rng, vp, app)
@@ -399,12 +402,12 @@ func _m6_panel(rng: Rng, vp: SubViewport, app: App, forced: bool = false) -> voi
 ## A raise at one of your hexes: the Raise tab's first enabled kind (`console` false) or the console's `raise c r kind n`. A
 ## developer gift of ducats first, so a raise is not refused for money, and on three hexes of four a developer barracks (the
 ## logged door), so most raises are accepted and some are refused for want of one; the men come out of the hex's people.
-func _m6_raise(rng: Rng, vp: SubViewport, app: App, console: bool) -> void:
+func _m6_raise(rng: Rng, vp: SubViewport, app: App, console: bool, at: Vector2i = MapScene.NO_HEX) -> void:
 	var game := Session.game
 	if game == null or Session.player_tag() == &"" or app.map_scene() == null:
 		return
 	_m4_fund(app)
-	var hex := _m4_pick_hex(rng, true)
+	var hex := at if at != MapScene.NO_HEX else _m4_pick_hex(rng, true)
 	if hex == MapScene.NO_HEX:
 		return
 	_bump("m6_raises")
@@ -416,7 +419,11 @@ func _m6_raise(rng: Rng, vp: SubViewport, app: App, console: bool) -> void:
 		if dev == null:
 			return
 		var kind: String = CONSOLE_KINDS[rng.randi_range(0, CONSOLE_KINDS.size() - 1)]
-		dev.submit("raise %d %d %s %d" % [hex.x, hex.y, kind, rng.randi_range(1, 2)])
+		var count := rng.randi_range(1, 2)
+		if at != MapScene.NO_HEX:  # the forced raise asks for what its check passed
+			kind = CONSOLE_KINDS[0]
+			count = 1
+		dev.submit("raise %d %d %s %d" % [hex.x, hex.y, kind, count])
 		await _wait_frames(2)
 	else:
 		app.map_scene().select_hex(hex)
@@ -438,6 +445,24 @@ func _m6_raise(rng: Rng, vp: SubViewport, app: App, console: bool) -> void:
 		assert_eq(_m6_total(game), total, "%s: a raise moves men out of the people, it creates none" % _tag)
 		if Recruiting.queue_at(game, Session.player_tag(), hex).size() > queued:
 			_bump("m6_raised")
+
+
+## A settlement of yours where one company of pikemen can be queued now, a developer barracks put there (the logged door) so
+## the forced raise stands: the random one aims at any hex of yours, and few hold a settlement. NO_HEX when none can, or
+## while a season is replayed.
+func _m6_sure_raise(app: App) -> Vector2i:
+	var game := Session.game
+	var tag := Session.player_tag()
+	if game == null or tag == &"" or app.map_scene() == null or _m6_replaying(app):
+		return MapScene.NO_HEX
+	_m4_fund(app)
+	for hex: Vector2i in AiKnow.settlements(game, tag):
+		if not Recruiting.holds(game, tag, hex):
+			continue
+		ArmyFixture.barracks(game, hex, Session)
+		if bool(game.check("raise", {"hex": hex, "kind": 0, "count": 1, "tag": tag})["ok"]):
+			return hex
+	return MapScene.NO_HEX
 
 
 ## A barracks on `hex` through the developer's logged door, on three hexes of four (no luck drawn: the others stay bare);
