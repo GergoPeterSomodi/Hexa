@@ -334,6 +334,15 @@ static func ready_turn(game: Game, m: Muster) -> int:
 	return turn
 
 
+## The turn a company of `kind` queued by `tag` at `hex` now would be ready in if nothing makes the queue wait: behind
+## every entry of the queue, each trained in turn (ready_turn), then its own seasons.
+static func next_ready_turn(game: Game, tag: StringName, hex: Vector2i, kind: int) -> int:
+	var turn := game.turn
+	for q: Muster in queue_at(game, tag, hex):
+		turn += maxi(q.seasons_left, 1)
+	return turn + train_seasons(game, tag, hex, kind)
+
+
 # --- the queue: raise and withdraw (5.5) -------------------------------------------------------------------------------
 
 

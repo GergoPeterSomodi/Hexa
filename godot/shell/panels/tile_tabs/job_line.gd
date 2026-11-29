@@ -57,6 +57,7 @@ func refresh(game: Game, hex: Vector2i, viewer: StringName = &"") -> void:
 	_actions.add_child(button)
 	button.theme_type_variation = &"ButtonTileCancel"  # after its _ready, which sets the kind's variation
 	button.set_verdict(verdict)
+	TileFocus.mark(button, "cancel_work")
 	if bool(verdict["ok"]):
 		button.pressed.connect(_on_cancel_pressed.bind(args))
 

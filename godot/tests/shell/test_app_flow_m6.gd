@@ -145,8 +145,8 @@ func _raise_at(app: App, vp: SubViewport, hex: Vector2i) -> void:
 	await _wait_frames(2)
 	var raised := false
 	for row: CompanyRow in (app.hud().tile_window().tab_node() as ArmyTab).company_rows():
-		if not row.hammer().disabled:
-			row.hammer().pressed.emit()
+		if not row.plus_button().disabled:
+			row.plus_button().pressed.emit()
 			raised = true
 			break
 	assert_true(raised, "the Raise tab offers a company it can pay for")

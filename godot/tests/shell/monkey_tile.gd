@@ -2,7 +2,10 @@
 ## build (docs/architecture/tilewin-build-spec.md 7.4; plan TW18). A tile step picks random hexes of each case (its case key:
 ## the case, the sight and the picture kind of TileView), opens the window on one (a click on the hex, or the map's selection)
 ## and then does one of: a click on a tab (dimmed tabs too: nothing happens), the tab keys (Ctrl+] by the window key path), a hover on
-## a Buildings row, the hex menu's items, the RaiseScreen opened through open_for and closed, a hammer on the Buildings tab.
+## a Buildings row, the hex menu's items, the RaiseScreen opened through open_for and closed, a hammer on the Buildings tab,
+## or the recruitment queue (task RQ11): companies queued and withdrawn with the window's own plus, minus and queue rows, by
+## the mouse and by the keyboard, and the footer's row pressed; the queue is checked against the game after every press, and
+## the footer's row and the queue's rows show on your own settlement's queue only.
 ## Invariants, every frame a tile step looks at the window (_tile_assert): the open tab is live; the strip holds exactly the tabs
 ## that apply (none on an undiscovered hex, which says only "Unexplored"); a dimmed tab is disabled and its tooltip is its
 ## reason; nothing under the window names the owner of an undiscovered hex (the fog check of monkey_fog.gd); every foreign army
@@ -13,9 +16,11 @@ class_name MonkeyTile
 extends MonkeyFog
 
 ## The tile counters a tile seed must raise above 0 (tile_cases: distinct case keys picked, at least TILE_MIN_CASES).
-const TILE_REQUIRED: Array[String] = ["tile_opens", "tile_tab_switches", "tile_cases", "raise_screen_opens", "tile_key_tabs"]
+const TILE_REQUIRED: Array[String] = ["tile_opens", "tile_tab_switches", "tile_cases", "raise_screen_opens", "tile_key_tabs",
+	"tile_queued", "tile_withdrawn", "tile_row_withdrawn", "tile_key_queue", "tile_footer_opens"]
 ## The counters the log shows (not asserted).
-const TILE_LOGGED: Array[String] = ["tile_steps", "tile_hovers", "tile_menus", "tile_hammers", "tile_raises", "tile_dimmed_clicks"]
+const TILE_LOGGED: Array[String] = ["tile_steps", "tile_hovers", "tile_menus", "tile_hammers", "tile_raises", "tile_dimmed_clicks",
+	"tile_queue_steps", "tile_screen_withdrawn"]
 ## A tile seed picks at least this many distinct cases.
 const TILE_MIN_CASES := 3
 ## One M8 step in this many is a tile step (when no screen is up and the computer is not replaying).
@@ -116,8 +121,11 @@ func _tile_step(rng: Rng, vp: SubViewport, app: App) -> void:
 	_tile_assert(app, vp, "the window opened")
 	if app.stack().count() != 0:  # the click on the hex ended a live walk that fought: its dock is up and the tab keys are the screen's (R32)
 		return
-	var roll := rng.randi_range(0, 9)
-	if roll < 4:
+	var roll := rng.randi_range(0, 11)
+	# From the forced stretch on, a seed still short of a queue counter takes the queue.
+	if roll >= 10 or (_step_no >= TILE_FORCE_STEP and _tile_queue_missing()):
+		await _tile_queue(rng, vp, app)
+	elif roll < 4:
 		await _tile_tab_click(rng, vp, app)
 	elif roll < 6:
 		await _tile_row_hover(rng, app)
@@ -322,10 +330,145 @@ func _tile_raise(rng: Rng, vp: SubViewport, app: App) -> void:
 		_bump("tile_raises")
 		await _wait_frames(2)
 		_tile_money_ok()
+	var minus: Array[Button] = []
+	for row: CompanyRow in screen.company_rows():
+		if not row.minus_button().disabled:
+			minus.append(row.minus_button())
+	if not minus.is_empty() and rng.randi_range(0, 1) == 0:
+		var queued := Recruiting.queue_at(game, viewer, hex).size()
+		minus[rng.randi_range(0, minus.size() - 1)].pressed.emit()
+		await _wait_frames(2)
+		assert_eq(Recruiting.queue_at(game, viewer, hex).size(), queued - 1, "%s: the Raise screen's minus withdraws one" % _tag)
+		_bump("tile_screen_withdrawn")
+		_tile_money_ok()
 	app.stack().remove(screen)
 	screen.queue_free()
 	await _wait_frames(2)
 	assert_false(app.stack().has_screen(&"raise_screen"), "%s: the Raise screen is closed" % _tag)
+
+
+## Whether a counter of the queue's actions is still short.
+func _tile_queue_missing() -> bool:
+	for key: String in ["tile_queued", "tile_withdrawn", "tile_row_withdrawn", "tile_key_queue", "tile_footer_opens"]:
+		if int(_n[key]) <= 0:
+			return true
+	return false
+
+
+## The queue of a settlement of yours that has a barracks (the developer's, and money, so that something can be queued), all
+## through the window: one to three presses of a plus, then one to three withdrawals by a stepper's minus or a queue row's,
+## each by a click or by Enter on the focused button, and a press of the footer's row from another tab.
+func _tile_queue(rng: Rng, vp: SubViewport, app: App) -> void:
+	var game := Session.game
+	var tag := Session.player_tag()
+	if app.stack().count() != 0 or app.map_scene() == null:
+		return
+	var places: Array = AiKnow.settlements(game, tag).filter(func(h: Vector2i) -> bool: return Recruiting.holds(game, tag, h))
+	if places.is_empty():
+		return
+	var hex: Vector2i = places[rng.randi_range(0, places.size() - 1)]
+	_m4_fund(app)
+	_dev_barracks(hex)
+	app.map_scene().select_hex(hex)
+	await _wait_frames(2)
+	var panel := app.hud().tile_window()
+	if not panel.is_visible_in_tree() or panel.shown_hex() != hex or not panel.show_tab(&"army"):
+		return
+	await _wait_frames(3)
+	_bump("tile_queue_steps")
+	for i: int in rng.randi_range(1, 3):
+		await _tile_queue_press(rng, vp, app, hex, true)
+	_tile_assert(app, vp, "after queuing")
+	if not Recruiting.queue_at(game, tag, hex).is_empty() and panel.live_tab_ids().has(&"town"):
+		await _tile_footer(rng, vp, app, hex)
+	for i: int in rng.randi_range(1, 3):
+		await _tile_queue_press(rng, vp, app, hex, false)
+
+
+## One press of an enabled plus (`adding`) or minus of the open Army tab on `hex`, and what the game must show for it.
+func _tile_queue_press(rng: Rng, vp: SubViewport, app: App, hex: Vector2i, adding: bool) -> void:
+	var game := Session.game
+	var tag := Session.player_tag()
+	var panel := app.hud().tile_window()
+	var tab := panel.tab_node() as ArmyTab
+	if tab == null or panel.shown_hex() != hex or app.stack().count() != 0:
+		return
+	# [button, the kind queued, or the id withdrawn, whether a queue row's]
+	var choices: Array = []
+	for row: CompanyRow in tab.company_rows():
+		var button := row.plus_button() if adding else row.minus_button()
+		if not button.disabled and button.is_visible_in_tree():
+			var newest := QueueView.newest(game, tag, hex, row.kind)
+			choices.append([button, row.kind if adding else newest.id, false])
+	if not adding:
+		var lines: Array = []
+		for line: QueueRow in tab.queue_rows():
+			if not line.minus_button().disabled and line.minus_button().is_visible_in_tree():
+				lines.append([line.minus_button(), line.id, true])
+		if not lines.is_empty() and (int(_n["tile_row_withdrawn"]) == 0 or rng.randi_range(0, 1) == 0):
+			choices = lines
+	if choices.is_empty():
+		return
+	var choice: Array = choices[rng.randi_range(0, choices.size() - 1)]
+	var pressed := choice[0] as Button
+	var before: Array = Recruiting.queue_at(game, tag, hex).map(func(m: Muster) -> int: return m.id)
+	var turn := game.turn
+	var ducats := Countries.by_tag(game, tag).treasury
+	var keyed := int(_n["tile_key_queue"]) == 0 or rng.randi_range(0, 2) == 0
+	_m4_note("queue %s" % ("plus" if adding else "minus"))
+	if keyed:
+		pressed.grab_focus()
+		_send_chord(vp, KEY_ENTER)
+	elif not _m4_press(vp, pressed):
+		return
+	await _wait_frames(3)
+	var after: Array = Recruiting.queue_at(game, tag, hex).map(func(m: Muster) -> int: return m.id)
+	assert_true(game.turn == turn and app.requests().flow.state() == SeasonFlow.State.IDLE,
+		"%s: a press in the window ends no season" % _tag)
+	if adding:
+		assert_eq(after.size(), before.size() + 1, "%s: a plus queues one company" % _tag)
+		assert_eq(after.slice(0, before.size()), before, "%s: the queue keeps its order" % _tag)
+		assert_eq(Countries.by_tag(game, tag).treasury, ducats - int(Military.cost_of(game, int(choice[1]), 1)["ducats"]),
+			"%s: the company is paid for" % _tag)
+		_bump("tile_queued")
+	else:
+		var want := before.duplicate()
+		want.erase(choice[1])
+		assert_eq(after, want, "%s: the minus withdraws its own company" % _tag)
+		assert_gt(Countries.by_tag(game, tag).treasury, ducats, "%s: the ducats come back" % _tag)
+		_bump("tile_withdrawn")
+		if bool(choice[2]):
+			_bump("tile_row_withdrawn")
+	if keyed:
+		_bump("tile_key_queue")
+		var focused := vp.gui_get_focus_owner()
+		if focused != null:
+			focused.release_focus()  # the monkey's later keys are the map's
+	_tile_money_ok()
+
+
+## The footer's row, pressed from the Town tab: the Army tab opens and the game is untouched.
+func _tile_footer(rng: Rng, vp: SubViewport, app: App, hex: Vector2i) -> void:
+	var panel := app.hud().tile_window()
+	if panel.shown_hex() != hex or app.stack().count() != 0:
+		return
+	panel.show_tab(&"town")
+	await _wait_frames(2)
+	var line := panel.get_node("%RecruitRow") as Button
+	assert_true(line.is_visible_in_tree(), "%s: a queue has its row at the foot" % _tag)
+	var snap := _m4_snapshot()
+	_m4_note("footer row")
+	if rng.randi_range(0, 1) == 0:
+		line.grab_focus()
+		_send_chord(vp, KEY_ENTER)
+		await _wait_frames(2)
+		line.release_focus()
+	elif not _m4_press(vp, line):
+		return
+	await _wait_frames(2)
+	_m4_assert_untouched(snap, "the footer's row")
+	assert_eq(panel.tab_open(), &"army", "%s: the footer's row opens the Army tab" % _tag)
+	_bump("tile_footer_opens")
 
 
 ## A build on the Buildings tab: the first enabled hammer of a random row (a disabled hammer is not pressed).
@@ -422,6 +565,14 @@ func _tile_assert(app: App, vp: SubViewport, what: String) -> void:
 				seen = true
 				break
 		assert_true(seen, "%s: a foreign army row is one the viewer sees (%s)" % [_tag, str(army_tag)])
+	panel.flush_pending()
+	var own := str(TileView.of(game, viewer, hex).get("case", "")) == "own"
+	var queued := Recruiting.queue_at(game, viewer, hex).size() if own else 0
+	assert_eq((panel.get_node("%RecruitRow") as Control).visible, queued > 0,
+		"%s: the footer's row shows your own queue and nothing else (%s)" % [_tag, str(hex)])
+	var army_tab := panel.tab_node() as ArmyTab
+	if army_tab != null:
+		assert_eq(army_tab.queue_rows().size(), queued, "%s: the queue's list is your own queue here (%s)" % [_tag, str(hex)])
 	var rect := panel.get_global_rect()
 	assert_true(Rect2(Vector2.ZERO, Vector2(vp.size)).grow(0.5).encloses(rect), "%s: the tile window lies in the viewport (%s)" % [_tag, str(rect)])
 	var top := app.stack().top()

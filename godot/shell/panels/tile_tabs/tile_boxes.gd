@@ -8,14 +8,21 @@
 ##
 ## The fit (no scrollbar, the owner's rule): every box, pair or section a tab may give up when the window is short carries a rank
 ## (`rank`); `fit` hides the highest ranks first until the tab body fits the room. Placeholders rank highest; the real facts' sections
-## rank low (hidden last); the building strips, the siege block and the raise rows carry no rank and never hide.
+## rank low (hidden last); the building strips, the siege block, the raise rows and the queue's rows carry no rank and never
+## hide. A part that must stay may instead have a smaller form (`step`): the fit asks for it at its rank, after the parts of
+## higher ranks (the Army tab's one-line rows and its one-button armies, so that four kinds and five queued companies fit a
+## short window; recruitment-queue.md section 8).
 class_name TileBoxes
 extends RefCounted
 
 ## The meta key of a node's fit rank: a higher rank hides first.
 const RANK := &"fit_rank"
+## The meta key of a step's Callable (`apply.call(small: bool)`): the node takes its smaller form instead of hiding.
+const STEP := &"fit_step"
 ## The ranks the tabs use (higher hides first).
 const RANK_FACTS := 10
+const RANK_TIGHT_ROWS := 8
+const RANK_ARMIES_SHORT := 6
 const RANK_SHIPS := 70
 const RANK_FACT_EXAMPLE := 72
 const RANK_PAIR_LOW := 80
@@ -186,16 +193,57 @@ static func _collect(node: Node, found: Array[Array]) -> void:
 		_collect(child, found)
 
 
-## Shows every ranked node under `root`, then hides them highest rank first while `content`'s minimum height is over `room`.
-## Returns the number hidden; `content` may still be over `room` when nothing ranked is left (the caller scrolls then).
+## Marks `node` as a step of the fit at `value`: not hidden, but asked for its smaller form (`apply.call(true)`) when the
+## fit reaches the rank, and for its full one (`apply.call(false)`) before each fit; returns it.
+static func step(node: Control, value: int, apply: Callable) -> Control:
+	node.set_meta(STEP, apply)
+	apply.call(false)
+	return rank(node, value)
+
+
+## Whether the last fit took what `node` gives: it is hidden, or it is a step in its smaller form.
+static func spent(node: Control) -> bool:
+	return bool(node.get_meta(&"fit_small", false)) if node.has_meta(STEP) else not node.visible
+
+
+## Gives every ranked node under `root` its full self, then takes from them highest rank first (a node hides; a step takes its
+## smaller form) while `content`'s minimum height is over `room`. Returns the number taken; `content` may still be over
+## `room` when nothing ranked is left (the caller scrolls then).
 static func fit(root: Node, content: Control, room: float) -> int:
 	var nodes := ranked(root)
 	for node: Control in nodes:
-		node.visible = true
-	var hidden := 0
+		_take(node, false)
+	var taken := 0
 	for node: Control in nodes:
 		if content.get_combined_minimum_size().y <= room + 0.5:
 			break
-		node.visible = false
-		hidden += 1
-	return hidden
+		_take(node, true)
+		taken += 1
+	return taken
+
+
+## The fit of the tile window's open tab to its scroll area (`pad` holds `body`, the tab's parent). A tab that measures
+## itself as full (TileTab.measure_full: the Army tab with a full queue) is fitted to the room a full foot would leave
+## (`foot_short`: what the foot lacks to its full height), so its form depends on the window and what stands on the hex, not
+## on the queue, and no button moves when a company is queued or withdrawn. The body scrolls only where it still does not
+## fit; a full-measured tab's scrollbar then stands always, so nothing moves sideways. Returns the number of parts taken.
+static func fit_window(tab: TileTab, body: Control, pad: Control, scroll: ScrollContainer, foot_short: float) -> int:
+	var full := tab != null and tab.measure_full(true)
+	var room := scroll.size.y - (maxf(foot_short, 0.0) if full else 0.0)
+	var taken := fit(body, pad, room)
+	var over := pad.get_combined_minimum_size().y > room + 0.5
+	if full:
+		tab.measure_full(false)
+	var shown := ScrollContainer.SCROLL_MODE_SHOW_ALWAYS if full else ScrollContainer.SCROLL_MODE_AUTO
+	scroll.vertical_scroll_mode = shown if over else ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	if not over:
+		scroll.scroll_vertical = 0
+	return taken
+
+
+static func _take(node: Control, on: bool) -> void:
+	if node.has_meta(STEP):
+		node.set_meta(&"fit_small", on)
+		(node.get_meta(STEP) as Callable).call(on)
+	else:
+		node.visible = not on

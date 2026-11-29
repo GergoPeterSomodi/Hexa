@@ -36,8 +36,8 @@ countries (pass `--seed` too); an unknown name opens the country chooser and the
 
 ## Armies in the Godot version
 
-The game is moving to Godot ([`godot/`](godot/README.md)). This section is how armies move **there** and the next one is
-its drawn map; the rest of this page describes the Python game, frozen at v0.2.2.
+The game is moving to Godot ([`godot/`](godot/README.md)). This section is how armies move **there**; the next two are
+how companies are raised there and its drawn map; the rest of this page describes the Python game, frozen at v0.2.2.
 
 **Move points.** An army has move points each season, set by its slowest company: knights 16, pikemen and crossbowmen 12,
 bombards 8. Every step costs points by the ground, the road, the river and the season. The mark on the army's token and its
@@ -104,6 +104,41 @@ season. The country that was declared on is not held back.
 | **Space**, **Enter** or **Esc** while your walk is shown | skip it |
 | **Esc** | clear the selection (the army keeps its orders) |
 | **Space** or **Enter** | end the season |
+
+## Raising companies in the Godot version
+
+This section, too, is about the [Godot version](godot/README.md).
+
+**Where.** Companies are raised at **your capital**, which needs nothing built, and at any settlement of yours with a
+**barracks**. A barracks is built in a **town or larger** from the Town tab: 150 ducats, 10 timber and 10 stone, 4 seasons,
+1 ducat upkeep a season. A barracks stands through a capture and passes with ceded land. A conquered capital moves to your
+largest free settlement, and the old one raises only if it has a barracks.
+
+**The queue.** In the tile window's **Army** tab, each kind has **− count +**: **+** orders one company, **−** takes back
+the newest one of that kind. A company takes **one season**; a settlement holds at most **5** in its queue and trains them
+**one a season, in turn**. Ducats, goods and men leave when you order; withdrawing before it is ready gives **everything
+back**, with no question asked. Upkeep and food start when the company is ready.
+
+| Company | Men | Ducats and goods | Upkeep a season | Needs at least a |
+|---|---|---|---|---|
+| Pikemen | 500 | 25 ducats, 1 iron | 6 | hamlet |
+| Crossbowmen | 500 | 30 ducats, 1 timber, 1 iron | 7 | hamlet |
+| Knights | 250 | 45 ducats, 3 horses, 1 iron | 10 | village |
+| Bombards | 100 | 60 ducats, 5 iron, 3 copper | 8 | town |
+
+**Where you see it.** Under the kinds, the **Queued** list shows each company in training order with when it is ready, and
+a **−** that withdraws exactly that one. At the foot of the tile window, on every tab, one row shows the company in
+training; click it to open the Army tab. **Show all** opens the **Raise companies** window with the same − and +. In a
+small window the rows always take one line each, also with nothing queued, and with armies on the hex they may give way
+to a **Select army** button; nothing moves as you queue or withdraw.
+
+**When a queue waits.** Under siege or with an enemy army on the settlement nothing trains and nothing new can be ordered;
+you can still withdraw. A ready company for which the hex has no room (8 of your companies) waits, and so do those behind
+it. A settlement taken by force or handed over **loses its queue**: the men go home, the ducats and goods are lost.
+
+**Keys.** **Tab** and **Shift+Tab** move between the buttons of the window once one of them has the focus; **Enter** or
+**Space** then presses the one with the focus ring, and does not end the season. Without a ring in the window (also after a
+mouse click there) the keys do what they do on the map.
 
 ## The drawn map in the Godot version
 

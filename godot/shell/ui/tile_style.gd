@@ -39,6 +39,12 @@ const BOXES: Dictionary[String, Array] = {
 	# The 540 banner design (2026-11-26): the dark inset box of a tab (TileBoxes.box) and its key and value lines.
 	"PanelTileBox": ["TILE_INSET", "TILE_WOOD_LINE", 1, 3, [9, 4, 9, 5]],
 	"PanelTileBoxLine": ["", "TILE_LINE", [0, 0, 0, 1], 0, [0, 1, 0, 1]],
+	# The recruitment queue (task RQ11): a stepper's count between its buttons, and the one-line company and queue rows of a
+	# short window.
+	"PanelTileStepCount": ["TILE_INSET", "TILE_GOLD_D", [0, 1, 0, 1], 0, [3, 0, 3, 0]],
+	"PanelTileUnitTight": ["TILE_WOOD", "TILE_WOOD_LINE", 1, 3, [8, 1, 8, 1]],
+	"PanelTileIconTight": ["TILE_TILE", "TILE_WOOD_LINE", 1, 3, [1, 1, 1, 1]],
+	"PanelTileQueueTight": ["TILE_WOOD_DARK", "TILE_WOOD_LINE", 1, 3, [8, 0, 6, 0]],
 }
 
 ## name -> {size, font: [normal, hover, pressed, disabled] tokens, and a BOXES-style box for each state}. ButtonTileTab is the
@@ -62,6 +68,22 @@ const BUTTONS: Dictionary[String, Dictionary] = {
 	"ButtonTileCancel": {"size": 15, "font": ["BAD", "TEXT", "TEXT", "TILE_DIM"],
 		"normal": ["", "BAD", 1, 3, [7, 2, 7, 2]], "hover": ["TILE_WOOD", "BAD", 1, 3, [7, 2, 7, 2]],
 		"pressed": ["TILE_WOOD", "BAD", 1, 3, [7, 2, 7, 2]], "disabled": ["", "TILE_SEP", 1, 3, [7, 2, 7, 2]]},
+	# The recruitment queue (task RQ11): the stepper's minus and plus, a queue row's red minus, and the footer's row of the
+	# company in training (its words in the bad tone while it waits).
+	"ButtonTileStep": {"size": 17, "font": ["TEXT", "BRASS_HI", "BRASS_HI", "TILE_DIM"],
+		"normal": ["TILE_TILE", "TILE_GOLD_D", 1, 4, [5, 0, 5, 0]], "hover": ["TILE_TILE", "BRASS", 1, 4, [5, 0, 5, 0]],
+		"pressed": ["TILE_TILE", "BRASS", 1, 4, [5, 0, 5, 0]], "disabled": ["TILE_WOOD_DARK", "TILE_SEP", 1, 4, [5, 0, 5, 0]]},
+	"ButtonTileWithdraw": {"size": 15, "font": ["BAD", "TEXT", "TEXT", "TILE_DIM"],
+		"normal": ["", "BAD", 1, 3, [5, 0, 5, 0]], "hover": ["TILE_WOOD", "BAD", 1, 3, [5, 0, 5, 0]],
+		"pressed": ["TILE_WOOD", "BAD", 1, 3, [5, 0, 5, 0]], "disabled": ["", "TILE_SEP", 1, 3, [5, 0, 5, 0]]},
+	"ButtonTileRecruit": {"size": 15, "font": ["TEXT", "BRASS_HI", "BRASS_HI", "TILE_DIM"],
+		"normal": ["TILE_WOOD_DARK", "TILE_WOOD_LINE", 1, 3, [8, 1, 6, 1]],
+		"hover": ["TILE_WOOD", "BRASS", 1, 3, [8, 1, 6, 1]], "pressed": ["TILE_WOOD", "BRASS", 1, 3, [8, 1, 6, 1]],
+		"disabled": ["TILE_WOOD_DARK", "TILE_SEP", 1, 3, [8, 1, 6, 1]]},
+	"ButtonTileRecruitBad": {"size": 15, "font": ["BAD", "BAD", "BAD", "TILE_DIM"],
+		"normal": ["TILE_WOOD_DARK", "TILE_WOOD_LINE", 1, 3, [8, 1, 6, 1]],
+		"hover": ["TILE_WOOD", "BRASS", 1, 3, [8, 1, 6, 1]], "pressed": ["TILE_WOOD", "BRASS", 1, 3, [8, 1, 6, 1]],
+		"disabled": ["TILE_WOOD_DARK", "TILE_SEP", 1, 3, [8, 1, 6, 1]]},
 	"ButtonTileLink": {"size": 15, "font": ["TILE_SUB_HI", "GOLD", "GOLD", "TILE_SUB_HI"],
 		"normal": ["", "", 0, 0, [4, 0, 4, 0]], "hover": ["", "", 0, 0, [4, 0, 4, 0]],
 		"pressed": ["", "", 0, 0, [4, 0, 4, 0]], "disabled": ["", "", 0, 0, [4, 0, 4, 0]]},

@@ -1,7 +1,9 @@
-## The Raise companies window (tile-window spec R27; TW14). Opened for one hex with open_for(hex): the place and the men to levy,
-## the arms banner (only when the model gives arms), a search box, a filter (All, Can raise) and one tall CompanyRow per kind,
-## from the same TileArmy rows the Army tab uses. A hammer raises one company through Session.act (never by touching the
-## state); the window refreshes when the game version changes. Esc closes it (ScreenStack pops it). It reads only what
+## The Raise companies window (tile-window spec R27; TW14; recruitment-queue.md section 8, task RQ11). Opened for one hex
+## with open_for(hex): the place, the men to levy and the queue's count, the refusal every row shares (said once under the
+## head), the arms banner (only when the model gives arms), a search box, a filter (All, Can raise) and one tall CompanyRow
+## per kind with its stepper, from the same TileArmy rows the Army tab uses. A plus queues one company and a minus
+## withdraws the newest one of the kind, through Session.act (never by touching the state); the window refreshes when the
+## game version changes and keeps the focus on its button. Esc closes it (ScreenStack pops it). It reads only what
 ## TileArmy gives the viewer, so a foreign or fogged hex shows no rows and no place.
 class_name RaiseScreen
 extends Screen
@@ -18,6 +20,8 @@ var _hex := NO_HEX
 var _data: Dictionary = {}
 var _version := -1
 var _head: Label = null
+var _stop: Control = null
+var _refusal: Label = null
 var _banner: Label = null
 var _search: LineEdit = null
 var _filter: Segmented = null
@@ -71,6 +75,12 @@ func head_label() -> Label:
 	return _head
 
 
+## The shared refusal under the head, "" when there is none.
+func refusal_text() -> String:
+	_ensure_ui()
+	return _refusal.text.strip_edges()
+
+
 ## The arms banner label (hidden while the model gives no arms).
 func banner_label() -> Label:
 	_ensure_ui()
@@ -110,15 +120,31 @@ func set_filter(id: StringName) -> void:
 	_filter.select(id, true)
 
 
-## A click on a hammer, or the tests' call: one company of `kind_id` through Session.act, which checks again and does it or
-## refuses with its words. The toast is the raise's words, or the refusal's reason.
+## A click on a plus, or the tests' call: one company of `kind_id` through Session.act, which checks again and does it or
+## refuses with its words. The toast is the queuing's words, or the refusal's reason.
 func raise_company(kind_id: int) -> void:
 	var verdict := Session.act("raise", {"hex": _hex, "kind": kind_id, "count": 1})
 	var ok := bool(verdict.get("ok", false))
-	var words := ArmyTab.raised_text(Session.game, kind_id, _hex, int(verdict.get("ready_turn", 0))) if ok else ""
+	var words := QueueView.queued_toast(Session.game, kind_id, _hex, int(verdict.get("ready_turn", 0))) if ok else ""
+	_tell(verdict, words)
+
+
+## A click on a minus: the newest queued company of the kind is withdrawn through Session.act (no confirm box), with its
+## toast. Nothing with none queued.
+func withdraw_kind(kind_id: int) -> void:
+	var m := QueueView.newest(Session.game, Session.player_tag(), _hex, kind_id) if Session.game != null else null
+	if m == null:
+		return
+	var words := QueueView.withdrawn_toast(Session.game, m)
+	_tell(Session.act("withdraw", {"muster": m.id}), words)
+
+
+## The toast of an act (`words` when it was done, else the refusal's reason), then the window anew.
+func _tell(verdict: Dictionary, words: String) -> void:
+	var ok := bool(verdict.get("ok", false))
 	if ctx != null:
 		ctx.toast(words if ok else str(verdict.get("reason", "")), &"plain" if ok else &"warn")
-	_refresh(kind_id)
+	_refresh()
 
 
 ## Shows `raise` (a TileArmy raise block) as the content, until the next refresh reads the game again.
@@ -141,8 +167,20 @@ func _ensure_ui() -> void:
 	_frame.closed.connect(_on_close_pressed)
 	var body := _frame.body()
 	_head = PanelKit.label("", &"Hint")
-	_head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_head.clip_text = true  # one line: nothing under it moves as the queue's count changes
+	_head.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	body.add_child(_head)
+	# The shared refusal's line stands in every state (blank with none), so that no button moves when it comes or goes.
+	var refusal_line := HBoxContainer.new()
+	refusal_line.name = &"Refusal"
+	refusal_line.add_theme_constant_override(&"separation", Tokens.S2)
+	_stop = TileGlyph.make(TileGlyph.STOP, 16.0)
+	_stop.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	refusal_line.add_child(_stop)
+	_refusal = PanelKit.label(" ", &"HintBad")
+	_refusal.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	refusal_line.add_child(_refusal)
+	body.add_child(refusal_line)
 	_banner = PanelKit.label("", &"Hint")
 	_banner.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_banner.visible = false
@@ -167,17 +205,24 @@ func _ensure_ui() -> void:
 	default_focus = get_path_to(_search)
 
 
-## Reads the game again, then draws. `keep_kind` is the row whose hammer had the focus (kept when it still can be).
-func _refresh(keep_kind: int = -1) -> void:
+## Reads the game again, then draws.
+func _refresh() -> void:
 	if not _ui_built:
 		return
 	var game := Session.game
 	_version = game.version if game != null else -1
 	_data = TileArmy.of(game, Session.player_tag(), _hex).get("raise", {}) if game != null else {}
-	_render(keep_kind)
+	_render()
 
 
-func _render(keep_kind: int = -1) -> void:
+func _render() -> void:
+	# The focused button's key, kept across the new rows (a mouse's focus stays unseen).
+	var focused := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	var key := ""
+	var seen := false
+	if focused != null and _rows_box.is_ancestor_of(focused):
+		key = str(focused.get_meta(TileFocus.KEY, ""))
+		seen = focused.has_focus(true)
 	PanelKit.clear_children(_rows_box, _retired)
 	_rows.clear()
 	var has_data := not _data.is_empty()
@@ -188,25 +233,34 @@ func _render(keep_kind: int = -1) -> void:
 	_banner.text = ""
 	if not arms.is_empty():
 		_banner.text = "Arms in stores %s · %s" % [str(arms.get("in_stores", "")), str(arms.get("premium_text", ""))]
+	var shared := str(_data.get("shared", ""))
+	_refusal.text = shared if shared != "" else " "
+	_refusal.tooltip_text = shared
+	_refusal.mouse_filter = Control.MOUSE_FILTER_PASS
+	var wraps := bool(_data.get("shared_wraps", false))
+	_refusal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wraps else TextServer.AUTOWRAP_OFF
+	_refusal.clip_text = not wraps
+	_refusal.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING if wraps else TextServer.OVERRUN_TRIM_ELLIPSIS
+	_stop.modulate.a = 1.0 if shared != "" else 0.0
 	_search.editable = has_data
 	for row: Dictionary in _data.get("rows", []):
 		if not _shown(row):
 			continue
 		var company := CompanyRow.make(row, CompanyRow.TALL)
-		company.hammer_pressed.connect(raise_company)
+		company.plus_pressed.connect(raise_company)
+		company.minus_pressed.connect(withdraw_kind)
 		_rows_box.add_child(company)
 		_rows.append(company)
 	_note.visible = _rows.is_empty()
 	_note.text = NOTHING_NOTE if not has_data else NO_MATCH_NOTE
-	if keep_kind >= 0:
-		_refocus.call_deferred(keep_kind)
+	if key != "":
+		_refocus(key, seen)
 
 
-func _refocus(kind_id: int) -> void:
-	for company: CompanyRow in _rows:
-		if company.kind == kind_id and not company.hammer().disabled and company.hammer().is_inside_tree():
-			company.hammer().grab_focus()
-			return
+## Gives the focus back to the button with `key`, or to the search box when its row is shown no more.
+func _refocus(key: String, seen: bool) -> void:
+	var button := TileFocus.find(_rows_box, key)
+	(button if button != null else _search as Control).grab_focus(not seen)
 
 
 ## The place and the men to levy: the place name only on a hex whose raise block exists (own settlement), so a foreign or

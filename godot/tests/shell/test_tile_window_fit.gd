@@ -3,6 +3,9 @@
 ## town (Genoa, every live tab), your town with no barracks, another country's land, your fortress under siege, the sea and a
 ## never discovered hex. When the window is short the placeholder boxes hide first, then the facts' sections; the building
 ## strips, the siege block and the raise rows never hide. Placeholders never show on foreign land, at sea or in deep fog.
+## The recruitment queue (task RQ11): four kinds and five queued companies show whole at 1280 x 720, at UI scale 100 % and
+## 150 % and with 150 % text, with armies and a work on the hex, in every state of the queue; the company and queue rows
+## take one line there and the armies one button.
 ## Planted faults: a fixed 640 window (the height check), a scrollbar left on (the bar check), a placeholder on foreign land
 ## (the example check).
 extends GutTest
@@ -149,7 +152,7 @@ func _check(win: TileWindow, logical: Vector2i, where: String, examples_allowed:
 	if win.scrollbar_shown() and logical == SMALL:
 		# The fallback: allowed only where every ranked part is already hidden (the real content alone does not fit).
 		for node: Control in TileBoxes.ranked(win.get_node("%TabBody")):
-			assert_false(node.visible, where + ": the body scrolls only after every ranked part (%s) is hidden" % node.name)
+			assert_true(TileBoxes.spent(node), where + ": the body scrolls only after every ranked part (%s) is spent" % node.name)
 		_fallbacks.append(where)
 		scroll = win.get_node("%Scroll")
 	else:
@@ -279,3 +282,163 @@ func test_the_siege_block_and_the_raise_rows_never_hide() -> void:
 		await _frames(3)
 		for row: CompanyRow in (win.tab_node() as ArmyTab).company_rows():
 			assert_true(row.is_visible_in_tree(), "the raise row %s shows at 1024 x 600" % row.name)
+
+
+# --- the recruitment queue (task RQ11) -----------------------------------------------------------------------------------
+
+const APP_SCENE := preload("res://shell/app/app.tscn")
+
+
+## A town of Genoa with three armies on it, a work under way and five companies queued (all four kinds).
+func _queue_town() -> Vector2i:
+	var genoa := _named("Genoa")
+	ArmyFixture.town(_g, genoa, 4, 30000)
+	ArmyFixture.barracks(_g, genoa, Session)
+	for kind: int in [0, 1, 0]:
+		ArmyFixture.army(_g, TAG, genoa, kind, 1)
+	var started := false
+	for option: Dictionary in ImprovePreview.options_of(_g, TAG, genoa):
+		if not started:
+			started = bool(Session.act(String(option["action"]), {"hex": genoa, "family": option["family"]}).get("ok", false))
+	assert_true(started, "precondition: a work under way")
+	var queued := 0
+	for kind: int in [0, 1, 2, 3, 0]:
+		if bool(Session.act("raise", {"hex": genoa, "kind": kind, "count": 1}).get("ok", false)):
+			queued += 1
+	assert_eq(queued, 5, "precondition: five companies queued")
+	_g.version += 1
+	return genoa
+
+
+## What is wrong with the Army tab of a full queue in `win`: a scrollbar, a company or queue row hidden or outside the tab's
+## room, a stepper or minus outside it, a one-line row's words cut short, or no footer row.
+func _queue_problems(win: TileWindow) -> Array[String]:
+	var out: Array[String] = []
+	var tab := win.tab_node() as ArmyTab
+	if win.scrollbar_shown():
+		out.append("the body scrolls")
+	var room := (win.get_node("%Scroll") as Control).get_global_rect().grow(0.5)
+	var rows: Array[Control] = []
+	rows.append_array(tab.company_rows())
+	rows.append_array(tab.queue_rows())
+	if tab.company_rows().size() != 4 or tab.queue_rows().size() != 5:
+		out.append("%d company rows and %d queue rows" % [tab.company_rows().size(), tab.queue_rows().size()])
+	for row: Control in rows:
+		if not row.is_visible_in_tree() or not room.encloses(row.get_global_rect()):
+			out.append("a %s at %s outside %s" % [row.get_class(), row.get_global_rect(), room])
+		out.append_array(_cut(row))
+	for row: QueueRow in tab.queue_rows():
+		if not room.encloses(row.minus_button().get_global_rect()):
+			out.append("a queue row's minus outside the room")
+	for row: CompanyRow in tab.company_rows():
+		for button: Button in [row.minus_button(), row.plus_button()]:
+			if not room.encloses(button.get_global_rect()):
+				out.append("a stepper outside the room")
+	var line := win.get_node("%RecruitRow") as Control
+	if not line.is_visible_in_tree() or not win.get_global_rect().grow(0.5).encloses(line.get_global_rect()):
+		out.append("no footer row")
+	return out
+
+
+## The shown one-line labels under `node` whose words are wider than they are.
+func _cut(node: Node) -> Array[String]:
+	var out: Array[String] = []
+	for c: Control in _visible_parts(node, []):
+		var label := c as Label
+		if label != null and label.autowrap_mode == TextServer.AUTOWRAP_OFF:
+			var need := label.get_theme_font(&"font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+				label.get_theme_font_size(&"font_size")).x
+			if need > label.size.x + 0.5:
+				out.append("'%s' needs %d, has %d" % [label.text, int(need), int(label.size.x)])
+	return out
+
+
+func test_four_kinds_and_five_queued_companies_fit_the_smallest_window_in_every_state() -> void:
+	var genoa := _queue_town()
+	var problems: Array[String] = []
+	for state: String in ["full queue", "no room", "enemy army", "siege"]:
+		if state == "no room":
+			ArmyFixture.army(_g, TAG, genoa, 0, 5)
+		elif state == "enemy army":
+			var enemy := WarFixture.neighbour_of(_g, TAG)
+			WarFixture.at_war(_g, enemy, TAG)
+			ArmyFixture.army(_g, enemy, genoa, 0, 1)
+		elif state == "siege":
+			var s := Siege.new()
+			s.hex = genoa
+			s.besieger = WarFixture.neighbour_of(_g, TAG)
+			s.progress = 2
+			s.seasons = 1
+			s.name = "Siege of Test, 1480"
+			s.started_turn = _g.turn
+			_g.sieges.append(s)
+		_g.version += 1
+		for run: Array in [[1.0, false], [1.5, false], [1.0, true]]:
+			var sub := SubViewport.new()
+			sub.size = Vector2i(roundi(1280 * float(run[0])), roundi(720 * float(run[0])))
+			sub.size_2d_override = Vector2i(1280, 720)
+			sub.size_2d_override_stretch = true
+			add_child_autofree(sub)
+			var win := (load(WINDOW) as PackedScene).instantiate() as TileWindow
+			sub.add_child(win)
+			win.theme = KitTheme.load_for(float(run[0]), &"auto", bool(run[1]))
+			win.position = Vector2(float(1280 - Tokens.TILE_WINDOW_W), BAR)
+			win.show_hex(genoa)
+			assert_true(win.show_tab(&"army"))
+			await _frames(4)
+			assert_true((win.get_node("%QueueRow") as Control).is_visible_in_tree(), "precondition: the work row shows")
+			for problem: String in _queue_problems(win):
+				problems.append("%s, scale %s, high contrast %s: %s" % [state, run[0], run[1], problem])
+	assert_eq(problems, [] as Array[String])
+
+
+## The same in the App itself, under its own top bar: 1280 x 720 with 150 % text, and a 1920 x 1080 window at UI scale 150 %.
+func test_the_queue_fits_the_apps_window_with_large_text_and_at_ui_scale_150() -> void:
+	var old: Array = [Session.save_dir, RunLock.path, Session.ai_enabled]
+	Session.end_game()
+	Session.save_dir = "user://test_queue_fit_saves"
+	RunLock.path = "user://test_queue_fit_running.lock"
+	var problems: Array[String] = []
+	for run: Array in [[Vector2i(1280, 720), "100", 150], [Vector2i(1920, 1080), "150", 150]]:
+		var harness := UIHarness.new(Display.logical_size(run[0], float(str(run[1])) / 100.0))
+		harness.mount(self)
+		var app := APP_SCENE.instantiate() as App
+		app.settings_path = ""
+		app.allow_tree_quit = false
+		app.pause_tree_when_modal = false
+		app.cli_args_override = PackedStringArray(["--new-game", "--country=GEN", "--seed=1480"])
+		var s := Settings.new("macOS", true)
+		var wanted := {"state/help_seen": true, "graphics/preload_next_season": false, "game/autosave": "off",
+			"display/ui_scale": run[1], "accessibility/text_size": run[2]}
+		for key: String in wanted:
+			s.set_value(key, wanted[key])
+		app.set_settings_override(s)
+		harness.viewport.add_child(app)
+		for i: int in 600:
+			if app.map_scene() != null and app.stack().count() == 0 and not app.is_starting():
+				break
+			await get_tree().process_frame
+		app.map_scene().finish_loading()
+		_g = Session.game
+		ArmyFixture.rich(_g)
+		var genoa := _queue_town()
+		app.map_scene().select_hex(genoa)
+		await _frames(3)
+		var win := app.hud().tile_window()
+		assert_true(win.show_tab(&"army"))
+		await _frames(6)
+		for problem: String in _queue_problems(win):
+			problems.append("%s at UI scale %s: %s" % [run[0], run[1], problem])
+		var screen := Rect2(Vector2.ZERO, Vector2(harness.viewport.size))
+		if not screen.grow(0.5).encloses(win.get_global_rect()):
+			problems.append("%s at UI scale %s: the window %s leaves the screen" % [run[0], run[1], win.get_global_rect()])
+		Session.end_game()
+		harness.dispose()
+		await _frames(2)
+	RunLock.clear()
+	Session.save_dir = old[0]
+	RunLock.path = old[1]
+	Session.ai_enabled = old[2]
+	Bindings.reset_defaults()
+	RenderingServer.set_default_clear_color(MapScene.SEA_COLOUR)
+	assert_eq(problems, [] as Array[String])

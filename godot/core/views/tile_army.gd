@@ -2,7 +2,8 @@
 ## the tile for the viewer `tag`. "Armies here" is for any viewer: the viewer's own armies on the hex (each with its id and an
 ## open flag) and the foreign armies the viewer sees there (country and men exact, read-only: no id, no order, no name, since
 ## the token of ArmyView carries none). The company rows are for the viewer's own settlement only. `can_raise` is the largest
-## count the raise check passes. Pure core/views/ code: a function of the game and the viewer, no nodes, no engine calls.
+## count the raise check passes. The stepper's words and the queue's rows come from QueueView (task RQ11).
+## Pure core/views/ code: a function of the game and the viewer, no nodes, no engine calls.
 @warning_ignore_start("integer_division")
 class_name TileArmy
 extends RefCounted
@@ -16,11 +17,15 @@ const STATE_REFUSED := &"refused"
 const LEVEL_GATE_WORDS := " are raised in a "
 
 
-## {armies: Array[row], raise: {} | {head, arms, rows: Array[row]}} for the viewer `tag` on `hex`. An army row: own, open,
-## tag, country, name, men, men_text, state_text, points_text, arms_text, and id (own rows only). `points_text` is the
-## own army's "8 of 12 left this season" (a foreign row has none); `arms_text` is "" until its milestone. `arms` is {} until M9.5 (the arms banner is absent before). A raise row: kind,
+## {armies: Array[row], raise: {} | {head, arms, rows: Array[row], shared, no_barracks, queue}} for the viewer `tag` on
+## `hex`. An army row: own, open, tag, country, name, men, men_text, state_text, points_text, arms_text, and id (own rows
+## only). `points_text` is the own army's "8 of 12 left this season" (a foreign row has none); `arms_text` is "" until its
+## milestone. `arms` is {} until M9.5 (the arms banner is absent before). A raise row: kind,
 ## name, figure, era, era_text, men, parts (Array of {key, name, amount}: ducats, then goods), cost_text, upkeep, can_raise,
-## state (ready, short, locked or refused), reason ("" when ready; the rule's own words otherwise).
+## state (ready, short, locked or refused), reason ("" when ready; the rule's own words otherwise), reason_shared (the
+## reason is the one `shared` says under the head), queued, plus and minus (QueueView). `shared` is the refusal said once
+## ("" for none), `shared_wraps` whether its words may take a second line, `no_barracks` whether it is the missing barracks,
+## `queue` the queue's rows (QueueView.rows).
 static func of(game: Game, tag: StringName, hex: Vector2i) -> Dictionary:
 	if game == null or game.map == null or not game.has_countries() or tag == &"":
 		return {"armies": [], "raise": {}}
@@ -113,7 +118,15 @@ static func _raise(game: Game, tag: StringName, hex: Vector2i) -> Dictionary:
 	var size := Recruiting.queue_size(game, tag, hex)
 	if size > 0:  # no barracks, no queue to count
 		head += " · queue %d of %d" % [Recruiting.queue_at(game, tag, hex).size(), size]
-	return {"head": head, "arms": {}, "rows": rows}
+	var shared := QueueView.shared_refusal(game, tag, hex, rows)
+	var words := str(shared["words"])
+	for row: Dictionary in rows:
+		row["reason_shared"] = words != "" and StringName(row["state"]) != STATE_READY and \
+			(StringName(row["state"]) != STATE_LOCKED if bool(shared["state"]) else str(row["reason"]) == words)
+		row["plus"] = QueueView.plus(game, tag, hex, game.defs.unit_def(int(row["kind"])),
+			words if bool(row["reason_shared"]) else "")
+	return {"head": head, "arms": {}, "rows": rows, "shared": words, "no_barracks": bool(shared["no_barracks"]),
+		"queue": QueueView.rows(game, tag, hex)}
 
 
 static func _row(game: Game, tag: StringName, hex: Vector2i, ud: UnitDef) -> Dictionary:
@@ -128,6 +141,8 @@ static func _row(game: Game, tag: StringName, hex: Vector2i, ud: UnitDef) -> Dic
 		"men": ud.men, "parts": parts, "cost_text": " + ".join(texts), "upkeep": ud.upkeep,
 		"can_raise": can_raise(game, tag, hex, ud.id), "state": state_of(verdict),
 		"reason": "" if bool(verdict.get("ok", false)) else str(verdict.get("reason", "")),
+		"reason_shared": false, "queued": QueueView.queued_of(game, tag, hex, ud.id), "plus": {},
+		"minus": QueueView.minus(game, tag, hex, ud),
 	}
 
 

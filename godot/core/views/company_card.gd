@@ -13,6 +13,7 @@ const TONE_BAD := &"bad"
 const HEAD_MEN := "Men"
 const HEAD_RAISE := "To raise"
 const HEAD_AFTER := "Afterwards"
+const LABEL_READY := "Ready"
 const AGES: Array[String] = ["I", "II", "III"]
 const SEASONS_A_YEAR := 4
 
@@ -30,7 +31,7 @@ static func of(game: Game, tag: StringName, hex: Vector2i, kind: int) -> Diction
 	var sections: Array = [
 		{"head": HEAD_MEN, "lines": _men_lines(ud)},
 		{"head": HEAD_RAISE, "lines": _raise_lines(game, c, tag, hex, ud)},
-		{"head": HEAD_AFTER, "lines": _after_lines(game, ud)},
+		{"head": HEAD_AFTER, "lines": _after_lines(game, tag, hex, ud)},
 	]
 	return {
 		"title": ud.name, "kind": _capital(String(ud.branch)), "sections": sections,
@@ -67,13 +68,19 @@ static func _raise_lines(game: Game, c: Country, tag: StringName, hex: Vector2i,
 	return out
 
 
-## Upkeep a year (ducats; issue 436 round 3, H5: all money a year) and the food the company eats a season (the army's ration,
-## as the supply counts it).
-static func _after_lines(game: Game, ud: UnitDef) -> Array:
-	return [
-		["Upkeep a year", TONE_PLAIN, Words.ducats(ud.upkeep * SEASONS_A_YEAR)],
-		["Food a season", TONE_PLAIN, Words.plural(Supply.food_need(game, ud.men), "load of food", "loads of food")],
-	]
+## When it would be ready, queued now (only where one can be queued; recruitment-queue.md section 8), then upkeep a year
+## (ducats; issue 436 round 3, H5: all money a year), the food the company eats a season (the army's ration, as the supply
+## counts it) and that both start when it is ready.
+static func _after_lines(game: Game, tag: StringName, hex: Vector2i, ud: UnitDef) -> Array:
+	var out: Array = []
+	if bool(Recruiting.raise_check(game, {"hex": hex, "kind": ud.id, "count": 1, "tag": tag})["ok"]):
+		out.append([LABEL_READY, TONE_PLAIN,
+			Calendar.date_text(Recruiting.next_ready_turn(game, tag, hex, ud.id), game.start_year)])
+	out.append(["Upkeep a year", TONE_PLAIN, Words.ducats(ud.upkeep * SEASONS_A_YEAR)])
+	out.append(["Food a season", TONE_PLAIN,
+		Words.plural(Supply.food_need(game, ud.men), "load of food", "loads of food")])
+	out.append(["Upkeep starts", TONE_PLAIN, "when ready"])
+	return out
 
 
 ## The largest number of companies of the kind the settlement's queue takes now (0 for none); the stepping down of the raise

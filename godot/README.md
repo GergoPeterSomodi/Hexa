@@ -49,9 +49,11 @@ hex panel, the hover card, the report, the task flag and the log tell of it. The
 (sets the people of a hex, for tests of growth and hunger), and F3 shows a people line (the phase time, the levels that grew
 and fell last season, the countries that went hungry).
 
-**M6 Armies (the App is wired; the owner's playtest is next).** Armies walk the map. The **Raise** tab of an own settlement's hex
-panel (its Works | Raise segment) queues companies (up to 5 a settlement; one is ready a season, at the end of the season), and
-the **Army chip** (men under arms) appears with the first one. A token
+**M6 Armies (the App is wired; the owner's playtest is next).** Armies walk the map. The **Army** tab of the tile window on
+your capital or a barracks queues companies with a − count + stepper a kind (up to 5 a settlement; each takes a season, one
+is ready a season, at the end of the season), lists them under **Queued** with a − each, and shows the one in training at
+the window's foot; **Show all** opens the Raise companies window (`docs/design/recruitment-queue.md`). The **Army chip**
+(men under arms) appears with the first ready company. A token
 on the map is an army: a click selects it (or, on a hex with several, the next one), and its **army panel** opens in the dock:
 Hold, Continue march, Split off, Join and Disband, Raise here, its supply and its upkeep. A right click on a hex (or `O` at
 the cursor) orders a march, which walks at once (below); with an army selected a right click on its own hex halts it, and with

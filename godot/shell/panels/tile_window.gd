@@ -3,7 +3,8 @@
 ## banner design of 2026-11-26 draws them: the header (TileHeader: the title bar with the emblem, the sub line, the chips, the short
 ## banner picture with its badges), the flat tab strip Town / Army / Navy (a dimmed tab shows a lock), the open tab's body, and
 ## the queue at the foot (issue 436 round 3, H2: on your own land and the sandbox always there, "No work under way" when idle;
-## JobLine: the work under way, Cancel on your own; not shown on foreign land, at sea or on a never discovered hex). Only the open
+## JobLine: the work under way, Cancel on your own; not shown on foreign land, at sea or on a never discovered hex). Under
+## it your own settlement's company in training (RecruitLine, recruitment-queue.md decision 8). Only the open
 ## tab has children: the tabs are scripts of shell/panels/tile_tabs/ found by TileTabs, and a switch frees the old one (R17). On the
 ## Town tab, the reasons of the dimmed tabs are written before the facts (mockup v4, tab 5; on foreign land at the top, L6).
 ##
@@ -11,14 +12,15 @@
 ## foot of the screen (the owner's decision: full height, no fixed 640, the UI not scaled up), so the window never jumps when
 ## another tile or tab is picked. The header, the tab strip and the queue are pinned. No scrollbar (the owner's rule): the tab body
 ## fits the room, and when it is short the boxes and sections a tab ranked (TileBoxes.rank) hide, the highest rank first (the
-## placeholders, then the real facts; never the strips, the siege block or the raise rows: TileBoxes.fit). Only when what is left
-## still does not fit does the body scroll (a fallback; the fade under its last visible row, L1, shows then). The frame is the
-## kit's gold panel_frame; the parts are TileStyle's flat boxes and the Tile* type variations. The parts are found by their unique
-## names (%Title, %Strip, %TabBody...).
+## placeholders, then the real facts; never the strips, the siege block or the raise and queue rows, which at most take
+## a smaller form: TileBoxes.fit). Only when what is left still does not fit does the body scroll (a fallback; the fade
+## under its last visible row, L1, shows then). The frame is the kit's gold panel_frame; the parts are TileStyle's flat boxes
+## and the Tile* type variations. The parts are found by their unique names (%Title, %Strip, %TabBody...).
 ##
 ## Which tab opens (R16, D7): the last tab the player picked when it is live on the tile, else Buildings if live, else Land.
 ## A refresh where the open tab turns dimmed or gone falls back the same way, with no toast. A dimmed tab is drawn dimmed with
-## its reason as tooltip; it is disabled, so it is not clickable and not reached by the keys (R14).
+## its reason as tooltip; it is disabled, so it is not clickable and not reached by the keys (R14). A refresh keeps the
+## keyboard's focus on its control (TileFocus).
 ##
 ## The window reads the game through TileView and the tabs; it changes the game only through the tabs and Session.act. Its
 ## signals keep the names of the old panel's, so Hud and WarRequests connect to it. Tab workers implement begin_option
@@ -41,6 +43,8 @@ signal toast_requested(text: String, tone: StringName)
 
 const TAB_TOWN := &"town"
 const TAB_ARMY := &"army"
+## The foot's height with a work and a company, in logical pixels: a tab measured as full is fitted to the room it leaves.
+const FOOTER_FULL_H := 90.0
 ## The tab that opens when the last pick is not live (R16): the Town tab (Land and Buildings in one since issue 436); the old
 ## ids stay in the list for windows given other tabs (the tests' stubs): Buildings first, then Land.
 const FALLBACK_ORDER: Array[StringName] = [&"town", &"buildings", &"land"]
@@ -76,6 +80,7 @@ var settings: Settings = null:
 @onready var _job: JobLine = %WorkBox
 @onready var _tab_strip: HBoxContainer = %TabStrip
 @onready var _tab_body: VBoxContainer = %TabBody
+@onready var _recruit: RecruitLine = %RecruitRow
 
 var _shown: Vector2i = NO_HEX
 var _view: Dictionary = {}
@@ -93,6 +98,10 @@ var _fit_queued := false
 var _body_fit_queued := false
 ## Ranked parts the last body fit hid (tests and tools).
 var _fit_hidden := 0
+## The focus keys (TileFocus) to give the focus to after the next body fit.
+var _pending_focus: Array = []
+## Where the body was scrolled before a refresh, put back after it.
+var _pending_scroll := 0
 
 
 func _ready() -> void:
@@ -105,6 +114,8 @@ func _ready() -> void:
 	_header.app_requested.connect(func(what: StringName, args: Dictionary) -> void: app_requested.emit(what, args))
 	_job.retired = _retired
 	_job.ask = _ask_app
+	_recruit.pressed.connect(_open_from_inside.bind(TAB_ARMY))
+	TileFocus.mark(close_button(), TileFocus.CLOSE)
 	for box: BoxContainer in [_frame, _tab_strip]:
 		box.add_theme_constant_override(&"separation", 0)
 	(%JobRow as BoxContainer).add_theme_constant_override(&"separation", Tokens.S2)
@@ -158,6 +169,7 @@ func _wiring() -> Array:
 		[Events.army_raised, _on_event],
 		[Events.queue_changed, _on_event],
 		[Events.army_disbanded, _on_event],
+		[Events.army_changed, _on_event],  # an army that walks off or on changes what a queue waits for
 		[Events.tax_set, _on_event],
 		[Events.goods_short, _on_event],
 		[Events.controllers_changed, _on_event],
@@ -194,7 +206,7 @@ func _flush() -> void:
 		return
 	_queued = false
 	if _shown != NO_HEX:
-		_rebuild()
+		_redraw()
 
 
 ## Runs a queued refresh now (tests and tools; the frame does it otherwise).
@@ -210,6 +222,8 @@ func show_hex(hex: Vector2i) -> void:
 	_shown = hex
 	_open = &""
 	visible = true
+	_pending_focus = []
+	_pending_scroll = 0
 	_rebuild()
 
 
@@ -221,6 +235,8 @@ func clear() -> void:
 	_dimmed = {}
 	_open = &""
 	_tab_buttons = {}
+	_pending_focus = []
+	_pending_scroll = 0
 	if _tab_body != null:
 		_scroll.scroll_vertical = 0  # a window not yet in the tree (the map scene clears its panel when it is set) has no nodes to clear
 		PanelKit.clear_children(_tab_body, _retired)
@@ -236,7 +252,18 @@ func shown_hex() -> Vector2i:
 func refresh() -> void:
 	if _shown == NO_HEX:
 		return
+	_redraw()
+
+
+## The shown hex read again in place: the focus and the scroll stay, and the tab is fitted at once, so nothing moves.
+func _redraw() -> void:
+	_keep_focus()
+	var at := _scroll.scroll_vertical
 	_rebuild()
+	if _shown != NO_HEX and _scroll.size.y > 0.0:
+		_fit_tab()
+		_pending_scroll = at
+		_scroll.scroll_vertical = at
 
 
 # --- the tabs -----------------------------------------------------------------------------------------------------------
@@ -265,6 +292,8 @@ func tab_open() -> StringName:
 func show_tab(id: StringName) -> bool:
 	if not live_tab_ids().has(id):
 		return false
+	_keep_focus()  # Ctrl+] from a control of the old tab keeps the keyboard in the window
+	_pending_scroll = 0
 	_last_pick = id
 	_open = id
 	_open_tab()
@@ -334,12 +363,21 @@ func use_tabs(scripts: Array[GDScript]) -> void:
 
 
 ## Handles the tab keys (R32): Ctrl+] and Ctrl+[ step through the live tabs; Left and Right do when the strip has focus.
-## Nothing is handled while the window shows no hex or while a screen is up. True when the key was used.
+## Nothing of those is handled while the window shows no hex or while a screen is up. Enter and Space on a button of the
+## window that the keyboard has focused (a greyed one too) are the button's alone: they never reach the map, where they end
+## the season. A focus a mouse click left behind shows nothing and takes no key from the map. True when the key was used.
 func handle_key(event: InputEvent) -> bool:
 	if not (event is InputEventKey):
 		return false
 	var key := event as InputEventKey
-	if not key.pressed or key.echo or _shown == NO_HEX or not is_visible_in_tree():
+	if _shown == NO_HEX or not is_visible_in_tree():
+		return false
+	if key.is_action(&"ui_accept"):
+		var focus := get_viewport().gui_get_focus_owner()
+		if focus == null:  # a redraw not yet fitted: the keyboard's focus is on its way back, so a quick press waits
+			return _body_fit_queued and not _pending_focus.is_empty()
+		return focus is BaseButton and is_ancestor_of(focus) and focus.has_focus(true)
+	if not key.pressed or key.echo:
 		return false
 	if screens_up.is_valid() and bool(screens_up.call()):
 		return false
@@ -409,6 +447,11 @@ func _show_queue(game: Game, case_id: StringName) -> void:
 	else:
 		_job.visible = false
 	_work_band.visible = own or _job.visible
+	var company := false
+	if case_id == &"own":  # a queue is its owner's information (section 6)
+		company = _recruit.refresh(game, Session.player_tag(), _shown)
+	else:
+		_recruit.visible = false
 	var busy := _job.visible
 	var queue_row := %QueueRow as Control
 	queue_row.visible = busy
@@ -416,6 +459,8 @@ func _show_queue(game: Game, case_id: StringName) -> void:
 	queue_row.tooltip_text = "The work under way here: %s, %s.
 One work at a time on a tile." % [
 		(_job.get_node("Text") as Label).text, (_job.get_node("Progress") as Label).text] if busy else ""
+	# The head and its idle line give way to the company in training where no work is under way (section 8).
+	((%QueueTitle as Control).get_parent() as Control).visible = busy or not company
 	var note := %QueueNote as Label
 	note.text = QUEUE_BUSY if busy else QUEUE_IDLE
 	note.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -441,6 +486,7 @@ func _build_tab_strip() -> void:
 		var button := Button.new()
 		button.text = _label_of(id)
 		button.set_meta("tab_id", id)
+		TileFocus.mark(button, "tab:%s" % id)
 		button.theme_type_variation = &"ButtonTileTab"
 		button.toggle_mode = true
 		button.button_group = _group
@@ -536,7 +582,29 @@ func _wire_tab(tab: TileTab) -> void:
 	tab.works_requested.connect(_forward_works)
 	tab.toast_requested.connect(func(text: String, tone: StringName) -> void: toast_requested.emit(text, tone))
 	tab.app_requested.connect(func(what: StringName, args: Dictionary) -> void: app_requested.emit(what, args))
-	tab.open_tab_requested.connect(func(id: StringName) -> void: show_tab(id))
+	tab.open_tab_requested.connect(_open_from_inside)
+
+
+## Opens a tab asked for from inside the window (the footer's recruit row, the Army tab's line of a missing barracks). When
+## the keyboard asked and its control is gone with the old tab, the focus moves to the barracks' tile on the Town tab, else
+## to the tab's button.
+func _open_from_inside(id: StringName) -> void:
+	var keyed := not TileFocus.take(self).is_empty()
+	if show_tab(id) and keyed:
+		TileFocus.on_barracks.call_deferred(self, building_rows(), _tab_buttons.get(id) as Button)
+
+
+## Remembers the keyboard's focus for after the rebuild's body fit (a second rebuild before it keeps the first one's).
+func _keep_focus() -> void:
+	var keys := TileFocus.take(self)
+	if not keys.is_empty():
+		_pending_focus = keys
+
+
+## A closed screen whose saved control was rebuilt meanwhile (ScreenStack) asks for the focus on the control with `key`.
+func take_back_focus(key: String) -> void:
+	if _shown != NO_HEX and is_visible_in_tree():
+		TileFocus.give_back(self, [key], _open)
 
 
 func _give_settings(tab: Node) -> void:
@@ -706,13 +774,19 @@ func _fit_body() -> void:
 func fit_now() -> void:
 	if _shown == NO_HEX or not is_inside_tree():
 		return
-	var room := _scroll.size.y
-	_fit_hidden = TileBoxes.fit(_tab_body, _body_pad, room)
-	var over := _body_pad.get_combined_minimum_size().y > room + 0.5
-	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if over else ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	if not over:
-		_scroll.scroll_vertical = 0
+	var keys := _pending_focus if not _pending_focus.is_empty() else TileFocus.take(self)
+	_fit_tab()
+	if _pending_scroll > 0:
+		_scroll.scroll_vertical = _pending_scroll
+		_pending_scroll = 0
 	_place_fade.call_deferred()
+	_pending_focus = []
+	TileFocus.give_back(self, keys, _open)  # a rebuild, or a part the fit moved, must not leave the keyboard nowhere
+
+
+## The open tab fitted to its room now (TileBoxes.fit_window).
+func _fit_tab() -> void:
+	_fit_hidden = TileBoxes.fit_window(_open_node() as TileTab, _tab_body, _body_pad, _scroll, FOOTER_FULL_H - _work_band.size.y)
 
 
 ## The ranked parts the last fit hid (tests and tools).

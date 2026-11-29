@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://shell/ui/strip_cells.gd" id="3_strip"]
 [ext_resource type="Script" path="res://shell/panels/tile_tabs/job_line.gd" id="4_job"]
 [ext_resource type="Script" path="res://shell/panels/tile_header.gd" id="5_header"]
+[ext_resource type="Script" path="res://shell/panels/tile_tabs/recruit_line.gd" id="6_recruit"]
 
 [node name="TileWindow" type="PanelContainer"]
 custom_minimum_size = Vector2(540, 0)
@@ -252,3 +253,10 @@ layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
 alignment = 2
+
+[node name="RecruitRow" type="Button" parent="Content/Frame/WorkBand/Queue"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+mouse_filter = 0
+script = ExtResource("6_recruit")

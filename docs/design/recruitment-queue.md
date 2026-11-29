@@ -1,8 +1,8 @@
 # Recruitment queue, barracks and unit looks (issues 463 and 433)
 
-**Status: draft, being built. The owner's answers of 2026-11-26 to 2026-11-29 are recorded. Tasks RQ0 to RQ10 are built
-on the `recruitment` branch (sections 4.4, 5.3 and 6 say how RQ8b, RQ9 and RQ10 settled what this page left open); RQ11,
-RQ12 and part 2 are not.** Grounded in the Godot code on master.
+**Status: draft, being built. The owner's answers of 2026-11-26 to 2026-11-29 are recorded. Tasks RQ0 to RQ11 are built
+on the `recruitment` branch (sections 4.4, 5.3, 6 and 8 say how RQ8b, RQ9, RQ10 and RQ11 settled what this page left
+open); RQ12 (soak, speed, pictures and the owner's playtest) and part 2 are not.** Grounded in the Godot code on master.
 
 The feature has two parts, designed here together:
 
@@ -49,6 +49,7 @@ about; the build takes it unless the owner says otherwise.
 | 31 | **Capturing a capital still adds war score, while the captor holds it.** | 11-29 |
 | 32 | A moved capital goes to the **unoccupied settlement with the most people**, even one that is besieged or has an enemy army on it (kept as built in RQ8b). | 11-29 |
 | 33 | A barracks on the town that becomes the capital **keeps charging its upkeep** (kept as built in RQ8b). | 11-29 |
+| 34 | The Army tab on a small window is **always compact**: the company rows are one line even with nothing queued; bigger windows keep the tall rows. The form follows the window's size and the armies on the hex, never the queue's length, and **no button moves** when a company is queued or withdrawn. | 11-29 |
 
 How decisions 26 to 31 are read (page's choice) is in section 4.4. Where an older section speaks of a start barracks or of
 the village exception, section 4.4 replaces it.
@@ -322,7 +323,8 @@ The scenario's starting armies are still placed directly.
 - **The computer plays as before.** Since RQ6 a company is ready before the calendar turns, so in play no army was
   mustering and no disband of the computer's was refunded: eight all-computer games of 80 seasons log the same actions
   before and after.
-- **Until RQ11** the window has no way to withdraw a queued company, so a raise cannot be taken back there.
+- **Until RQ11** the window had no way to withdraw a queued company, so a raise could not be taken back there (it has
+  since: section 8).
 
 ### 5.4 Costs and men
 
@@ -518,6 +520,52 @@ director's (a stand-in until approved).
 raised at your capital or a barracks" in place of "Raising needs a village or larger". Toasts: "Queued ... ready Summer 1481.",
 "Withdrawn: ...", "Barracks begun at ...". Developer console: `barracks c r` and `muster`. Plus and minus work from the
 keyboard.
+
+**As built (task RQ11).** Where the text and tables above left a choice open, the build took these (page's choice):
+
+- **Parts.** The words and states come from `QueueView` (core/views), the controls are `Stepper`, `QueueRow` and the
+  footer's `RecruitLine`. A press acts through `Session.act` (`raise` one company, `withdraw` one company); nothing else
+  in the window acts.
+- **The stepper.** A refused plus keeps the "+" and is greyed; only a kind locked by the settlement's size shows a lock.
+  The minus takes the newest company of its kind. The count has the tooltip "Companies of pikemen queued here: 2", or
+  "None queued".
+- **Said once.** A missing barracks, a full queue, a siege and an enemy army are said once under the head, and each plus
+  they stop has the same words as its tooltip. A locked kind keeps its own reason beside a full queue or a siege. Where a
+  queue is full and the settlement is besieged, the full queue is said (the rule's order, 5.5). Any other refusal that
+  every row gives word for word (not enough men, an occupation) is said once as before.
+- **The no-barracks line** is a button in all its forms (build one, a town or larger, one being built) and opens the Town
+  tab; from the keyboard the focus lands on the barracks tile. In the Raise companies window it is plain words.
+- **Queue rows** show their place (1 to 5), figure, name, state and a red minus. The tooltip is the row and what
+  withdrawing returns. A siege or an enemy army marks every row "waiting: ..."; "waiting its turn" is only behind a
+  company that waits for room.
+- **The footer's row** reads "Pikemen · ready Summer 1481" or "Pikemen · waiting: under siege" (the bad tone). With a
+  company and no work, the "Building queue" head and its idle line give way to the row; with a work, both rows show. It
+  shows on your own settlement only.
+- **The company card** says "Ready" with the season only where one more company can be queued; "Upkeep starts when ready"
+  always.
+- **The short window** (decision 34). The fit measures the tab **as with a full queue and a full foot** (a work and a
+  company), whatever is queued, and takes, in this order and only as far as needed: the placeholder boxes; then the
+  company rows and queue rows take one line each and the "Raise a company here" title gives way to the counts; then the
+  army cards give way to one button on the head line, "Select army" or "Select army (3)", which selects your first army
+  there (its tooltip lists them all; Tab on the map goes on to the next). So at 1280 x 720, 1280 x 800, 1366 x 768,
+  1440 x 900 and 1600 x 900, and at 1920 x 1080 at UI scale 125 % and 150 %, the rows are always one line; at
+  1920 x 1080 at 100 % they stay tall with up to three armies. At 1024 x 600, where a full queue would not fit, the
+  scrollbar stands from the start.
+- **Nothing moves under the pointer.** The line under the head stands in every state, blank when there is nothing to say;
+  a refusal that queuing can bring keeps to one line (the line's tooltip says it whole). A company row's lines never wrap:
+  a long reason ends in an ellipsis, whole on the plus's tooltip and the company card. The Raise companies window keeps a
+  line for the shared refusal and a reason line on every row. Under its "Can raise" filter a row that can no longer be
+  raised still leaves the list, and the rows below move up.
+- **The keyboard.** Every control takes the focus. A press from the keyboard keeps the focus on its button while the
+  window draws itself anew. After a withdrawal from a queue row it moves to the row that takes its place, else the one
+  before, else the kind's minus (greyed by then). A row that goes on its own, its company ready, hands it to a greyed
+  minus or to the tab's button, never to a control that would act. Where the focused control is gone (a work cancelled,
+  a work begun from a building's tile) it moves to the open tab's button; a screen that closes gives it back to the
+  control that opened it, rebuilt or not. A mouse press leaves no visible focus behind, and a screen that closes leaves
+  such a focus unseen. **Enter and Space on a button of the tile window that the keyboard has focused are the button's
+  alone:** before this task they also ended the season, for every button of the window. A focus a mouse click left behind
+  takes no key from the map: Space ends the season as before.
+- **Refresh.** The window also redraws when an army changes, so "waiting: no room" and an enemy's arrival are current.
 
 ## 9. Risks and seams
 

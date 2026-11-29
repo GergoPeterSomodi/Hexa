@@ -34,6 +34,12 @@ static func dimmed(_view: Dictionary) -> String:
 	return ""
 
 
+## While `on`, measures as large as it may become, so that the window's fit does not depend on what the tab holds now (the
+## Army tab: as with a full queue); true when the tab does so, and the window then also keeps the room of a full foot.
+func measure_full(_on: bool) -> bool:
+	return false
+
+
 ## Fills the tab for the hex. Overridden by each tab.
 func fill(_game: Game, _viewer: StringName, _hex: Vector2i, _view: Dictionary) -> void:
 	pass

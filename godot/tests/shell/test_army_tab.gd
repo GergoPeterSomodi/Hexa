@@ -1,8 +1,8 @@
 ## The Army tab of the tile window (tile-window spec R14, R21, R22, R26, R27; TW12). Copied and adapted from test_raise_list.gd
-## (the old Raise tab of the hex panel): one row a kind, the hammer enabled iff the raise check passes, the reason on a refused
-## row, the cap words, the head line, the hammer through Session.act with the old toasts. New: the armies here (own arrow
+## (the old Raise tab of the hex panel): one row a kind, the plus enabled iff the raise check passes, the reason on a refused
+## row, the cap words, the head line, the plus through Session.act with its toast. New: the armies here (own arrow
 ## only), a foreign army in sight read-only, Show all, the hover card, the dimmed reasons, the tab's place in the registry.
-## Planted faults to catch: a hammer enabled where raise_check refuses, a click that does not reach Session.act, an arrow on a
+## Planted faults to catch: a plus enabled where raise_check refuses, a click that does not reach Session.act, an arrow on a
 ## foreign army, a raise offered on foreign land.
 extends GutTest
 
@@ -120,13 +120,13 @@ func test_dimmed_gives_the_model_reason_and_live_on_a_settlement() -> void:
 	assert_true(reason == "No armies here" or reason == "Out of sight: no armies are shown", "foreign: %s" % reason)
 
 
-func test_one_row_per_kind_and_the_hammer_follows_the_check() -> void:
+func test_one_row_per_kind_and_the_plus_follows_the_check() -> void:
 	var tab := _tab(_hex)
 	var rows: Array[CompanyRow] = tab.company_rows()
 	assert_eq(rows.size(), _g.defs.units.size(), "one row a kind")
 	for row: CompanyRow in rows:
 		var verdict := Recruiting.raise_check(_g, {"hex": _hex, "kind": row.kind, "count": 1, "tag": TAG})
-		assert_eq(row.hammer().disabled, not bool(verdict["ok"]), "the hammer of kind %d follows raise_check" % row.kind)
+		assert_eq(row.plus_button().disabled, not bool(verdict["ok"]), "the plus of kind %d follows raise_check" % row.kind)
 
 
 func test_disabled_rows_show_their_reason() -> void:
@@ -135,8 +135,8 @@ func test_disabled_rows_show_their_reason() -> void:
 	var rows: Array[CompanyRow] = tab.company_rows()
 	assert_gt(rows.size(), 0)
 	for row: CompanyRow in rows:
-		assert_true(row.hammer().disabled, "no ducats: every hammer is off")
-		assert_true(row.hammer().tooltip_text.contains("not enough ducats"), row.hammer().tooltip_text)
+		assert_true(row.plus_button().disabled, "no ducats: every plus is off")
+		assert_true(row.plus_button().tooltip_text.contains("not enough ducats"), row.plus_button().tooltip_text)
 	var reasons := 0
 	for text: String in _texts(tab):
 		if text.contains("not enough ducats"):
@@ -149,8 +149,8 @@ func test_full_queue_words_show_on_every_row_once_the_settlement_has_queued_its_
 	assert_true(Session.act("raise", {"hex": _hex, "kind": 0, "count": 5}).get("ok", false), "five companies queued")
 	var tab := _tab(_hex)
 	for row: CompanyRow in tab.company_rows():
-		assert_true(row.hammer().disabled)
-		assert_true(row.hammer().tooltip_text.contains("has its queue full: 5 of 5 companies"), row.hammer().tooltip_text)
+		assert_true(row.plus_button().disabled)
+		assert_eq(row.plus_button().tooltip_text, "Queue full: 5 of 5. Withdraw one to change it.")
 
 
 func test_head_line_reads_men_to_levy_and_companies() -> void:
@@ -171,16 +171,17 @@ func _count_text(node: Node, words: String) -> int:
 	return Array(_texts(node)).count(words)
 
 
-## RQ8 (recruitment-queue.md section 8): with no barracks the head counts no queue, one stop line says why, every hammer is
-## off with the rule's words, and a call anyway changes nothing.
+## RQ8, RQ11 (recruitment-queue.md section 8): with no barracks the head counts no queue, one stop line says why, every
+## plus is off with the same words as tooltip, and a call anyway changes nothing and says the rule's words.
 func test_with_no_barracks_the_rows_are_off_and_one_stop_line_says_why() -> void:
 	_no_barracks()
 	var tab := _tab(_hex)
 	var rows: Array[CompanyRow] = tab.company_rows()
 	var want := "no barracks at %s: companies are raised at your capital or where a barracks stands" % Military.hex_text(_g, _hex)
-	var off := rows.filter(func(r: CompanyRow) -> bool: return r.hammer().disabled and r.hammer().tooltip_text == want)
+	var said := "No barracks here: build one in the Town tab"
+	var off := rows.filter(func(r: CompanyRow) -> bool: return r.plus_button().disabled and r.plus_button().tooltip_text == said)
 	assert_eq([rows.size(), off.size()], [4, 4])
-	assert_eq(_count_text(tab, "No barracks here: build one in the Town tab"), 1)
+	assert_eq([tab.barracks_button().text, _count_text(tab, said)], [said, 0], "the line is the button")
 	assert_eq(_count_text(tab, want), 0, "said once, in the tab's words")
 	var head := str(TileArmy.of(_g, TAG, _hex)["raise"]["head"])
 	assert_eq(head, "Men to levy %s" % Words.number(Military.men_at_hand(_g, TAG, _hex)), "no queue to count")
@@ -193,16 +194,15 @@ func test_with_no_barracks_the_rows_are_off_and_one_stop_line_says_why() -> void
 func test_a_village_with_no_barracks_is_told_it_needs_a_town() -> void:
 	_no_barracks(2)
 	var tab := _tab(_hex)
-	assert_eq(_count_text(tab, "No barracks here: a barracks is built in a town or larger"), 1)
-	assert_eq(_count_text(tab, "No barracks here: build one in the Town tab"), 0)
+	assert_eq(tab.barracks_button().text, "No barracks here: a barracks is built in a town or larger")
 
 
 func test_a_barracks_being_built_is_said_so() -> void:
 	_no_barracks()
 	assert_true(bool(Session.act("build_barracks", {"hex": _hex}).get("ok", false)))
 	var tab := _tab(_hex)
-	assert_eq(_count_text(tab, "No barracks here: one is being built"), 1)
-	assert_true(tab.company_rows().all(func(r: CompanyRow) -> bool: return r.hammer().disabled))
+	assert_eq(tab.barracks_button().text, "No barracks here: one is being built")
+	assert_true(tab.company_rows().all(func(r: CompanyRow) -> bool: return r.plus_button().disabled))
 
 
 ## Section 8, "Elsewhere": the dimmed tab on your other land.
@@ -223,17 +223,17 @@ func test_arms_banner_is_absent_until_the_model_has_arms() -> void:
 	assert_false(_has_text(tab, "Arms in stores"), "no arms data, no banner")
 
 
-func test_clicking_the_hammer_goes_through_session_act_and_moves_the_treasury() -> void:
+func test_clicking_the_plus_goes_through_session_act_and_moves_the_treasury() -> void:
 	var tab := _tab(_hex)
 	var row: CompanyRow = tab.company_rows()[0]
-	assert_false(row.hammer().disabled, "the first kind is affordable here")
+	assert_false(row.plus_button().disabled, "the first kind is affordable here")
 	var cost := int(Military.cost_of(_g, row.kind, 1)["ducats"])
 	var before := Countries.by_tag(_g, TAG).treasury
 	var acts := Session.unsaved_actions
 	var toasts: Array = []
 	tab.toast_requested.connect(func(text: String, tone: StringName) -> void: toasts.append([text, tone]))
 	watch_signals(Events)
-	row.hammer().pressed.emit()
+	row.plus_button().pressed.emit()
 	assert_eq(Session.unsaved_actions, acts + 1, "the click is one Session.act")
 	assert_eq(Countries.by_tag(_g, TAG).treasury, before - cost, "the ducats are paid")
 	assert_eq(Recruiting.queue_at(_g, TAG, _hex).size(), 1, "one company queued here (RQ6)")
@@ -321,7 +321,7 @@ func test_tall_form_shows_one_line_a_part_and_the_count() -> void:
 	assert_true(_texts(tall).has("%d %s" % [int(part["amount"]), str(part["name"])]), "the ducats line")
 	var n := int(rows[0]["can_raise"])
 	assert_eq(tall.count_text(), "can raise %d" % n if n > 0 else "-", "the count")
-	assert_eq(tall.hammer().disabled, str(rows[0]["state"]) != "ready", "the hammer follows the state")
+	assert_eq(tall.plus_button().disabled, str(rows[0]["state"]) != "ready", "the plus follows the state")
 
 
 ## An own army's card shows its points_text; a foreign card shows none (R51).

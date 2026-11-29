@@ -269,7 +269,9 @@ func _fog_check_names(app: App, game: Game, viewer: StringName, wrong: PackedStr
 ## The map's army tokens (null when the map has no army layer yet).
 func _fog_tokens(app: App) -> ArmyTokens:
 	var map := app.map_scene()
-	if map == null:
+	# Under a full screen (the Study) the map is hidden and stands still: it brings its tokens up to date when the screen
+	# closes, so there is nothing a player could see to check until then.
+	if map == null or app.stack().hides_world():
 		return null
 	var layer := map.get_node_or_null("MapArmies") as MapArmies
 	return layer.tokens() if layer != null else null

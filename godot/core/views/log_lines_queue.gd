@@ -45,11 +45,11 @@ static func line(game: Game, entry: Dictionary) -> Dictionary:
 	var men := Words.number(int(entry.get("men", 0)))
 	match kind:
 		QUEUED:
-			var paid := _signed_cost(game, entry, -1)
+			var paid := signed_cost(game, entry, -1)
 			return _line("Queued", "plain", "You queued %s %s: %s, %s men." % [companies(game, entry, count_of(entry)),
 				Words.at(game, hex), paid, men], hex, false)
 		WITHDRAWN:
-			var back := _signed_cost(game, entry, 1)
+			var back := signed_cost(game, entry, 1)
 			return _line("Withdrawn", "plain", "You withdrew %s %s: %s, %s men go home." % [companies(game, entry,
 				count_of(entry)), Words.at(game, hex), back, men], hex, false)
 		LOST:
@@ -90,8 +90,9 @@ static func waiting_words(game: Game, tag: StringName, hex: Vector2i, wait: Stri
 	return ""
 
 
-## "−25 ducats, −1 iron" (sign -1) or "+25 ducats, +1 iron" (sign 1): the entry's ducats, then its goods in id order.
-static func _signed_cost(game: Game, entry: Dictionary, way: int) -> String:
+## "−25 ducats, −1 iron" (sign -1) or "+25 ducats, +1 iron" (sign 1): the entry's ducats, then its goods in id order (also
+## the tile window's stepper, queue rows and toasts, QueueView).
+static func signed_cost(game: Game, entry: Dictionary, way: int) -> String:
 	var parts := PackedStringArray([Words.signed_ducats(way * int(entry.get("ducats", 0)))])
 	for good: Array in _goods(game, entry):
 		parts.append("%s %s" % [Words.signed(way * int(good[1])), str(good[0]).to_lower()])

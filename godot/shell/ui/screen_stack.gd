@@ -1,15 +1,24 @@
 ## Manages the active stack of Screen nodes, focus history, Esc back-navigation,
 ## and the single modal shade ColorRect placed directly beneath the topmost MODAL screen
 ## (docs/architecture/ui-and-controls-spec.md section 3.2; ui-style-and-feedback-spec.md section 4.11).
+## A saved focus comes back as it was: one a mouse click left unseen stays unseen (a shown one would take Space and Enter
+## from the map, task RQ11). Where the saved control was rebuilt while the screen was up and its focus was a keyboard's, the
+## window that held it is asked for the focus (`take_back_focus(key)`, the tile window).
 class_name ScreenStack
 extends Control
 
 signal changed
 
+## The method of a window that can focus a control anew by its focus key after a screen closes.
+const TAKE_BACK := &"take_back_focus"
+
 var ctx: ShellContext = null
 
 var _screens: Array[Screen] = []
 var _focus_owners: Array[Control] = []
+## For each saved owner (the same place in _focus_owners): [whether its focus showed, the window to ask when it is gone
+## (or null), its focus key].
+var _focus_notes: Array[Array] = []
 var _finished_callables: Dictionary[int, Callable] = {}
 var _shade: ColorRect = null
 
@@ -35,6 +44,7 @@ func push(screen: Screen) -> void:
 	var prev_focus := _current_focus_owner()
 	_screens.append(screen)
 	_focus_owners.append(prev_focus)
+	_focus_notes.append(_note_of(prev_focus))
 	_mount_screen(screen)
 
 
@@ -73,9 +83,11 @@ func replace(screen: Screen) -> void:
 	var top_idx := _screens.size() - 1
 	var old_screen := _screens[top_idx]
 	var inherited_focus: Control = _live(_focus_owners[top_idx])
+	var inherited_note: Array = _focus_notes[top_idx]
 	_disconnect_finished(old_screen)
 	_screens.remove_at(top_idx)
 	_focus_owners.remove_at(top_idx)
+	_focus_notes.remove_at(top_idx)
 	if is_instance_valid(old_screen):
 		old_screen.on_exit()
 		if old_screen.get_parent() == self:
@@ -84,6 +96,7 @@ func replace(screen: Screen) -> void:
 
 	_screens.append(screen)
 	_focus_owners.append(inherited_focus)
+	_focus_notes.append(inherited_note)
 	_mount_screen(screen)
 
 
@@ -92,7 +105,8 @@ func clear() -> void:
 	if _screens.is_empty():
 		_sync_shade()
 		return
-	var base_focus := _focus_owners[0]
+	var base_focus: Variant = _focus_owners[0]
+	var base_note: Array = _focus_notes[0]
 	for i: int in range(_screens.size() - 1, -1, -1):
 		var s := _screens[i]
 		_disconnect_finished(s)
@@ -103,8 +117,9 @@ func clear() -> void:
 			s.queue_free()
 	_screens.clear()
 	_focus_owners.clear()
+	_focus_notes.clear()
 	_sync_shade()
-	_restore_focus(base_focus)
+	_restore_focus(base_focus, base_note)
 	changed.emit()
 
 
@@ -225,15 +240,18 @@ func _detach_at(idx: int, restore_focus: bool) -> void:
 		):
 			if not saved_freed:  # a freed focus owner is not handed on (a typed Array refuses it)
 				_focus_owners[idx + 1] = saved_focus
+			_focus_notes[idx + 1] = _focus_notes[idx]
+	var note: Array = _focus_notes[idx]
 	_screens.remove_at(idx)
 	_focus_owners.remove_at(idx)
+	_focus_notes.remove_at(idx)
 	if is_instance_valid(screen):
 		screen.on_exit()
 		if screen.get_parent() == self:
 			remove_child(screen)
 	_sync_shade()
 	if restore_focus:
-		_restore_focus(saved_focus)
+		_restore_focus(saved_focus, note)
 	changed.emit()
 
 
@@ -290,17 +308,28 @@ func _grab_default_focus(screen: Screen) -> void:
 		target.grab_focus()
 
 
-## `target` is a Variant on purpose: the control saved when a screen opened may have been freed since (a list row
-## rebuilt while a Confirm was up), and a typed Control parameter errors before the validity check can run.
-func _restore_focus(target: Variant) -> void:
-	if target == null or not is_instance_valid(target):
+## The note kept beside a saved focus owner: whether its focus shows now (a keyboard's), the nearest ancestor that can take
+## the focus back (TAKE_BACK, or null) and the control's focus key.
+func _note_of(control: Control) -> Array:
+	if control == null:
+		return [false, null, ""]
+	var home: Node = control.get_parent()
+	while home != null and not home.has_method(TAKE_BACK):
+		home = home.get_parent()
+	return [control.has_focus(true), home, str(control.get_meta(TileFocus.KEY, ""))]
+
+
+## Gives the focus back to the saved control, shown only if it showed (`note`, _note_of). Where the control is gone and its
+## focus was a shown one, its window is asked for it. `target` is a Variant on purpose: the control saved when a screen
+## opened may have been freed since (a list row rebuilt while a Confirm was up), and a typed Control parameter errors before
+## the validity check can run.
+func _restore_focus(target: Variant, note: Array) -> void:
+	var ctrl := target as Control if is_instance_valid(target) else null
+	if ctrl != null and ctrl.is_inside_tree() and ctrl.is_visible_in_tree() and ctrl.focus_mode != Control.FOCUS_NONE:
+		ctrl.grab_focus(not bool(note[0]))
 		return
-	var ctrl := target as Control
-	if ctrl == null or not ctrl.is_inside_tree() or not ctrl.is_visible_in_tree():
-		return
-	if ctrl.focus_mode == Control.FOCUS_NONE:
-		return
-	ctrl.grab_focus()
+	if bool(note[0]) and is_instance_valid(note[1]) and (note[1] as Node).is_inside_tree():
+		(note[1] as Node).call(TAKE_BACK, str(note[2]))
 
 
 func _reduce_motion() -> bool:

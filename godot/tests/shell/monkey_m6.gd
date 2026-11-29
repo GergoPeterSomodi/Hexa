@@ -434,7 +434,7 @@ func _m6_raise(rng: Rng, vp: SubViewport, app: App, console: bool, at: Vector2i 
 		await _wait_frames(2)
 		var enabled: Array[Button] = []
 		for company: CompanyRow in (panel.tab_node() as ArmyTab).company_rows():
-			var button := company.hammer()
+			var button := company.plus_button()
 			if button.is_visible_in_tree() and not button.disabled:
 				enabled.append(button)
 		if enabled.is_empty():
