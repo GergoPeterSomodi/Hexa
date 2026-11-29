@@ -50,6 +50,7 @@ about; the build takes it unless the owner says otherwise.
 | 32 | A moved capital goes to the **unoccupied settlement with the most people**, even one that is besieged or has an enemy army on it (kept as built in RQ8b). | 11-29 |
 | 33 | A barracks on the town that becomes the capital **keeps charging its upkeep** (kept as built in RQ8b). | 11-29 |
 | 34 | The Army tab on a small window is **always compact**: the company rows are one line even with nothing queued; bigger windows keep the tall rows. The form follows the window's size and the armies on the hex, never the queue's length, and **no button moves** when a company is queued or withdrawn. | 11-29 |
+| 35 | **No army cards** ("don't show army cards. Those can be removed"): at every window size the Army tab shows the armies as the **one button** that small windows had, "Select army"; the cards and the "Armies here" head are gone. Replaces the army cards of section 8 ("The short window") and "the armies on the hex" in decision 34: the rows' form follows the window's size. | 11-29 |
 
 How decisions 26 to 31 are read (page's choice) is in section 4.4. Where an older section speaks of a start barracks or of
 the village exception, section 4.4 replaces it.
@@ -545,12 +546,15 @@ keyboard.
   always.
 - **The short window** (decision 34). The fit measures the tab **as with a full queue and a full foot** (a work and a
   company), whatever is queued, and takes, in this order and only as far as needed: the placeholder boxes; then the
-  company rows and queue rows take one line each and the "Raise a company here" title gives way to the counts; then the
-  army cards give way to one button on the head line, "Select army" or "Select army (3)", which selects your first army
-  there (its tooltip lists them all; Tab on the map goes on to the next). So at 1280 x 720, 1280 x 800, 1366 x 768,
-  1440 x 900 and 1600 x 900, and at 1920 x 1080 at UI scale 125 % and 150 %, the rows are always one line; at
-  1920 x 1080 at 100 % they stay tall with up to three armies. At 1024 x 600, where a full queue would not fit, the
-  scrollbar stands from the start.
+  company rows and queue rows take one line each and the "Raise a company here" title gives way to the counts. So at
+  1280 x 720, 1280 x 800 and 1366 x 768, and at 1920 x 1080 at UI scale 125 % and 150 %, the rows are always one line; at
+  1440 x 900, 1600 x 900 and 1920 x 1080 at 100 % they stay tall, whatever armies stand there. At 1024 x 600, where a
+  full queue would not fit, the scrollbar stands from the start.
+- **The armies** (decision 35; replaces the army cards this section had, which a short window gave up for the button). At
+  every window size one button on the head line, "Select army" or "Select army (3)", selects your first army there (its
+  tooltip lists them all; Tab on the map goes on to the next). With only foreign armies in sight it reads "Armies here
+  (2)" and is greyed; its tooltip names them. On a tile with no raise block (another country's land, your land with no
+  settlement) the button stands alone in the tab. With no army there is no button and no line about armies.
 - **Nothing moves under the pointer.** The line under the head stands in every state, blank when there is nothing to say;
   a refusal that queuing can bring keeps to one line (the line's tooltip says it whole). A company row's lines never wrap:
   a long reason ends in an ellipsis, whole on the plus's tooltip and the company card. The Raise companies window keeps a
@@ -614,7 +618,7 @@ From the code and `tests/shell/test_unit_select.gd`:
 - One token a country on a hex. Each further click on a stack takes its next army; the ring follows the selected army.
 - The click area is the plate and badge and follows the zoom. Foreign tokens are never selected (the click picks the hex),
   and unseen armies cannot be hit. Unit clicks are refused while moves replay.
-- Tab goes to the next army; the Army tab lists your armies on the hex with a Select button.
+- Tab goes to the next army; the Army tab has one button that selects your first army on the hex (decision 35).
 - **To build:** the fan picker (decision 22).
 
 ### 11.3 Points taken from the mockup

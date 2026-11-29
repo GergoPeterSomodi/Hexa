@@ -188,7 +188,8 @@ func _stepper_places() -> Array:
 
 ## At each size, with 0 to 3 armies: the rows' form is the same with nothing queued and with a full queue, no stepper
 ## button moves, and the same spot pressed five times queues five, then withdraws five. Small windows take one-line rows
-## even with nothing queued; 1920 x 1080 keeps the tall ones.
+## even with nothing queued; from 900 pixels of height (1440 x 900, 1920 x 1080) they stay tall. The armies are one
+## button at every size, with no card (decision 35).
 func test_the_same_spot_pressed_again_and_again_queues_and_withdraws_at_every_size() -> void:
 	var problems: Array[String] = []
 	for size: Array in SIZES:
@@ -199,6 +200,11 @@ func test_the_same_spot_pressed_again_and_again_queues_and_withdraws_at_every_si
 				ArmyFixture.army(Session.game, GEN, _capital(), 0, 1)
 			var where := "%s @%s, %d armies" % [size[0], size[1], armies]
 			var forms: Array = []
+			await _open_army()
+			var button := _tab().armies_short_button()
+			var shown := button != null and button.is_visible_in_tree()
+			if shown != (armies > 0):
+				problems.append("%s: the armies' button shown %s" % [where, shown])
 			for kind: int in 4:
 				_withdraw_all()
 				ArmyFixture.rich(Session.game)
@@ -226,7 +232,7 @@ func test_the_same_spot_pressed_again_and_again_queues_and_withdraws_at_every_si
 						break
 				if not _queued().is_empty():
 					problems.append("%s: five presses on kind %d's minus left %s" % [where, kind, _queued()])
-			var tight := logical.y < 1000
+			var tight := logical.y < 900
 			var want: StringName = CompanyRow.TIGHT_VARIATION if tight else CompanyRow.COMPACT_VARIATION
 			var others := forms.filter(func(f: StringName) -> bool: return f != want)
 			if forms.is_empty() or not others.is_empty():

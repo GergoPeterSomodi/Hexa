@@ -5,7 +5,7 @@
 ## strips, the siege block and the raise rows never hide. Placeholders never show on foreign land, at sea or in deep fog.
 ## The recruitment queue (task RQ11): four kinds and five queued companies show whole at 1280 x 720, at UI scale 100 % and
 ## 150 % and with 150 % text, with armies and a work on the hex, in every state of the queue; the company and queue rows
-## take one line there and the armies one button.
+## take one line there.
 ## Planted faults: a fixed 640 window (the height check), a scrollbar left on (the bar check), a placeholder on foreign land
 ## (the example check).
 extends GutTest

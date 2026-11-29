@@ -391,7 +391,7 @@ func test_tab_walks_through_every_button_of_the_army_tab_and_the_footer() -> voi
 	_g.version += 1
 	await _open(_hex)
 	var want: Array[Control] = [_tab().show_all_button(), _recruit()]
-	assert_true(_tab().armies_short_button().is_visible_in_tree(), "precondition: the armies in one button")
+	assert_true(_tab().armies_short_button().is_visible_in_tree(), "precondition: the armies' button")
 	want.append(_tab().armies_short_button())
 	for row: CompanyRow in _tab().company_rows():
 		for button: Button in [row.minus_button(), row.plus_button()]:
@@ -510,17 +510,17 @@ func test_in_the_app_the_keys_on_the_queues_controls_never_end_the_season() -> v
 	RenderingServer.set_default_clear_color(MapScene.SEA_COLOUR)
 
 
-# --- the short window ---------------------------------------------------------------------------------------------------
+# --- the armies' button --------------------------------------------------------------------------------------------------
 
 
-func test_the_short_windows_one_army_button_selects_the_first_army() -> void:
+func test_the_armies_button_selects_the_first_army() -> void:
 	var army := ArmyFixture.army(_g, TAG, _hex, 0, 1)
 	ArmyFixture.army(_g, TAG, _hex, 1, 1)
 	ArmyFixture.army(_g, TAG, _hex, 0, 1)
 	_queue([0, 1, 2, 0, 1])
 	await _open(_hex)
 	var button := _tab().armies_short_button()
-	assert_eq([button.is_visible_in_tree(), button.text], [true, "Select army (3)"], "precondition: a short tab")
+	assert_eq([button.is_visible_in_tree(), button.text], [true, "Select army (3)"], "precondition: three armies")
 	var asked: Array = []
 	_win.app_requested.connect(func(what: StringName, args: Dictionary) -> void: asked.append([what, int(args["army"])]))
 	button.grab_focus()
