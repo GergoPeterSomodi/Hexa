@@ -1,17 +1,19 @@
 ## The retreat walk of a beaten side (docs/architecture/m7-build-spec.md 4.6, the end; M7 plan B8): where its armies go when a
-## battle ends: the walk over the map within retreat_range (blocked and closed edges, winter), the room of the side and the land
-## rule. Split from battles.gd for size. Reads only. It references no Battles function, so the two files need not parse each
-## other. Integer maths; no engine calls.
+## battle ends: the walk over the map within retreat_range (blocked and closed edges and wades, winter), the room of the side
+## and the land rule (Movement.open_to: no neutral country's land, on the way or at the end). Split from battles.gd for size.
+## Reads only. It references no Battles function, so the two files need not parse each other. Integer maths; no engine calls.
 class_name BattleRetreat
 extends RefCounted
 
 
 
 ## The walk of a side's armies to its retreat spot: the hexes after hex, the last one the spot; [] when there is none. Within
-## retreat_range steps over edges the map does not block or close (winter's closed passes too), never through or into a hex of an
-## enemy army or a hostile garrisoned fortress, and with room for the whole side. own_only (a Withdraw) allows only land the side's
-## country controls; else its own or unowned land, or land of a country at war with it, its controlled land first. Nearest by steps,
-## then farthest from the nearest enemy army, then the lowest index.
+## retreat_range steps over edges the map does not block or close (winter's closed passes too) and that need no wade (a
+## StepCosts.WADE edge stops a fleeing army at every step, the first too), never through or into a hex of an enemy army or a
+## hostile garrisoned fortress, and with room for the whole side. Every step and the spot are on land open to the
+## side's country (Movement.open_to, by the hex's owner): its own, unowned, or of a country at war with it; never a neutral
+## country's. own_only (a Withdraw) ends only on land the side's country controls; else its controlled land first. Nearest by
+## steps, then farthest from the nearest enemy army, then the lowest index.
 static func retreat_path(game: Game, tag: StringName, armies: Array[Army], hex: Vector2i, own_only: bool) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	var reach := reach_of(game, tag, armies, hex)
@@ -126,7 +128,8 @@ static func _reach(game: Game, tag: StringName, from: Vector2i, reach: int) -> D
 				if j < 0 or steps.has(j) or not map.is_land(n):
 					continue
 				var c := costs.cost(i, d, winter)
-				if c == StepCosts.BLOCKED or c == StepCosts.CLOSED or _enemy_held(game, tag, n, foes):
+				if c == StepCosts.BLOCKED or c == StepCosts.CLOSED or c == StepCosts.WADE or _enemy_held(game, tag, n, foes) \
+						or not Movement.open_to(game, tag, n):
 					continue
 				steps[j] = k
 				parent[j] = i
@@ -149,13 +152,10 @@ static func _spot_ok(game: Game, tag: StringName, spot: Vector2i, own_only: bool
 		foes: Dictionary) -> bool:
 	if _enemy_held(game, tag, spot, foes) or Armies.held_by_other(game, tag, spot):
 		return false
-	if own_only:
-		if Occupation.controller_tag(game, spot) != tag:
-			return false
-	else:
-		var owner := Territory.owner_tag(game, spot)
-		if not (owner == tag or owner == &"" or Wars.at_war(game, tag, owner)):
-			return false
+	if not Movement.open_to(game, tag, spot):
+		return false
+	if own_only and Occupation.controller_tag(game, spot) != tag:
+		return false
 	return Armies.units_at(game, tag, spot, leaving) + total <= game.defs.stack_limit
 
 

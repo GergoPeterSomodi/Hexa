@@ -275,10 +275,7 @@ func _spot_from_scratch(g: Game, tag: StringName, armies: Array[Army], hex: Vect
 		if holder != tag and holder != &"" and Wars.at_war(g, tag, holder) and Occupation.garrison_of(g, spot) > 0 \
 				and Occupation.fortress_level(g, spot) > 0:
 			ok = false
-		if own_only:
-			ok = ok and holder == tag
-		else:
-			ok = ok and (owner == tag or owner == &"" or Wars.at_war(g, tag, owner))
+		ok = ok and (owner == tag or owner == &"" or Wars.at_war(g, tag, owner)) and (not own_only or holder == tag)
 		if not ok or Armies.units_at(g, tag, spot, _ids(armies)) + total > g.defs.stack_limit:
 			continue
 		var rank: Array = [0 if own_only or holder == tag else 1, step, -maxi(nearest, 0), i]
