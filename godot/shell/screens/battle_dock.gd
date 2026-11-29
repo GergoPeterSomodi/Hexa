@@ -50,6 +50,7 @@ func _ready() -> void:
 	_frame.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_frame)
 	_frame.closed.connect(_on_close)
+	TileFocus.mark(_frame.close_button(), TileFocus.CLOSE)
 	_body = _frame.body()
 	set_process(false)
 	_build_footer()
@@ -76,10 +77,10 @@ func _input(event: InputEvent) -> void:
 		KEY_END:
 			go_to_day(_days)
 		KEY_ENTER, KEY_KP_ENTER:
-			# A focused button (any of the dock's, or Full log, Show the place) takes Enter as its own press; Play takes it
-			# only when it or nothing has the focus.
+			# A button the keyboard has focused (any of the dock's, or Full log, Show the place) takes Enter as its own press;
+			# else Play takes it. A focus a mouse click left behind does not show and keeps nothing (MapInput gives it up).
 			var focused := get_viewport().gui_get_focus_owner() as BaseButton
-			if focused != null and focused != _play:
+			if focused != null and focused != _play and focused.has_focus(true):
 				return
 			play()
 		_:
@@ -209,6 +210,7 @@ func refresh() -> void:
 	if _view.is_empty():
 		_hide()
 		return
+	var focus := TileFocus.take(self)
 	PanelKit.clear_children(_body, _retired)
 	_arms = {}
 	var full := str(_view.get("name", ""))
@@ -230,6 +232,7 @@ func refresh() -> void:
 		_body.add_child(_totals_block())
 	_body.add_child(_result_label())
 	_sync_stepper()
+	TileFocus.keep(self, focus)
 
 
 # --- footer: the day stepper ----------------------------------------------------------------------------------------------
@@ -277,6 +280,7 @@ func _place_row() -> Control:
 	place.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(place)
 	var look := _button("Show the place", "Show the place on the map", KitButton.Kind.SMALL)
+	TileFocus.mark(look, "show_place")
 	look.pressed.connect(func() -> void: look_at_requested.emit(_view.get("hex", Army.NO_HEX) as Vector2i))
 	row.add_child(look)
 	return row
@@ -452,6 +456,7 @@ func _log_block() -> Control:
 		col.add_child(lbl)
 	if lines.size() > SHORT_LOG:
 		var toggle := _button("Short log" if _full_log else "Full log", "Show the whole log", KitButton.Kind.SMALL)
+		TileFocus.mark(toggle, "full_log")
 		toggle.pressed.connect(set_full_log.bind(not _full_log))
 		col.add_child(toggle)
 	return col

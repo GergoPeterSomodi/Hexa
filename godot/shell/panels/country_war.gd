@@ -26,6 +26,9 @@ const CHOICE_KEEP := {"id": &"cancel", "label": "Cancel", "kind": "secondary", "
 var _tag: StringName = &""
 var _card: Dictionary = {}
 var _asks: bool = false
+## The window this section is part of, whose close button takes the keyboard where a button went (the country panel).
+var home: Control = null
+
 ## The action the first press armed (no Confirm listener, or a Confirm nobody took): "declare_war:" or "make_peace:take".
 var _armed: String = ""
 var _notice: String = ""
@@ -46,11 +49,13 @@ func fill(tag: StringName, card: Dictionary, asks: bool) -> void:
 		_notice = ""
 	_asks = asks
 	_card = card
+	var focus := TileFocus.take(self)
 	PanelKit.clear_children(self, _retired)
 	_reasons = PackedStringArray()
 	var state := StringName(str(card.get("state", "none")))
 	visible = state != &"none" and state != &""
 	if not visible:
+		TileFocus.keep(home, focus)
 		return
 	add_child(PanelKit.label(SECTION_TITLE, &"SectionHead"))
 	match state:
@@ -62,6 +67,7 @@ func fill(tag: StringName, card: Dictionary, asks: bool) -> void:
 			_add_at_peace(state)
 	_disarm_if_refused()
 	_add_notes()
+	TileFocus.keep(home if home != null else self, focus)
 
 
 ## The action button of `action` (and `terms` for a peace), or null when the section shows none of it.
@@ -134,6 +140,7 @@ func _add_own() -> void:
 			btn.text = "%s (%s)" % [Words.country_the(game, other), Words.signed(score)]
 			btn.tooltip_text = "Show this country"
 			btn.focus_mode = Control.FOCUS_ALL
+			TileFocus.mark(btn, "with:%s" % other)
 			row.add_child(btn)
 			btn.pressed.connect(func() -> void: country_requested.emit(other))
 	for item: Variant in _card.get("truces", []) as Array:
@@ -171,6 +178,7 @@ func _add_action(row: HFlowContainer, text: String, kind: KitButton.Kind, action
 	btn.text = text
 	btn.focus_mode = Control.FOCUS_ALL
 	btn.set_meta(&"key", _key_of(action, terms))
+	TileFocus.mark(btn, _key_of(action, terms))
 	btn.pressed.connect(_press.bind(action, terms))
 	row.add_child(btn)
 	var verdict := _verdict(action, terms)

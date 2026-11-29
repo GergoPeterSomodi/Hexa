@@ -252,7 +252,11 @@ func _detach_at(idx: int, restore_focus: bool) -> void:
 	_sync_shade()
 	if restore_focus:
 		_restore_focus(saved_focus, note)
+	var left := _screens.size()
 	changed.emit()
+	# The HUD an opaque screen hid shows again only now (the App answers `changed`): its control takes the focus after all.
+	if restore_focus and _screens.size() == left and is_inside_tree() and get_viewport().gui_get_focus_owner() == null:
+		_restore_focus(saved_raw, note)
 
 
 func _connect_finished(screen: Screen) -> void:

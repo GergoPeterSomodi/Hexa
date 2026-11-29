@@ -72,6 +72,7 @@ func _add_standing(game: Game) -> void:
 	add_child(seg)
 	_standing = seg
 	for id: String in [STANDING_HOLD, STANDING_WITHDRAW]:
+		TileFocus.mark(seg.button_for(id), "standing:%s" % id)
 		if id == _standing_now:
 			continue
 		var verdict := Session.check("set_standing", {"army": _army, "standing": id})
@@ -114,6 +115,7 @@ func _add_siege(game: Game, data: Dictionary) -> void:
 	btn.focus_mode = Control.FOCUS_ALL
 	btn.hotkey_action = STORM_HOTKEY
 	btn.show_key_cap = true
+	TileFocus.mark(btn, "storm")
 	btn.set_verdict(Session.check("storm", {"army": _army, "goal": hex}))
 	btn.pressed.connect(_on_storm.bind(hex))
 	add_child(btn)
@@ -139,6 +141,7 @@ func _open_button(record: int) -> KitButton:
 	btn.text = OPEN_TEXT
 	btn.focus_mode = Control.FOCUS_ALL
 	var verdict := {"ok": record >= 0, "reason": "" if record >= 0 else NO_RECORD_REASON}
+	TileFocus.mark(btn, "open_battle")
 	btn.set_verdict(verdict)
 	btn.pressed.connect(func() -> void: battle_requested.emit(record))
 	return btn
