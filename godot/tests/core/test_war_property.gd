@@ -144,7 +144,8 @@ func _open_flows(g: Game) -> Dictionary:
 
 
 ## The men lost this season to starvation, to battles (each side's killed and wounded men less the wounded who came back to
-## a unit still standing) and to captures (the garrison men a capture booked lost). Counts the fights as they are read.
+## a unit still standing), to captures (the garrison men a capture booked lost) and with a lost queue (the men no hex could
+## take: those who came to any country's land stay in the world's people). Counts the fights as they are read.
 func _losses(g: Game, season: int) -> int:
 	var total := 0
 	for e: Dictionary in g.events:
@@ -153,6 +154,8 @@ func _losses(g: Game, season: int) -> int:
 			total += int(e["lost"])
 		elif kind == "district_captured":
 			total += int(e.get("garrison_lost", 0))
+		elif kind == "muster_lost":
+			total += int(e["lost"])
 	for r: BattleRecord in g.battle_records:
 		if r.turn != season:
 			continue

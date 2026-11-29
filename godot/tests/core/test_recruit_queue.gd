@@ -1,9 +1,8 @@
 ## The queue (docs/design/recruitment-queue.md sections 5 and 6; task RQ6): `raise` queues, `withdraw` gives everything back,
 ## the muster step trains one company a settlement a season and puts a ready one in an army that may march at once, and the
-## waiting rules (a siege, an enemy army, the settlement not held, no room) hold the queue and those behind the company in
-## training. A foreign army that is no enemy changes nothing. The developer's muster, the replay, and save and load in every
-## waiting state after real queuing. Until RQ8 every settlement queues; until RQ7 a settlement that changes hands keeps its
-## queue waiting (no company for anyone).
+## waiting rules (a siege, an enemy army, no room) hold the queue and those behind the company in training. A foreign army
+## that is no enemy changes nothing. The developer's muster, the replay, and save and load in every waiting state after real
+## queuing. Until RQ8 every settlement queues. A settlement that changes hands loses its queue (RQ7): test_queue_loss.
 extends GutTest
 
 const MLO := &"MLO"
@@ -319,44 +318,6 @@ func test_a_siege_holds_the_queue() -> void:
 	_saves_and_plays_on(g, "under siege")
 
 
-func test_an_occupied_settlement_holds_its_queue_for_no_one() -> void:
-	var g := _game()
-	var town := _town(g)
-	assert_true(bool(_raise(g, town)["ok"]))
-	_war(g)
-	Occupation.capture(g, town, SAV, &"walk", {})
-	assert_eq(Recruiting.halt_of(g, MLO, town), Recruiting.WAIT_HELD)
-	var armies := g.armies.size()
-	Recruiting.season(g)
-	assert_eq([g.musters.size(), g.musters[0].seasons_left, g.armies.size()], [1, 1, armies], "nothing appears for anyone")
-	assert_false(bool(g.check("withdraw", {"muster": g.musters[0].id, "tag": MLO})["ok"]), "not withdrawn from occupied land")
-	assert_false(bool(_raise(g, town)["ok"]))
-	_saves_and_plays_on(g, "occupied")
-
-
-func test_a_settlement_given_away_keeps_its_queue_waiting_until_it_comes_back() -> void:
-	var g := _game()
-	var town := _town(g)
-	assert_true(bool(_raise(g, town, 2)["ok"]))
-	var hexes: Array[Vector2i] = [town]
-	var sav := Countries.by_tag(g, SAV)
-	assert_eq(g.dev_transfer(hexes, sav.id), 1)
-	g.dev_money(SAV, 100000)
-	assert_eq(Recruiting.wait_of(g, g.musters[0]), Recruiting.WAIT_HELD)
-	assert_false(bool(g.check("withdraw", {"muster": g.musters[0].id, "tag": MLO})["ok"]))
-	var v := g.act("raise", {"hex": town, "kind": PIKE, "count": 1, "tag": SAV})
-	assert_true(bool(v["ok"]), "the new owner queues in a queue of its own: %s" % str(v))
-	Recruiting.season(g)
-	assert_eq([_standing(g, SAV, town), _standing(g, MLO, town)], [1, 0], "the new owner's company only")
-	assert_eq(Recruiting.queue_at(g, MLO, town).size(), 2, "Milan's waits; no free company for anyone")
-	_saves_and_plays_on(g, "given away")
-	assert_eq(g.dev_transfer(hexes, Countries.by_tag(g, MLO).id), 1)
-	for a: Army in Armies.at(g, town).duplicate():
-		Armies.remove(g, a)  # the old owner's army off the hex (a test's setup)
-	Recruiting.season(g)
-	assert_eq(_standing(g, MLO, town), 1, "it goes on at home again")
-
-
 func test_a_ready_company_with_no_room_holds_its_place_and_those_behind_wait() -> void:
 	var g := _game()
 	var town := _town(g)
@@ -417,13 +378,7 @@ func test_the_developers_muster_leaves_a_company_it_cannot_place() -> void:
 	var guest := ArmyFixture.army(g, SAV, town, PIKE, 1)
 	assert_eq(g.dev_muster(ids), [] as Array[int], "another country's army on the hex, an enemy or not")
 	Armies.remove(g, guest)
-	var hexes: Array[Vector2i] = [town]
-	assert_eq(g.dev_transfer(hexes, Countries.by_tag(g, SAV).id), 1)
-	assert_eq(g.dev_muster(ids), [] as Array[int], "a settlement its country does not hold")
-	assert_eq(g.dev_transfer(hexes, Countries.by_tag(g, MLO).id), 1)
-	for a: Army in Armies.at(g, town).duplicate():
-		Armies.remove(g, a)  # whatever stood up with the transfer (a test's setup)
-	assert_eq(g.dev_muster(ids), ids, "held again, with nothing in the way")
+	assert_eq(g.dev_muster(ids), ids, "with nothing in the way")
 
 
 func test_a_played_game_with_queues_replays_equal() -> void:
@@ -453,14 +408,15 @@ func test_saves_after_real_queuing_load_in_every_waiting_state() -> void:
 
 
 ## Every country queues and withdraws at random for twenty seasons, a queued settlement now and then given to another country
-## (RQ7 is not built: its queue waits): every invariant of the soak holds each season (the men identity counts the queue as a
-## third place, the saves load), and every queue that does not wait trains.
+## (its queue is lost, RQ7): every invariant of the soak holds each season (the men identity counts the queue as a third
+## place and a lost queue's men, the saves load), no entry stands on land its country does not hold, and every queue that
+## does not wait trains.
 func test_random_queuing_and_withdrawing_keep_every_invariant() -> void:
 	var g := _game()
 	var luck := Rng.new()
 	luck.seed_with(1480)
 	var extra: Array[String] = ["withdraw"]
-	var seen := {"raise": 0, "withdraw": 0, "ready": 0}
+	var seen := {"raise": 0, "withdraw": 0, "ready": 0, "lost": 0}
 	for season: int in 20:
 		g.events.clear()
 		var before := Invariants.before(g)  # before the acts: the identity covers the queuing and the withdrawals too
@@ -470,13 +426,19 @@ func test_random_queuing_and_withdrawing_keep_every_invariant() -> void:
 				var action := str(pick["action"])
 				if (action == "raise" or action == "withdraw") and bool(g.act(action, pick["args"])["ok"]):
 					seen[action] = int(seen[action]) + 1
-		if season % 5 == 2 and not g.musters.is_empty():
-			var moved: Array[Vector2i] = [g.musters[0].hex]
-			g.dev_transfer(moved, Countries.by_tag(g, SAV).id if g.musters[0].tag != SAV else Countries.by_tag(g, MLO).id)
+		# A settlement with no army on it: the developer's transfer sends none home, and an army may not stay on closed land.
+		var open := g.musters.filter(func(m: Muster) -> bool: return Armies.at(g, m.hex).is_empty())
+		if season % 5 == 2 and not open.is_empty():
+			var taken := open[0] as Muster
+			g.dev_transfer([taken.hex] as Array[Vector2i], Countries.by_tag(g, SAV if taken.tag != SAV else MLO).id)
 		Season.run(g)
 		for e: Dictionary in g.events:
 			if str(e.get("kind", "")) == "army_raised":
 				seen["ready"] = int(seen["ready"]) + 1
+			if str(e.get("kind", "")) == "muster_lost":
+				seen["lost"] = int(seen["lost"]) + 1
+		var unheld := g.musters.filter(func(m: Muster) -> bool: return not Recruiting.holds(g, m.tag, m.hex))
+		assert_eq(unheld.size(), 0, "no entry on land its country does not hold, season %d" % season)
 		var lines := Invariants.check(g, before, {"reload": season % 5 == 4})
 		assert_eq(lines, PackedStringArray(), "season %d" % season)
 		for m: Muster in g.musters:
@@ -485,6 +447,7 @@ func test_random_queuing_and_withdrawing_keep_every_invariant() -> void:
 	assert_gt(int(seen["raise"]), 10, str(seen))
 	assert_gt(int(seen["withdraw"]), 3, str(seen))
 	assert_gt(int(seen["ready"]), 10, str(seen))
+	assert_gt(int(seen["lost"]), 1, str(seen))
 
 
 ## Queuing and withdrawing tell the owner (the shell refreshes the money and the queue on them) and no one else: no witnesses.

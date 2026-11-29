@@ -501,7 +501,8 @@ static func _armies(game: Game, out: PackedStringArray) -> void:
 
 
 ## M7 4.14: per country Δ people + Δ men + Δ garrison = the flows that move no man between the three, less the losses (hunger,
-## battle, a capture's garrison); the world's change always, a country's only in a season no peace moved land in.
+## battle, a capture's garrison, a lost queue's men who left the country; the country they came to gains them); the world's
+## change always, a country's only in a season no peace moved land in.
 static func _men(game: Game, before_state: Dictionary, out: PackedStringArray) -> void:
 	var losses := _losses(game, int(before_state["turn"]), int(before_state["events"]))
 	var moved: bool = game.state.owner != (before_state["owner"] as PackedByteArray)
@@ -536,7 +537,9 @@ static func _window(c: Country, before_state: Dictionary) -> int:
 	return sum
 
 
-## {tag: men lost this season}: hunger, battles (killed and wounded not returned) and a capture's garrison men, by country.
+## {tag: men lost this season}: hunger, battles (killed and wounded not returned), a capture's garrison men and a lost
+## queue's men (muster_lost, recruitment-queue.md 5.4), by country. A lost queue's men who came to another country's land
+## are the queue's country's loss and that country's gain (a loss below 0); those no hex could take are lost.
 static func _losses(game: Game, ended: int, from_event: int) -> Dictionary:
 	var out := {}
 	for k: int in range(from_event, game.events.size()):
@@ -548,6 +551,15 @@ static func _losses(game: Game, ended: int, from_event: int) -> Dictionary:
 		elif kind == "district_captured":
 			var t := StringName(str(e.get("owner", "")))
 			out[t] = int(out.get(t, 0)) + int(e.get("garrison_lost", 0))
+		elif kind == "muster_lost":
+			var t := StringName(str(e["tag"]))
+			var gone := int(e["lost"])
+			var abroad: Dictionary = e["abroad"]
+			for other: Variant in abroad:
+				var to := StringName(str(other))
+				gone += int(abroad[other])
+				out[to] = int(out.get(to, 0)) - int(abroad[other])
+			out[t] = int(out.get(t, 0)) + gone
 	for r: BattleRecord in game.battle_records:
 		if r.turn != ended:
 			continue

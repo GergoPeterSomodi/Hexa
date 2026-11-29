@@ -272,5 +272,7 @@ static func clear_here(game: Game, hex: Vector2i) -> Dictionary:
 	return verdict
 
 
+## Every change of a piece ends here: the hex_changed, then the loss of a queue whose settlement is gone.
 static func _changed(game: Game, hex: Vector2i) -> void:
 	game.emit({"kind": "hex_changed", "hex": hex})
+	Recruiting.lose_unheld.call(game, hex)  # called by reference: Recruiting reads the pieces

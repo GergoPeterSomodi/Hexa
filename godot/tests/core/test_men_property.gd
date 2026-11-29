@@ -2,7 +2,9 @@
 ## RandomPlayer for every country (raises, marches, halts, splits, merges, disbands) and weather drawn. Every season, every
 ## country: the change of its people plus its men under arms plus its garrisons equals its closed flows other than raised,
 ## returned and garrisoned, less the men lost by armies (starved, battle) and the garrison men a capture books lost (M7 4.11,
-## 4.20); the men under arms move by the raised people less the returned ones, less the army losses. A season in which a peace
+## 4.20), less a lost queue's men who left the country (to another's land, or nowhere) and plus those another country's lost
+## queue brought to its land (RQ7); the men under arms move by the raised people less the returned ones that were its own,
+## less the army and queue losses. A season in which a peace
 ## moved an owner's land checks the world only (its people moved with the land). The world's change is the sum of the countries'. Each walk spends no more move points than its
 ## slowest unit has (or is a single step), crosses no closed pass or blocked edge, and enters only land open to its
 ## country; at a season's end no army is over the stack limit, no hex holds another country's army, no store is below zero,
@@ -45,6 +47,17 @@ func _census(g: Game) -> Dictionary:
 	return out
 
 
+## The season's hunger: {tag: the men its armies lost (army_starved)}. Counts the events.
+func _starved(g: Game) -> Dictionary:
+	var out := {}
+	for e: Dictionary in g.events:
+		if str(e.get("kind", "")) == "army_starved":
+			_seen["starved"] = int(_seen.get("starved", 0)) + 1
+			var tag := StringName(str(e["tag"]))
+			out[tag] = int(out.get(tag, 0)) + int(e["lost"])
+	return out
+
+
 ## Adds the season's battle losses to `lost` (by tag): each side's killed and wounded men, less the wounded who came back
 ## (to the side of the company that fought, a company gone since included). Counts the battles.
 func _battle_losses(g: Game, season: int, lost: Dictionary) -> void:
@@ -73,6 +86,25 @@ func _war_events(g: Game) -> Dictionary:
 			var t := StringName(str(e.get("owner", "")))
 			out[t] = int(out.get(t, 0)) + int(e.get("garrison_lost", 0))
 	return out
+
+
+## The season's lost queues (muster_lost): {gone: {tag: its men who left the country, to another's land or nowhere},
+## came: {tag: the men another country's lost queue brought to its land}}.
+func _queue_losses(g: Game) -> Dictionary:
+	var gone := {}
+	var came := {}
+	for e: Dictionary in g.events:
+		if str(e.get("kind", "")) != "muster_lost":
+			continue
+		var t := StringName(str(e["tag"]))
+		var left := int(e["lost"])
+		var abroad: Dictionary = e["abroad"]
+		for other: Variant in abroad:
+			var to := StringName(str(other))
+			left += int(abroad[other])
+			came[to] = int(came.get(to, 0)) + int(abroad[other])
+		gone[t] = int(gone.get(t, 0)) + left
+	return {"gone": gone, "came": came}
 
 
 ## A few random actions for every country (the player's first), as the door takes them.
@@ -143,9 +175,10 @@ func _check_walks(g: Game, budgets: Dictionary, season: int, winter: bool) -> vo
 
 
 ## The identity and the state at the end of a season. `pre` is the census before the actions, `post` after the season,
-## `lost` the men each country lost to hunger this season, `planted` a person added behind the door (P only).
+## `lost` the men each country lost to hunger and in battle this season, `queues` the lost queues' men (_queue_losses),
+## `planted` a person added behind the door (P only).
 func _check_season(g: Game, season: int, pre: Dictionary, post: Dictionary, lost: Dictionary, garrison_lost: Dictionary,
-		moved: bool, open_before: Dictionary, open_after: Dictionary) -> void:
+		queues: Dictionary, moved: bool, open_before: Dictionary, open_after: Dictionary) -> void:
 	var world_change := 0
 	var world_flows := 0
 	for c: Country in g.countries:
@@ -169,17 +202,21 @@ func _check_season(g: Game, season: int, pre: Dictionary, post: Dictionary, lost
 		rest -= raised + returned + garrisoned  # moves between people, men and garrisons: none leaves the country
 		var men_lost := int(lost.get(c.tag, 0))  # the armies' losses: starved and in battle
 		var fort_lost := int(garrison_lost.get(c.tag, 0))  # a capture books its garrison's men lost
+		var queue_lost := int((queues["gone"] as Dictionary).get(c.tag, 0))  # its lost queues' men who left the country
+		var arrived := int((queues["came"] as Dictionary).get(c.tag, 0))  # booked `returned` here, from another's queue
 		var dp := int(post[c.tag][0]) - int(pre[c.tag][0])
 		var dm := int(post[c.tag][1]) - int(pre[c.tag][1])
 		var dg := int(post[c.tag][2]) - int(pre[c.tag][2])
 		if not moved:
-			assert_eq(dp + dm + dg, rest - men_lost - fort_lost, "people, men and garrisons change by the flows less the losses, " + label)
+			assert_eq(dp + dm + dg, rest - men_lost - fort_lost - queue_lost + arrived,
+				"people, men and garrisons change by the flows less the losses, " + label)
 			# The men-under-arms split holds where no garrison moved and no battle was fought (a garrison's levy or regrowth is
 			# not a flow of the men; the total above holds in every season).
 			if not _fought.has(c.tag) and dg == 0:
-				assert_eq(dm, -(raised + returned) - men_lost, "the men under arms move by the raised and returned people, less losses, " + label)
+				assert_eq(dm, -(raised + returned - arrived) - men_lost - queue_lost,
+					"the men under arms move by the raised and returned people, less losses, " + label)
 		world_change += dp + dm + dg
-		world_flows += rest - men_lost - fort_lost
+		world_flows += rest - men_lost - fort_lost - queue_lost + arrived
 		for stock: int in c.stock:
 			assert_gte(stock, 0, "no store below zero, " + label)
 		assert_lte(c.food_fed, 1000, "fed is never over the full, " + label)
@@ -264,16 +301,11 @@ func _run(g: Game) -> void:
 		var ended := g.turn
 		var winter := Movement.winter_now(g)  # read before the season: the calendar moves the turn on
 		assert_true(bool(Season.run(g)["ok"]), "the season ends")
-		var lost := {}
-		for e: Dictionary in g.events:
-			if str(e.get("kind", "")) == "army_starved":
-				_seen["starved"] += 1
-				var t := StringName(str(e["tag"]))
-				lost[t] = int(lost.get(t, 0)) + int(e["lost"])
+		var lost := _starved(g)
 		_battle_losses(g, ended, lost)
 		_check_walks(g, budgets, ended, winter)
 		var moved := g.state.owner != owners_before
-		_check_season(g, ended, pre, _census(g), lost, _war_events(g), moved, open_before, _open_flows(g))
+		_check_season(g, ended, pre, _census(g), lost, _war_events(g), _queue_losses(g), moved, open_before, _open_flows(g))
 		for c: Country in g.countries:
 			var closed := c.people_closed["flows"] as PackedInt32Array
 			var window_raised := int(closed[People.FLOWS.find(&"raised")]) - int(open_before[c.tag][People.FLOWS.find(&"raised")]) + int(_open_flows(g)[c.tag][People.FLOWS.find(&"raised")])
@@ -331,6 +363,40 @@ func test_p_one_person_from_nowhere_breaks_the_identity() -> void:
 	var post := _census(g)
 	var change: int = int(post[c.tag][0]) + int(post[c.tag][1]) - int(pre[c.tag][0]) - int(pre[c.tag][1])
 	assert_ne(change, rest, "one person from nowhere is seen: the change is not the flows")
+
+
+## The identity's queue terms on a case the random seasons do not reach: a settlement taken while one of its queue's source
+## hexes is another country's. Genoa's men on that land are its loss and that country's gain.
+func test_a_lost_queue_with_men_on_foreign_land_keeps_the_identity() -> void:
+	var g := EconomyFixture.game(&"GEN", false, true, SEED, false)
+	var standing := Occupation.standing(g)
+	var town := Army.NO_HEX
+	for i: int in Territory.districts(g, ArmyFixture.id_of(g, ArmyFixture.TAG)):
+		if Occupation.area_state(g, g.map.hex_of(i), standing) == &"open":
+			town = g.map.hex_of(i)
+			break
+	assert_ne(town, Army.NO_HEX, "precondition: land a walk-in may take")
+	ArmyFixture.town(g, town, 2, 1000)  # few people: the ring gives men too
+	assert_true(bool(g.act("raise", {"hex": town, "kind": 0, "count": 2, "tag": ArmyFixture.TAG})["ok"]))
+	var sources: Array[Vector2i] = []
+	for source: Array in g.musters[0].levy + g.musters[1].levy:
+		if source[0] != town:
+			sources.append(source[0])
+	assert_gt(sources.size(), 0, "precondition: the ring gave men")
+	var enemy := WarFixture.neighbour_of(g, ArmyFixture.TAG)
+	assert_eq(g.dev_transfer([sources[0]] as Array[Vector2i], ArmyFixture.id_of(g, enemy)), 1)
+	WarFixture.at_war(g, enemy, ArmyFixture.TAG)
+	ArmyFixture.army(g, enemy, town, 0, 2)
+	g.events.clear()
+	var pre := _census(g)
+	var open_before := _open_flows(g)
+	var ended := g.turn
+	assert_true(bool(Season.run(g)["ok"]), "the season ends")
+	var queues := _queue_losses(g)
+	assert_gt(int((queues["came"] as Dictionary).get(enemy, 0)), 0, "precondition: men came to the enemy's land")
+	var lost := _starved(g)  # the enemy's army goes hungry on its way: an army loss like any other
+	_battle_losses(g, ended, lost)
+	_check_season(g, ended, pre, _census(g), lost, _war_events(g), queues, false, open_before, _open_flows(g))
 
 
 func _men_and_people(g: Game, tag: StringName) -> Array:

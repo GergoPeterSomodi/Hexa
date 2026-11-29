@@ -235,7 +235,8 @@ static func standing(game: Game) -> PackedByteArray:
 
 ## Makes `tag` the controller of a hex (its occupier, or 0 when tag is the owner): the garrison's men are lost (returned
 ## in the event as `garrison_lost`), unsupported is reset, and one district_captured is emitted with `info` added (name,
-## seasons, opened). The change joins the pending flush. Nothing happens when tag already controls the hex.
+## seasons, opened). The change joins the pending flush. A queue whose country no longer holds the hex is lost at once
+## (Recruiting.lose_unheld, after the event). Nothing happens when tag already controls the hex.
 static func capture(game: Game, hex: Vector2i, tag: StringName, by: StringName, info: Dictionary) -> void:
 	var i := _index(game, hex)
 	var taker := _id_of(game, tag)
@@ -260,6 +261,7 @@ static func capture(game: Game, hex: Vector2i, tag: StringName, by: StringName, 
 	for key: Variant in info:
 		event[key] = info[key]
 	game.emit(event)
+	Recruiting.lose_unheld.call(game, hex)  # called by reference: Recruiting reads this file
 
 
 ## Gives back the hexes to their owners (a peace, a developer transfer): occupier 0 and unsupported 0 where somebody

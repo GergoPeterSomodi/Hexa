@@ -30,8 +30,9 @@ signal district_declined(tag: StringName, hex: Vector2i, level: int, why: String
 ## A company stood in an army on a hex (the muster step or the developer's muster, Recruiting): the army tokens, the panels,
 ## the chips, the ribbons.
 signal army_raised(tag: StringName, hex: Vector2i, army: int)
-## The country's queue at a settlement changed: a company queued or withdrawn (Recruiting.raise, Recruiting.withdraw; the
-## events muster_queued and muster_withdrawn). The chips (the money and goods paid or given back) and the queue's views.
+## A country's queue at a settlement changed: a company queued or withdrawn, or the queue lost with the settlement
+## (Recruiting.raise, withdraw and lose_unheld; the events muster_queued, muster_withdrawn and muster_lost). The chips (the
+## money and goods paid or given back) and the queue's views.
 signal queue_changed(tag: StringName, hex: Vector2i)
 ## An army was disbanded in a hex (Military.disband); the army may be gone now (listeners check Armies.by_id).
 signal army_disbanded(tag: StringName, hex: Vector2i, army: int)

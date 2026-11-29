@@ -24,8 +24,9 @@ const ACTION_OWNERS := {
 const PHASE_OWNERS := {
 	&"ai_orders": [],  # writes nothing itself: its acts go through Game.act, the mark through the door (M8 5.4)
 	&"movement": ["armies", "countries", "battles"],  # the walks; explored along them (Vision.see_path, 5.0 R4); engage (M7)
-	&"battles": ["armies", "battles", "wars", "occupier", "garrison", "unsupported", "people", "people_flows", "luck", "countries"],  # countries: a capture explores its taker's land (FG4, fog R9)
-	&"sieges": ["sieges", "occupier", "garrison", "unsupported", "people", "people_flows", "countries"],  # countries: a capture explores (FG4, R9)
+	# musters (RQ7, here and in march_on): a capture ends the queue of the settlement taken (Recruiting.lose_unheld).
+	&"battles": ["armies", "battles", "wars", "occupier", "garrison", "unsupported", "people", "people_flows", "luck", "countries", "musters"],  # countries: a capture explores its taker's land (FG4, fog R9)
+	&"sieges": ["sieges", "occupier", "garrison", "unsupported", "people", "people_flows", "countries", "musters"],  # countries: a capture explores (FG4, R9)
 	&"war": ["wars", "occupier", "garrison", "unsupported", "owner", "armies", "countries"],  # a timer peace moves no owner (4.9); a peace explores the land it moves (FG4, R10, R17)
 	&"supply": ["armies", "stores", "people", "people_flows"],  # hunger through Armies, food through Stores, foraging through People
 	&"production": ["stores", "countries"],
@@ -33,7 +34,7 @@ const PHASE_OWNERS := {
 	&"works": ["main_use", "level", "works", "next_work_id", "barracks"],  # barracks: a finished one, Recruiting's (RQ2)
 	&"people": ["people", "people_flows", "food", "main_use", "level"],
 	# The End-turn leg (moves-build-spec.md R22a): the movement phase's walks, then the battles they open, fought as that phase.
-	&"march_on": ["armies", "countries", "battles", "wars", "occupier", "garrison", "unsupported", "people", "people_flows", "luck"],
+	&"march_on": ["armies", "countries", "battles", "wars", "occupier", "garrison", "unsupported", "people", "people_flows", "luck", "musters"],
 	&"muster": ["musters", "armies"],  # the company in training counts down; a ready one joins an army (RQ6, through Armies)
 	&"stats": ["stats", "purse", "stores", "people_close", "people_flows"],  # People.close zeroes the open flows
 	&"calendar": ["turn", "weather", "luck"],
@@ -242,6 +243,31 @@ func test_every_phase_changes_only_its_owners() -> void:
 	assert_true(seen.has("luck"), "the calendar draws the weather")
 	assert_false(seen.has("owner"))
 	assert_false(seen.has("player"))
+
+
+## RQ7: the sieges phase that takes a settlement ends its queue, and writes nothing outside its owners.
+func test_a_walk_in_that_loses_a_queue_writes_only_the_sieges_owners() -> void:
+	var g := ArmyFixture.game()
+	ArmyFixture.rich(g)
+	var town := Army.NO_HEX
+	var standing := Occupation.standing(g)  # a walk-in takes no district of a castle area that holds
+	for i: int in Territory.districts(g, ArmyFixture.id_of(g, ArmyFixture.TAG)):
+		if Occupation.area_state(g, g.map.hex_of(i), standing) == &"open":
+			town = g.map.hex_of(i)
+			break
+	assert_ne(town, Army.NO_HEX, "precondition: land a walk-in may take")
+	ArmyFixture.town(g, town, 2)
+	assert_true(bool(g.act("raise", {"hex": town, "kind": 0, "count": 1, "tag": ArmyFixture.TAG})["ok"]))
+	var enemy := WarFixture.neighbour_of(g, ArmyFixture.TAG)
+	WarFixture.at_war(g, enemy, ArmyFixture.TAG)
+	ArmyFixture.army(g, enemy, town, 0, 2)
+	var before := _fields(g)
+	Season.run_phase(g, &"sieges")
+	assert_true(g.musters.is_empty(), "precondition: the town fell and its queue with it")
+	var changed := _changed(before, _fields(g))
+	assert_eq(_violations(changed, PHASE_OWNERS[&"sieges"] as Array), [] as Array[String])
+	assert_true(changed.has("musters") and changed.has("people") and changed.has("occupier"), str(changed))
+	assert_false(changed.has("purse") or changed.has("stores"), "the ducats and goods are gone, not given back")
 
 
 func test_only_the_ready_units_phase_gives_points_back() -> void:

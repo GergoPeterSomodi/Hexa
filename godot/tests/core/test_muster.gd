@@ -409,6 +409,41 @@ func test_p_a_damaged_levy_is_refused() -> void:
 	_assert_all_refused(g, cases)
 
 
+## RQ7: an entry stands only on a settlement its country holds unoccupied (Recruiting.holds).
+func test_p_an_entry_on_land_its_tag_does_not_hold_is_refused() -> void:
+	var g := _planted()
+	var beside := _wild_beside(g, TURIN)
+	_assert_all_refused(g, {
+		"another country's settlement": _with(0, {"tag": "GEN"}),
+		"own land with no settlement": _with(0, {"hex": _pair(beside), "levy": [[_pair(beside), _men(g, PIKE)]]}),
+		"land of no country": func(b: Dictionary) -> void:
+			var owners := Marshalls.base64_to_raw(str((b["map_state"] as Dictionary)["owner"]))
+			owners[g.map.index_of(TURIN)] = 0
+			(b["map_state"] as Dictionary)["owner"] = Marshalls.raw_to_base64(owners),
+	})
+
+
+## A land hex beside `hex` that is the same country's own and holds no settlement.
+func _wild_beside(g: Game, hex: Vector2i) -> Vector2i:
+	for d: int in 6:
+		var spot := ImproveRules.neighbour(hex, d)
+		if g.map.is_land(spot) and Territory.owner_tag(g, spot) == Territory.owner_tag(g, hex) 				and int(g.state.main_use[g.map.index_of(spot)]) != ImproveRules.SETTLEMENT:
+			return spot
+	fail_test("no land with no settlement beside %s" % hex)
+	return ScenarioDef.NO_HEX
+
+
+## The occupied settlement is a sound state in every other way: the same save without its entries loads.
+func test_p_an_entry_on_an_occupied_settlement_is_refused() -> void:
+	var g := _planted()
+	assert_true(bool(g.act("declare_war", {"target": &"SAV", "tag": &"GEN"})["ok"]), "Genoa declares war on Savoy")
+	assert_eq(_restore(g, _body(g))["problem"], "", "held: it loads")
+	WarFixture.set_occupier(g, TURIN, &"GEN")
+	assert_eq(_restore(g, _body(g))["problem"], Snapshot.PROBLEM_UNREADABLE, "occupied: refused")
+	g.musters.assign([g.musters[2]])
+	assert_eq(_restore(g, _body(g))["problem"], "", "the occupied town with no entry loads")
+
+
 func test_p_a_refused_queue_changes_nothing() -> void:
 	var g := _planted()
 	var before := g.digest()

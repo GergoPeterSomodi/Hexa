@@ -254,7 +254,7 @@ static func men_at_hand(game: Game, tag: StringName, hex: Vector2i) -> int:
 
 
 ## The seat's own queued companies that count (recruitment-queue.md section 7): those of queues that do not wait (no siege, no
-## enemy army, its own unoccupied settlement, room for the company in training when it is due). {men, upkeep (ducats a
+## enemy army, room for the company in training when it is due). {men, upkeep (ducats a
 ## season once ready), kinds: {kind id: companies}}.
 static func queued(game: Game, tag: StringName) -> Dictionary:
 	var out := {"men": 0, "upkeep": 0, "kinds": {}}

@@ -2,9 +2,11 @@
 ## settlements a new game gives one, where one may be built (Works runs the work), the finished and the developer's one,
 ## and its upkeep. The queue (task RQ6): the action `raise` queues companies (one Muster entry each) and `withdraw` takes one
 ## back with everything paid; the muster step trains the first of each settlement's queue and puts a ready company in an
-## army; the developer's muster finishes entries now. Every ducat goes through Treasury.move (raise, refund), every good
-## through Stores.move, every man through People (levy, give_back). The barracks requirement is task RQ8: until then every
-## settlement queues. Writes `state.barracks`, `musters` and `next_muster_id` (and, through the Armies door, the armies a
+## army; the developer's muster finishes entries now. The loss (task RQ7): a settlement's queue ends the moment its country
+## no longer holds it (lose_unheld, called by every writer of a hex's owner, occupier or settlement), so no entry stands on
+## land its country does not hold. Every ducat goes through Treasury.move (raise, refund), every good through Stores.move,
+## every man through People (levy, give_back). The barracks requirement is task RQ8: until then every settlement queues.
+## Writes `state.barracks`, `musters` and `next_muster_id` (and, through the Armies door, the armies a
 ## ready company joins) and nothing else. No change of owner writes the barracks: it stands through capture and passes with
 ## ceded land (section 13, question 4).
 class_name Recruiting
@@ -17,8 +19,8 @@ const SCHEMA := "hexa-godot/musters/1"
 const PROBLEM_BODY := "body"
 const NO_SETTLEMENT := "no settlement here: a barracks is built in one"
 const ALREADY := "a barracks stands here already"
-## Why a queue or an entry waits (halt_of, wait_of): nothing; the settlement not held by the queue's country (lost: until
-## RQ7 empties such a queue it only waits); a siege; an enemy army on it; behind the company in training; no room.
+## Why a queue or an entry waits (halt_of, wait_of): nothing; a settlement the country asked about does not hold (no entry
+## stays on one: lose_unheld); a siege; an enemy army on it; behind the company in training; no room.
 const WAIT_NONE := &""
 const WAIT_HELD := &"held"
 const WAIT_SIEGE := &"siege"
@@ -148,9 +150,9 @@ static func to_dict(game: Game) -> Dictionary:
 
 ## Fills game.musters and next_muster_id from a saved body, or refuses with PROBLEM_BODY and changes nothing. It refuses a
 ## wrong schema, a next id out of int32 or below 1, an entry that fails Muster.from_dict, an id not ascending from 1 or not
-## below the next id, a tag that is no country of the game, a hex off the map or at sea, a kind that is no UnitDef, a
-## queued_turn before the first season or after this one, and a levy that is not the company's full men taken, each source
-## once, from land on the hex and its ring. Who holds the hex and what stands on it are not asked here.
+## below the next id, a tag that is no country of the game, a hex that is no settlement its tag holds unoccupied (holds), a
+## kind that is no UnitDef, a queued_turn before the first season or after this one, and a levy that is not the company's
+## full men taken, each source once, from land on the hex and its ring. Who holds the sources is not asked.
 static func from_dict(d: Dictionary, game: Game) -> String:
 	if game == null or game.map == null or game.defs == null or str(d.get("schema", "")) != SCHEMA:
 		return PROBLEM_BODY
@@ -181,10 +183,10 @@ static func digest(game: Game) -> String:
 	return "%d\n%s" % [game.next_muster_id, "\n".join(lines)]
 
 
-## One saved entry against the game: its tag, its hex on land, its kind, its turn and its levy.
+## One saved entry against the game: its tag, its settlement held by the tag, its kind, its turn and its levy.
 static func _muster_ok(game: Game, m: Muster) -> bool:
 	var ud := game.defs.unit_def(m.kind)
-	if Countries.by_tag(game, m.tag) == null or not game.map.is_land(m.hex) or ud == null:
+	if Countries.by_tag(game, m.tag) == null or not holds(game, m.tag, m.hex) or ud == null:
 		return false
 	if m.queued_turn < Calendar.FIRST_TURN or m.queued_turn > game.turn:
 		return false
@@ -264,12 +266,18 @@ static func queued_men(game: Game, tag: StringName) -> int:
 	return total
 
 
-## Why the queue of `tag` at `hex` waits (5.6, decisions 6 and 10), or WAIT_NONE: HELD when the settlement is not its own
-## unoccupied land (taken, ceded or transferred: the queue is lost there in task RQ7; until then it only waits, so no company
-## appears for anyone), SIEGE when it is besieged, ENEMY when an army of a country at war with `tag` stands on it. A foreign
-## army that is not an enemy changes nothing.
+## Whether `tag` holds the settlement of `hex` as a queue needs it (5.6): a settlement on its own land, not occupied.
+static func holds(game: Game, tag: StringName, hex: Vector2i) -> bool:
+	var i := game.map.index_of(hex)
+	return i >= 0 and tag != &"" and Territory.owner_tag(game, hex) == tag and not Occupation.is_occupied(game, hex) \
+			and int(game.state.main_use[i]) == ImproveRules.SETTLEMENT
+
+
+## Why the queue of `tag` at `hex` waits (5.6, decisions 6 and 10), or WAIT_NONE: HELD when `tag` does not hold the
+## settlement (an answer about a place: an entry there is lost, it does not wait), SIEGE when it is besieged, ENEMY when an
+## army of a country at war with `tag` stands on it. A foreign army that is not an enemy changes nothing.
 static func halt_of(game: Game, tag: StringName, hex: Vector2i) -> StringName:
-	if Territory.owner_tag(game, hex) != tag or Occupation.is_occupied(game, hex):
+	if not holds(game, tag, hex):
 		return WAIT_HELD
 	if Sieges.at(game, hex) != null:
 		return WAIT_SIEGE
@@ -529,6 +537,71 @@ static func _share(sources: Array, men: int) -> Array:
 		else:
 			sources[0] = [source[0], int(source[1]) - take]
 	return out
+
+
+# --- the loss (5.4, 5.6; decisions 5 and 7) --------------------------------------------------------------------------
+
+
+## The one way a queue is lost: each queue on `hex` whose country no longer holds it (holds) ends now, in the player's turn
+## too. Every writer of a hex's owner, occupier or settlement calls this after its write (Territory.transfer, once all the
+## hexes of the transfer have their owner; Occupation.capture; Improve's changes of a piece). The men go back to their
+## source hexes whoever holds them now; what a source cannot take (no country holds it, or its people are at
+## People.PEOPLE_MAX) goes to the settlement, and what neither can take is lost. The ducats and goods are gone. One
+## muster_lost a queue, for its country alone (no witnesses): {tag, hex, musters: [ids], count, men, ducats, goods,
+## abroad: {tag: the men who came to that other country's land}, lost: the men no hex could take}.
+static func lose_unheld(game: Game, hex: Vector2i) -> void:
+	if game == null or game.musters.is_empty():
+		return
+	var queues := {}  # tag -> its entries on the hex, id order
+	for m: Muster in game.musters:
+		if m.hex != hex or holds(game, m.tag, hex):
+			continue
+		if not queues.has(m.tag):
+			var none: Array[Muster] = []
+			queues[m.tag] = none
+		(queues[m.tag] as Array[Muster]).append(m)
+	for tag: StringName in queues:
+		_lose(game, queues[tag] as Array[Muster])
+
+
+## Ends one queue (its entries, id order): each source's men go home, what is left to the settlement (_send_home), the
+## entries leave game.musters, and muster_lost tells the sums.
+static func _lose(game: Game, queue: Array[Muster]) -> void:
+	var tag := queue[0].tag
+	var ids: Array[int] = []
+	var goods := {}
+	var abroad := {}
+	var men := 0
+	var ducats := 0
+	var lost := 0
+	for m: Muster in queue:
+		ids.append(m.id)
+		ducats += m.paid
+		for key: Variant in m.paid_goods:
+			goods[key] = int(goods.get(key, 0)) + int(m.paid_goods[key])
+		for source: Array in m.levy:
+			var left := int(source[1])
+			men += left
+			for spot: Vector2i in [source[0], m.hex]:
+				var placed := _send_home(game, spot, left)
+				left -= placed
+				var holder := Territory.owner_tag(game, spot)
+				if placed > 0 and holder != tag:
+					abroad[holder] = int(abroad.get(holder, 0)) + placed
+			lost += left
+		game.musters.erase(m)
+	game.emit({"kind": "muster_lost", "tag": tag, "hex": queue[0].hex, "musters": ids, "count": ids.size(), "men": men,
+		"ducats": ducats, "goods": goods, "abroad": abroad, "lost": lost})
+
+
+## As many of `men` as the hex can take, given to its people (People.give_back, the flow `returned`): the men placed; 0 for
+## no men, a full hex and a hex no country holds.
+static func _send_home(game: Game, hex: Vector2i, men: int) -> int:
+	var i := game.map.index_of(hex)
+	if i < 0 or i >= game.state.people.size():
+		return 0
+	var take := mini(men, People.PEOPLE_MAX - game.state.people[i])
+	return People.give_back(game, hex, take) if take > 0 else 0
 
 
 # --- the muster step (5.1, 5.6) and the developer's muster ------------------------------------------------------------

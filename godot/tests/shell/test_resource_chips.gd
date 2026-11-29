@@ -333,6 +333,21 @@ func test_a_raise_through_the_door_updates_the_army_and_ducats_chips() -> void:
 	assert_eq(ducats.value_label().text, Words.number(Countries.by_tag(game, GEN).treasury), "the Ducats chip follows the raise's cost")
 
 
+## RQ7: a queue lost with its settlement reaches the views on the bus as a queue change, in the action that took it.
+func test_a_lost_queue_sends_the_queue_signal() -> void:
+	_genoa()
+	var game := Session.game
+	var town := Countries.by_tag(game, GEN).capital
+	assert_true(bool(Session.act("raise", {"hex": town, "kind": 0, "count": 2})["ok"]))
+	var log: Array = []
+	var on_queue := func(tag: StringName, at: Vector2i) -> void: log.append([tag, at])
+	Events.queue_changed.connect(on_queue)
+	assert_eq(Session.dev_transfer([town] as Array[Vector2i], &"MLO"), 1)
+	Events.queue_changed.disconnect(on_queue)
+	assert_eq(log, [[GEN, town]], "once, for the queue's country and its settlement")
+	assert_true(game.musters.is_empty() and game.events.is_empty(), "lost, and drained")
+
+
 func test_a_click_on_the_army_chip_asks_for_the_military_page() -> void:
 	_genoa()
 	var pages: Array[StringName] = []

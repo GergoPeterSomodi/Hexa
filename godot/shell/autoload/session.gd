@@ -557,7 +557,7 @@ func drain() -> void:
 					StringName(event["why"]))
 			"army_raised":
 				Events.army_raised.emit(StringName(event["tag"]), event["hex"], int(event["army"]))
-			"muster_queued", "muster_withdrawn":
+			"muster_queued", "muster_withdrawn", "muster_lost":
 				Events.queue_changed.emit(StringName(event["tag"]), event["hex"])
 			"army_disbanded":
 				Events.army_disbanded.emit(StringName(event["tag"]), event["hex"], int(event["army"]))
