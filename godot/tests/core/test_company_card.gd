@@ -31,6 +31,7 @@ func _town_game(level: int) -> Array:
 	var g := ArmyFixture.game()
 	var hex := ArmyFixture.find_town(g)
 	ArmyFixture.town(g, hex, level, 20000)
+	ArmyFixture.barracks(g, hex)
 	ArmyFixture.rich(g)
 	return [g, hex]
 

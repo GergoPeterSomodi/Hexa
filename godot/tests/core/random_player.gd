@@ -180,13 +180,30 @@ static func _withdraw_args(game: Game, tag: StringName, luck: Rng) -> Dictionary
 	return {"muster": own[luck.randi_range(0, own.size() - 1)], "tag": tag}
 
 
-## A raise at a settlement of the country's land (most picks) or at any hex; a kind and 1 to 4 companies.
+## A raise at one of the country's barracks (most picks), at a hex of its land as drawn, or at any land hex; a kind and 1 to
+## 4 companies.
 static func _raise_args(game: Game, tag: StringName, luck: Rng) -> Dictionary:
 	var hex := _hex_of_land(game, tag, luck)
 	if luck.randi_range(0, 3) == 0:
 		hex = _any_land(game, luck)
+	else:
+		hex = _mostly_a_barracks(game, tag, hex)
 	var kinds := maxi(game.defs.units.size(), 1)
 	return {"hex": hex, "kind": luck.randi_range(0, kinds - 1), "count": luck.randi_range(1, 4), "tag": tag}
+
+
+## Four drawn hexes in five become one of the country's barracks (RQ8: nothing is raised elsewhere), chosen by the drawn hex
+## itself, so no more luck is drawn than before; the fifth, and every hex of a country with none, stays as drawn.
+static func _mostly_a_barracks(game: Game, tag: StringName, drawn: Vector2i) -> Vector2i:
+	var c := Countries.by_tag(game, tag)
+	var index := game.map.index_of(drawn)
+	if c == null or index % 5 == 0:
+		return drawn
+	var held: Array[Vector2i] = []
+	for i: int in Territory.districts(game, c.id):
+		if game.state.barracks[i] != 0:
+			held.append(game.map.hex_of(i))
+	return drawn if held.is_empty() else held[posmod(index, held.size())]
 
 
 ## A split of one of the country's armies: a random set of its companies (sometimes none, sometimes a stray id).

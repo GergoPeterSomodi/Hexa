@@ -12,6 +12,7 @@ func before_each() -> void:
 	_g = ArmyFixture.game()
 	_hex = ArmyFixture.find_town(_g)
 	ArmyFixture.town(_g, _hex, 5, 20000)
+	ArmyFixture.barracks(_g, _hex)
 	ArmyFixture.rich(_g)
 
 
@@ -114,6 +115,10 @@ func test_raise_check_refuses_in_the_table_order() -> void:
 	var plain := _hex_where(_tag, func(i: int) -> bool: return int(_g.state.main_use[i]) == 0)
 	assert_eq(Recruiting.raise_check(_g, _args(0, 1, plain))["reason"],
 		"companies are raised in towns and villages: no settlement here")
+	_g.state.barracks[_g.map.index_of(_hex)] = 0  # a test's state: the barracks row stands before the kind's (RQ8)
+	assert_eq(Recruiting.raise_check(_g, _args(9))["reason"],
+		"no barracks at %s: companies are raised where a barracks stands" % Military.hex_text(_g, _hex))
+	assert_true(_g.dev_barracks(_hex))
 	assert_eq(Recruiting.raise_check(_g, _args(9))["reason"], "no such kind of company")
 	ArmyFixture.town(_g, _hex, 1)
 	assert_eq(Recruiting.raise_check(_g, _args(2))["reason"], "Knights are raised in a village or larger")

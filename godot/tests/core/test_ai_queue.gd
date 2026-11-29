@@ -32,7 +32,8 @@ func _rich() -> void:
 		c.stock[i] = 1000
 
 
-## `count` towns (level 3, 20,000 people) on the seat's land whose six neighbours are its own, not next to one another.
+## `count` towns (level 3, 20,000 people, each with a barracks) on the seat's land whose six neighbours are its own, not next
+## to one another.
 func _towns(count: int) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	for i: int in AiKnow.land_of(_g, SEAT):
@@ -45,6 +46,7 @@ func _towns(count: int) -> Array[Vector2i]:
 			fits = fits and AiKnow.hex_distance(hex, other) > 2
 		if fits:
 			ArmyFixture.town(_g, hex, 3, 20000)
+			ArmyFixture.barracks(_g, hex)
 			out.append(hex)
 		if out.size() == count:
 			break

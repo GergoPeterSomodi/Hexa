@@ -19,6 +19,7 @@ func before_each() -> void:
 	_g = ArmyFixture.game()
 	_hex = ArmyFixture.find_town(_g)
 	ArmyFixture.town(_g, _hex)
+	ArmyFixture.barracks(_g, _hex)
 	ArmyFixture.rich(_g)
 	Session.start_game(_g)
 	_scene = (load(MAP) as PackedScene).instantiate() as MapScene
@@ -127,6 +128,26 @@ func test_build_here_is_offered_only_where_building_is() -> void:
 	assert_true(_menu().open_for(hex, Vector2(10, 10)))
 	assert_ne(_label_of(&"build_tab"), "", "an own hex with options offers Build here")
 	assert_eq(_label_of(&"details"), "Tile details...")
+
+
+## The Raise item's {enabled, tooltip} on the test's town.
+func _raise_item() -> Array:
+	assert_true(_menu().open_for(_hex, Vector2(10, 10)))
+	var out: Array = []
+	for entry: Dictionary in _menu().entries():
+		if StringName(entry["action"][0]) == &"raise_tab":
+			out = [entry["enabled"], _menu().get_item_tooltip(_menu().get_item_index(int(entry["id"])))]
+	return out
+
+
+## RQ8: no enabled item the rules refuse. Where no barracks stands the item is off, says why, and does nothing when chosen.
+func test_with_no_barracks_the_raise_item_is_off_and_says_why() -> void:
+	assert_eq(_raise_item(), [true, ""], "with a barracks")
+	_g.state.barracks[_g.map.index_of(_hex)] = 0
+	_g.version += 1
+	assert_eq(_raise_item(), [false, "No barracks here: build one in the Town tab"])
+	_menu().id_pressed.emit(_menu().item_id_of(&"raise_tab"))
+	assert_ne(_scene.selected, _hex, "a disabled item carries nothing out")
 
 
 func test_raise_item_selects_the_hex_and_opens_the_army_tab() -> void:

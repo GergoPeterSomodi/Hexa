@@ -1,8 +1,9 @@
 ## The AI's forces steps (docs/architecture/m8-build-spec.md 4.8, 5.5, D19 to D21): `forces` queues companies for the seat's goal
 ## of men (recruitment-queue.md section 7: its queued companies count toward the goal, the upkeep room and the mix; it queues
-## only where its queue is shorter than AiDef.queue_depth), disbands one when the seat is broke or far over its goal (men under
-## arms only), merges armies standing together, then appends one army step for each army; `peace_army` is an army's step while the seat is at peace: its standing order is Hold, then it marches to its
-## post or halts on it. A step reads only AiKnow and AiBrief (never another step module) and acts only through AiKnow.act.
+## only at a usable barracks whose queue is shorter than AiDef.queue_depth), disbands one when the seat is broke or far over
+## its goal (men under arms only), merges armies standing together, then appends one army step for each army; `peace_army` is
+## an army's step while the seat is at peace: its standing order is Hold, then it marches to its post or halts on it.
+## A step reads only AiKnow and AiBrief (never another step module) and acts only through AiKnow.act.
 @warning_ignore_start("integer_division")
 class_name AiForces
 extends RefCounted
@@ -65,8 +66,8 @@ static func _raise(turn: AiTurn, game: Game, brief: AiBrief) -> void:
 
 
 ## One company: the kinds by want, the places by nearness to the front; the first kind the money allows and a place that takes
-## a company into its queue (AiKnow.may_queue) and whose check passes. The queued companies (`queued`, AiKnow.queued) count in
-## the mix and the upkeep. False when none does.
+## a company into its queue (AiKnow.may_queue: only a barracks does) and whose check passes. The queued companies (`queued`,
+## AiKnow.queued) count in the mix and the upkeep. False when none does.
 static func _raise_one(turn: AiTurn, game: Game, brief: AiBrief, at_war: bool, queued: Dictionary) -> bool:
 	var companies := _companies(game, brief.tag)
 	var waiting: Dictionary = queued["kinds"]

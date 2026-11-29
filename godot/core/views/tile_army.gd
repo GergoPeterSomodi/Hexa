@@ -109,8 +109,10 @@ static func _raise(game: Game, tag: StringName, hex: Vector2i) -> Dictionary:
 	for ud: UnitDef in game.defs.units:
 		if ud != null:
 			rows.append(_row(game, tag, hex, ud))
-	var head := "Men to levy %s · queue %d of %d" % [Words.number(Military.men_at_hand(game, tag, hex)),
-		Recruiting.queue_at(game, tag, hex).size(), Recruiting.queue_size(game, tag, hex)]
+	var head := "Men to levy %s" % Words.number(Military.men_at_hand(game, tag, hex))
+	var size := Recruiting.queue_size(game, tag, hex)
+	if size > 0:  # no barracks, no queue to count
+		head += " · queue %d of %d" % [Recruiting.queue_at(game, tag, hex).size(), size]
 	return {"head": head, "arms": {}, "rows": rows}
 
 

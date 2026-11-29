@@ -9,6 +9,7 @@ func _rich_town_game() -> Game:
 	ArmyFixture.rich(g)
 	var hex := ArmyFixture.find_town(g)
 	ArmyFixture.town(g, hex)
+	ArmyFixture.barracks(g, hex)
 	return g
 
 

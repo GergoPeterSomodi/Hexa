@@ -272,7 +272,9 @@ static func clear_here(game: Game, hex: Vector2i) -> Dictionary:
 	return verdict
 
 
-## Every change of a piece ends here: the hex_changed, then the loss of a queue whose settlement is gone.
+## Every change of a piece ends here: a barracks whose settlement is gone goes with it, then the hex_changed, then the loss
+## of that settlement's queue.
 static func _changed(game: Game, hex: Vector2i) -> void:
+	Recruiting.drop_without_settlement.call(game, hex)  # before the event: the district's upkeep is read again
 	game.emit({"kind": "hex_changed", "hex": hex})
 	Recruiting.lose_unheld.call(game, hex)  # called by reference: Recruiting reads the pieces

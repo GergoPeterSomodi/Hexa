@@ -14,7 +14,7 @@ extends MonkeyM5
 const FORCE_M6_STEP := 300
 ## The M6 counters a seed must raise above 0 (so its invariants cannot pass empty).
 const M6_REQUIRED: Array[String] = [
-	"m6_supply_keys", "m6_selects", "m6_orders", "m6_panel_actions", "m6_raises", "m6_hex_menus", "m6_military_pages",
+	"m6_supply_keys", "m6_selects", "m6_orders", "m6_panel_actions", "m6_raises", "m6_raised", "m6_hex_menus", "m6_military_pages",
 	"m6_replays", "m6_replay_blocked", "m6_file_keys", "m6_checks",
 ]
 ## The season flow's guard after a report closes (SeasonFlow.GUARD_MS, a double Space); an End season waits this long.
@@ -397,7 +397,8 @@ func _m6_panel(rng: Rng, vp: SubViewport, app: App, forced: bool = false) -> voi
 # ----- the Raise tab and the console's raise -----------------------------------------------------------------------------------------
 
 ## A raise at one of your hexes: the Raise tab's first enabled kind (`console` false) or the console's `raise c r kind n`. A
-## developer gift of ducats first, so a raise is not refused for money; the men come out of the hex's people.
+## developer gift of ducats first, so a raise is not refused for money, and on three hexes of four a developer barracks (the
+## logged door), so most raises are accepted and some are refused for want of one; the men come out of the hex's people.
 func _m6_raise(rng: Rng, vp: SubViewport, app: App, console: bool) -> void:
 	var game := Session.game
 	if game == null or Session.player_tag() == &"" or app.map_scene() == null:
@@ -407,6 +408,8 @@ func _m6_raise(rng: Rng, vp: SubViewport, app: App, console: bool) -> void:
 	if hex == MapScene.NO_HEX:
 		return
 	_bump("m6_raises")
+	_raise_barracks(app, hex)
+	var queued := Recruiting.queue_at(game, Session.player_tag(), hex).size()
 	var total := _m6_total(game)
 	if console:
 		var dev := app.hud().debug_overlay().console()
@@ -433,6 +436,15 @@ func _m6_raise(rng: Rng, vp: SubViewport, app: App, console: bool) -> void:
 		await _wait_frames(2)
 	if Session.game == game and not _m6_replaying(app):
 		assert_eq(_m6_total(game), total, "%s: a raise moves men out of the people, it creates none" % _tag)
+		if Recruiting.queue_at(game, Session.player_tag(), hex).size() > queued:
+			_bump("m6_raised")
+
+
+## A barracks on `hex` through the developer's logged door, on three hexes of four (no luck drawn: the others stay bare);
+## nothing while a season is replayed.
+func _raise_barracks(app: App, hex: Vector2i) -> void:
+	if (hex.x + hex.y) % 4 != 0 and not _m6_replaying(app):
+		ArmyFixture.barracks(Session.game, hex, Session)
 
 
 # ----- the hex menu -------------------------------------------------------------------------------------------------------------------

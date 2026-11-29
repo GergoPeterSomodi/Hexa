@@ -17,6 +17,7 @@ func before_each() -> void:
 	_g = ArmyFixture.game()
 	_hex = ArmyFixture.find_town(_g)
 	ArmyFixture.town(_g, _hex)
+	ArmyFixture.barracks(_g, _hex)
 	ArmyFixture.rich(_g)
 	Session.start_game(_g)
 	_toasts = []

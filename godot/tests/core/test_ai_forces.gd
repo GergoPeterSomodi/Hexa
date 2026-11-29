@@ -56,8 +56,8 @@ func _rich() -> void:
 		c.stock[i] = 1000
 
 
-## `count` towns (level 3, 20,000 people) on the seat's land, the first land hexes whose six neighbours are its own and that are
-## not next to one another; their hexes.
+## `count` towns (level 3, 20,000 people, each with a barracks) on the seat's land, the first land hexes whose six neighbours
+## are its own and that are not next to one another; their hexes.
 func _towns(count: int) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	for i: int in AiKnow.land_of(_g, SEAT):
@@ -70,6 +70,7 @@ func _towns(count: int) -> Array[Vector2i]:
 			fits = fits and AiKnow.hex_distance(hex, other) > 2
 		if fits:
 			ArmyFixture.town(_g, hex, 3, 20000)
+			ArmyFixture.barracks(_g, hex)
 			out.append(hex)
 			if out.size() == count:
 				break
@@ -321,6 +322,11 @@ func test_the_place_order_is_nearest_the_front_then_most_men_then_hex_index() ->
 	assert_eq(AiForces.place_order(_g, b), order, "the same order twice")
 
 
+## The first place of the order that has a barracks: the computer queues nowhere else (RQ8).
+func _first_barracks(b: AiBrief) -> Vector2i:
+	return AiForces.place_order(_g, b).filter(func(h: Vector2i) -> bool: return Recruiting.has_barracks(_g, h))[0]
+
+
 func test_a_raise_is_made_at_the_place_nearest_the_front() -> void:
 	_towns(3)
 	_rich()
@@ -328,11 +334,11 @@ func test_a_raise_is_made_at_the_place_nearest_the_front() -> void:
 	var b := _brief()
 	b.goal_men = 100000
 	b.army_room = 100000
-	var first := AiForces.place_order(_g, b)[0]
+	var first := _first_barracks(b)
 	_forces(b)
 	var raised := _acts_of("raise")
 	assert_gt(raised.size(), 0)
-	assert_eq(raised[0]["args"]["hex"], first, "the first company on the first place")
+	assert_eq(raised[0]["args"]["hex"], first, "the first company on the first barracks of the order")
 
 
 func test_p_a_place_whose_check_refuses_moves_to_the_next() -> void:
@@ -341,12 +347,12 @@ func test_p_a_place_whose_check_refuses_moves_to_the_next() -> void:
 	var b := _brief()
 	b.goal_men = 100000
 	b.army_room = 100000
-	var first := AiForces.place_order(_g, b)[0]
+	var first := _first_barracks(b)
 	# RQ6: the per-season cap is gone; the check refuses the first place for want of men (its people and its ring's are 0).
 	ArmyFixture.people_at(_g, first, 0)
 	for d: int in 6:
 		ArmyFixture.people_at(_g, ImproveRules.neighbour(first, d), 0)
-	assert_eq(AiForces.place_order(_g, b)[0], first, "still the first place")
+	assert_eq(_first_barracks(b), first, "still the first barracks")
 	AiForces.forces(_hook, _g, b, 0)
 	var raised := _acts_of("raise")
 	assert_gt(raised.size(), 0, "the other town takes it")

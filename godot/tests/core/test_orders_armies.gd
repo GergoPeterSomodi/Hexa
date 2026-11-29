@@ -10,6 +10,7 @@ func _rich_town_game() -> Game:
 	var g := ArmyFixture.game()
 	ArmyFixture.rich(g)
 	ArmyFixture.town(g, ArmyFixture.find_town(g))
+	ArmyFixture.barracks(g, ArmyFixture.find_town(g))
 	return g
 
 

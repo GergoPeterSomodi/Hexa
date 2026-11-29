@@ -18,6 +18,7 @@ func before_each() -> void:
 	_g = ArmyFixture.game()
 	_hex = ArmyFixture.find_town(_g)
 	ArmyFixture.town(_g, _hex)
+	ArmyFixture.barracks(_g, _hex)
 	ArmyFixture.rich(_g)
 	Session.start_game(_g)
 	_harness = UIHarness.new()
@@ -95,6 +96,18 @@ func test_one_tall_row_per_kind_with_the_hammer_following_the_verdict() -> void:
 		var verdict := Recruiting.raise_check(_g, {"hex": _hex, "kind": rows[i].kind, "count": 1, "tag": TAG})
 		assert_eq(rows[i].hammer().disabled, not bool(verdict["ok"]), "the hammer follows the verdict")
 	assert_false(rows[0].hammer().disabled, "the first kind is affordable here")
+
+
+## RQ8: where no barracks stands every row is off with the rule's words, and the head counts no queue.
+func test_with_no_barracks_every_row_is_off_with_the_rules_words() -> void:
+	_g.state.barracks[_g.map.index_of(_hex)] = 0
+	_g.version += 1
+	var screen := await _open(_hex)
+	var rows := screen.company_rows()
+	var want := "no barracks at %s: companies are raised where a barracks stands" % Military.hex_text(_g, _hex)
+	var off := rows.filter(func(r: CompanyRow) -> bool: return r.hammer().disabled and r.hammer().tooltip_text == want)
+	assert_eq([rows.size(), off.size()], [4, 4])
+	assert_false(screen.head_label().text.contains("queue "), screen.head_label().text)
 
 
 func test_disabled_rows_show_their_reason() -> void:

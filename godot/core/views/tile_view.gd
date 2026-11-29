@@ -436,7 +436,7 @@ static func _army(game: Game, viewer: StringName, hex: Vector2i, case_id: String
 	var reason := ""
 	if not raise and seen == 0 and case_id != &"sea" and case_id != &"sandbox":
 		if case_id == &"own":
-			reason = "Raising needs a village or larger"
+			reason = "Companies are raised at a barracks"
 		elif sight == &"sight":
 			reason = "No armies here"
 		else:

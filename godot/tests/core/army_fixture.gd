@@ -9,8 +9,9 @@
 ##   army(game, tag, hex, kind, count, raised_turn): an army of `tag` on `hex` made through the door (no raise), with its full
 ##                      move points (a fresh army).
 ##   spent(game, army, points): the army has only `points` move points left (moves-build-spec.md R12; cut to 0 and its full).
-##   raise_now(game, args, door, muster): a setup's raise, its companies standing now (the logged `raise`, then the logged
-##                      developer muster; its verdict with the army).
+##   barracks(game, hex, door): a barracks on the settlement of `hex` when none stands there (the logged developer door).
+##   raise_now(game, args, door, muster): a setup's raise, its companies standing now (a barracks given where the raiser's
+##                      settlement has none, the logged `raise`, then the logged developer muster; its verdict with the army).
 class_name ArmyFixture
 extends RefCounted
 
@@ -96,16 +97,29 @@ static func army(g: Game, tag: StringName, hex: Vector2i, kind: int, count: int,
 	return a
 
 
-## A raised company, standing now (docs/design/recruitment-queue.md, tasks RQ0 and RQ6): paid, levied and in an army this
+## A barracks on the settlement of `hex` through the developer door (logged, so a replay gives the same game); nothing where
+## one stands or there is no settlement. `door` is the object with dev_barracks: the game when none is given, the Session in a
+## window test (which sends the events).
+static func barracks(g: Game, hex: Vector2i, door: Object = null) -> void:
+	if not Recruiting.has_barracks(g, hex):
+		(door if door != null else g).call("dev_barracks", hex)
+
+
+## A raised company, standing now (docs/design/recruitment-queue.md, tasks RQ0, RQ6 and RQ8): paid, levied and in an army this
 ## season. A test that needs a raised company only as its setup gets it here; a test about raising calls the action itself.
-## The action `raise` queues the companies, then the developer muster (dev_muster, logged like the raise, so a replay gives the
-## same game) puts them in an army now, with no move points left this season (it waits, as a raised army did). `args` are the
+## A settlement the raiser holds gets a barracks first when it has none (barracks: logged). The action `raise` queues the
+## companies, then the developer muster (dev_muster, logged like the raise, so a replay gives the same game) puts them in an
+## army now, with no move points left this season (it waits, as a raised army did). `args` are the
 ## action's, {hex, kind, count, tag}; `door` takes (action, args) and is g.act when none is given (Session.act in a window test,
 ## which adds the player's tag and sends the events); `muster` takes the queued ids and returns those placed: the door's own
 ## dev_muster when its object has one (Session), else g.dev_muster. The verdict: {ok, reason, army, musters}; not ok when a
 ## company could not stand (no room on the hex).
 static func raise_now(g: Game, args: Dictionary, door: Callable = Callable(), muster: Callable = Callable()) -> Dictionary:
 	var through: Callable = g.act if door.is_null() else door
+	var hex: Variant = args.get("hex")
+	if hex is Vector2i and Recruiting.holds(g, StringName(str(args.get("tag", g.player))), hex as Vector2i):
+		var holder: Object = door.get_object() if not door.is_null() else null
+		barracks(g, hex as Vector2i, holder if holder != null and holder.has_method("dev_barracks") else null)
 	var verdict: Dictionary = through.call("raise", args)
 	if not bool(verdict.get("ok", false)):
 		return verdict

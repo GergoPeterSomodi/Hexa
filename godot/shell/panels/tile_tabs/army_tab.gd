@@ -3,8 +3,8 @@
 ##   foreign armies in sight (named "An army of <country>", men exact, read-only: no arrow, no state line).
 ##   Raise a company here (own settlements only): the head line ("Men to levy ... · queue 2 of 5"), the arms banner when
 ##   the model gives arms (absent until M9.5), one compact CompanyRow per kind, and "Show all", which asks the App for the
-##   Raise companies window. A refusal every row shares word for word (a full queue, a siege, an enemy army: RQ6) is said
-##   once, on the counts' line after them, and the rows keep their own small line (issue 436).
+##   Raise companies window. A refusal every row shares word for word (no barracks, a full queue, a siege, an enemy army:
+##   RQ6, RQ8) is said once, on the counts' line after them, and the rows keep their own small line (issue 436).
 ## The 540 banner design (2026-11-26): on your own land, under the raise rows, two pairs of placeholder boxes (TileBoxes): Garrison
 ## and Muster log, Orders and Supply lines. Their rows are examples (muted, "soon"), except where the game already knows the value:
 ## the walls and the men of the garrison (the view's Fortress row) and the move points of your army here (TileArmy). The window's
@@ -226,8 +226,9 @@ func _build_raise(raise: Dictionary) -> void:
 		head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		add_child(head)
 	else:
-		# RQ6: the shared refusal (a full queue, a siege, an enemy army) stands on the counts' line, so that a besieged
-		# settlement's tab keeps the window's fit at 1280 x 720 (the 540 design's rule); the queue's own layout is RQ11's.
+		# RQ6: the shared refusal (no barracks, a full queue, a siege, an enemy army) stands on the counts' line, so that a
+		# besieged settlement's tab keeps the window's fit at 1280 x 720 (the 540 design's rule); the queue's own layout is
+		# RQ11's.
 		var line := _refusal(_season_words(shared))
 		line.add_child(head)
 		line.move_child(head, 0)
@@ -259,9 +260,12 @@ func _build_raise(raise: Dictionary) -> void:
 
 
 ## The shared refusal's words (M4; recruitment-queue.md section 8, said once under the head; the town and the hex are the
-## window's title already): a full queue reads "Queue full: 5 of 5. Withdraw one to change it.", a siege "Under siege: nothing
-## can be queued", an enemy army "An enemy army is here: nothing can be queued"; any other refusal as the rule says it.
+## window's title already): no barracks reads "No barracks here: ..." (BarracksView.no_barracks_words), a full queue "Queue
+## full: 5 of 5. Withdraw one to change it.", a siege "Under siege: nothing can be queued", an enemy army "An enemy army is
+## here: nothing can be queued"; any other refusal as the rule says it.
 func _season_words(shared: String) -> String:
+	if shared == Recruiting.no_barracks_reason(_game, _hex):
+		return BarracksView.no_barracks_words(_game, _hex)
 	var size := Recruiting.queue_size(_game, _viewer, _hex)
 	var queued := Recruiting.queue_at(_game, _viewer, _hex).size()
 	if size > 0 and queued >= size:

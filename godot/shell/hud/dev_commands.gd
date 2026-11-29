@@ -20,7 +20,7 @@ const HELP_LINES: Array[String] = [
 	"choose TAG   end [n]   goto c r   look spring|summer|autumn|winter|calendar",
 	"give c r [c r ...] TAG|none   digest   seed   help",
 	"money N [TAG]   goods KEY N [TAG]   tax low|normal|high   people c r N",
-	"raise c r kind [n]   muster   march ID c r   hold ID   armies   as TAG action ...",
+	"raise c r kind [n]   barracks c r   muster   march ID c r   hold ID   armies   as TAG action ...",
 	"declare TAG   peace TAG take|white|yield   storm ID c r   standing ID hold|withdraw   wars",
 	"ai TAG   ai off|on   ai pass|play TAG   watch",
 ]
@@ -35,7 +35,7 @@ const WAIT_SEASON := "wait for the season to end."
 
 
 ## Reads a line: {kind, action, args, problem}. `kind` is &"act", &"end", &"goto", &"look", &"give", &"money", &"goods", &"people",
-## &"digest", &"seed", &"help" or &"" (a problem, whose words are in `problem`).
+## &"digest", &"seed", &"help", &"muster", &"barracks" or &"" (a problem, whose words are in `problem`).
 static func parse(text: String, game: Game) -> Dictionary:
 	var words := text.strip_edges().split(" ", false)
 	if words.is_empty():
@@ -69,6 +69,8 @@ static func parse(text: String, game: Game) -> Dictionary:
 			return _parse_raise(rest, game)
 		"muster":
 			return _parse_muster(rest, game)
+		"barracks":
+			return _parse_barracks(rest, game)
 		"march":
 			return _parse_march(rest, game)
 		"hold":
@@ -138,6 +140,12 @@ static func run(text: String, ctx: ShellContext) -> String:
 			if placed.is_empty():
 				return "Refused: no queued company can stand now."
 			return "Done: %s ready." % Words.plural(placed.size(), "company", "companies")
+		&"barracks":
+			var at: Vector2i = args["hex"]
+			if not Session.dev_barracks(at):
+				return "Refused: no settlement at %d %d, or a barracks stands there." % [at.x, at.y]
+			ctx.request(&"refresh_hud")
+			return "Done: a barracks at %s." % Military.hex_text(Session.game, at)
 		&"wars":
 			return _wars_words(Session.game)
 		&"give":
@@ -386,6 +394,19 @@ static func _parse_muster(rest: PackedStringArray, game: Game) -> Dictionary:
 	if shut != "":
 		return _problem(shut)
 	return _made(&"muster", "", {})
+
+
+## `barracks c r`: a barracks stands on the settlement from now (Session.dev_barracks, logged), whatever its size and owner.
+static func _parse_barracks(rest: PackedStringArray, game: Game) -> Dictionary:
+	if rest.size() != 2:
+		return _problem("Use: barracks c r")
+	var shut := _economy_problem(game)
+	if shut != "":
+		return _problem(shut)
+	var hex: Variant = _hex_of(rest[0], rest[1], game)
+	if hex == null:
+		return _no_hex(rest[0], rest[1])
+	return _made(&"barracks", "", {"hex": hex})
 
 
 ## `march ID c r`: the army goes to the hex (Movement.march through Session.act).

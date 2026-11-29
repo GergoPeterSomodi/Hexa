@@ -192,6 +192,7 @@ func test_the_queue_writes_only_its_owners_fields() -> void:
 	var g := ArmyFixture.game()
 	var town := ArmyFixture.find_town(g)
 	ArmyFixture.town(g, town)
+	ArmyFixture.barracks(g, town)
 	ArmyFixture.rich(g)
 	var changed := _act(g, "raise", {"hex": town, "kind": 0, "count": 3, "tag": ArmyFixture.TAG})
 	for key: String in ["musters", "purse", "stores", "people", "people_flows"]:
@@ -257,6 +258,7 @@ func test_a_walk_in_that_loses_a_queue_writes_only_the_sieges_owners() -> void:
 			break
 	assert_ne(town, Army.NO_HEX, "precondition: land a walk-in may take")
 	ArmyFixture.town(g, town, 2)
+	ArmyFixture.barracks(g, town)
 	assert_true(bool(g.act("raise", {"hex": town, "kind": 0, "count": 1, "tag": ArmyFixture.TAG})["ok"]))
 	var enemy := WarFixture.neighbour_of(g, ArmyFixture.TAG)
 	WarFixture.at_war(g, enemy, ArmyFixture.TAG)

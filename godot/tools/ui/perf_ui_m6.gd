@@ -98,6 +98,7 @@ func _raise_companies(session: Node, g: Game) -> int:
 		g.state.people[i] = maxi(int(g.state.people[i]), 20000)
 		g.districts.clear()
 		g.version += 1
+		session.call("dev_barracks", hex)  # companies are raised where a barracks stands (RQ8): the logged developer door
 		var verdict := session.call("act", "raise", {"hex": hex, "kind": kind, "count": 1}) as Dictionary
 		if bool(verdict.get("ok", false)):
 			# The queue (recruitment-queue.md, RQ6): the company stands now through the logged developer muster.

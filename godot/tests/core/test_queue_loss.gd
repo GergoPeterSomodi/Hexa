@@ -58,9 +58,11 @@ func _town(g: Game, walled: bool) -> Vector2i:
 	return best
 
 
-## `QUEUED` pikemen companies queued at `town`, its people few enough that the ring gives men too; the entries.
+## `QUEUED` pikemen companies queued at `town` (given a barracks first: the logged developer door), its people few enough
+## that the ring gives men too; the entries.
 func _queue(g: Game, town: Vector2i) -> Array[Muster]:
 	assert_ne(town, Army.NO_HEX, "precondition: such a settlement exists")
+	ArmyFixture.barracks(g, town)
 	assert_true(g.dev_people(town, 3000))
 	var v := g.act("raise", {"hex": town, "kind": PIKE, "count": QUEUED, "tag": MLO})
 	assert_true(bool(v["ok"]), str(v))
@@ -511,6 +513,7 @@ func _campaign(g: Game, walled: bool, order: String) -> StringName:
 	assert_eq(pair.size(), 2, "precondition: a front")
 	var home: Vector2i = pair[0]
 	var town: Vector2i = pair[1]
+	ArmyFixture.barracks(g, town)  # Milan queues there (the logged developer door)
 	assert_true(g.dev_people(home, 100000))
 	for count: int in [5, g.defs.stack_limit - 5]:
 		var raised := ArmyFixture.raise_now(g, {"hex": home, "kind": PIKE, "count": count, "tag": SAV})

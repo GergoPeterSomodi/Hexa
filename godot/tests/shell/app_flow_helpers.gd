@@ -59,8 +59,9 @@ static func has_toast(app: App, part: String) -> bool:
 
 
 ## A console raise as a test's setup ("raise c r kind [n]", also with "as TAG"): ArmyFixture.raise_now with the console as its
-## door and Session.dev_muster as its muster, so the companies are queued by the console and stand now (both logged). The
-## console's answer of the raise. A test about the console's raise calls DevCommands.run itself.
+## door and Session.dev_muster as its muster, so the companies are queued by the console and stand now; a settlement the
+## raiser holds with no barracks gets one first through Session.dev_barracks (all logged). The console's answer of the raise.
+## A test about the console's raise calls DevCommands.run itself.
 static func console_raise(ctx: ShellContext, line: String) -> String:
 	var said: Array[String] = [""]
 	var door := func(_action: String, _args: Dictionary) -> Dictionary:
@@ -70,7 +71,11 @@ static func console_raise(ctx: ShellContext, line: String) -> String:
 		for id: int in range(first, Session.game.next_muster_id):
 			ids.append(id)
 		return {"ok": said[0].begins_with("Done"), "reason": said[0], "musters": ids}
-	ArmyFixture.raise_now(Session.game, DevCommands.parse(line, Session.game)["args"], door, Session.dev_muster)
+	var args: Dictionary = DevCommands.parse(line, Session.game)["args"]
+	var hex: Variant = args.get("hex")
+	if hex is Vector2i and Recruiting.holds(Session.game, StringName(str(args.get("tag", Session.player_tag()))), hex as Vector2i):
+		ArmyFixture.barracks(Session.game, hex as Vector2i, Session)
+	ArmyFixture.raise_now(Session.game, args, door, Session.dev_muster)
 	return said[0]
 
 

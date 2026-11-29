@@ -11,10 +11,14 @@ const GEN := AiFixture.GENOA
 ## (the muster step), one leg later than an instant raise did, so the first district falls in turn 12, not 11; Milan has the
 ## same companies through turn 9 (5 by turn 3, 12 by turn 9; from turn 11 some seasons differ by one), and by the peace of
 ## turn 19 it holds 4 Genoese districts instead of 1, of which the take peace moves 3.
+## RQ8 (the barracks requirement) moved the last: Milan queues one company a season at each of its barracks alone (one at the
+## start, two by turn 4, three at war), so it has 3 companies by turn 3 where it had 5, and 10 by turn 9 where it had 12.
+## The declaration, the first district and the peace keep their seasons, but at turn 18 it holds 1 Genoese district where it
+## held 4, and the take peace moves that 1.
 const DECLARED := 7
 const FIRST_TAKEN := 12
 const PEACE_TURN := 19
-const MOVED := 3
+const MOVED := 1
 
 
 func _duel() -> Game:

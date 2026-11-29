@@ -272,11 +272,12 @@ static func queued(game: Game, tag: StringName) -> Dictionary:
 	return out
 
 
-## Whether the seat queues at its settlement `hex` now (section 7, "Using the queue"): fewer than `depth` of its companies
-## queued there, the queue not waiting (a siege, an enemy army, the settlement not its own: usable_barracks counts a besieged
-## barracks, this does not), and fewer than the stack limit of its companies on the hex (a ready company would wait there).
+## Whether the seat queues at its settlement `hex` now (section 7, "Using the queue"): a barracks there, fewer than `depth`
+## of its companies queued, the queue not waiting (a siege, an enemy army, the settlement not its own: usable_barracks counts
+## a besieged barracks, this does not), and fewer than the stack limit of its companies on the hex (a ready company would
+## wait there).
 static func may_queue(game: Game, tag: StringName, hex: Vector2i, depth: int) -> bool:
-	if Recruiting.queue_at(game, tag, hex).size() >= depth:
+	if not Recruiting.has_barracks(game, hex) or Recruiting.queue_at(game, tag, hex).size() >= depth:
 		return false
 	if Recruiting.halt_of(game, tag, hex) != Recruiting.WAIT_NONE:
 		return false

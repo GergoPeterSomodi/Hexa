@@ -55,6 +55,21 @@ static func size_need(game: Game, hex: Vector2i) -> String:
 	return needs_words(game).trim_prefix("needs ") + " or larger"
 
 
+## The Army tab's stop line on your own settlement with no barracks (section 8): one you are building is said so; where the
+## size rule refuses, its words; else it points at the Town tab, but not under a siege or occupation, which refuse the
+## build (the tab says why). It asks the size rule, so it is for the owner's own screens only.
+static func no_barracks_words(game: Game, hex: Vector2i) -> String:
+	var work := game.state.work_at(hex)
+	if work != null and work.action == Works.BARRACKS and work.tag == Territory.owner_tag(game, hex):
+		return "No barracks here: one is being built"
+	var small := Recruiting.size_reason(game, hex)
+	if small != "":
+		return "No barracks here: %s" % small
+	if Sieges.at(game, hex) != null or Occupation.is_occupied(game, hex):
+		return "No barracks here"
+	return "No barracks here: build one in the Town tab"
+
+
 ## The ducats a year of a barracks (its upkeep a season, four times); 0 in a game without countries or its numbers.
 static func upkeep_a_year(game: Game) -> int:
 	var def := Recruiting.def_of(game)

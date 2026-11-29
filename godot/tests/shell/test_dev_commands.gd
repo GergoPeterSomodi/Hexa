@@ -404,6 +404,34 @@ func _march_goal(army: Army, from: Vector2i) -> Vector2i:
 	return Vector2i(-1, -1)
 
 
+## RQ8: `barracks c r` puts one through the logged developer door, and the console's raise is then taken there.
+func test_barracks_puts_one_logs_it_and_the_raise_follows() -> void:
+	var hex := Vector2i(-1, -1)
+	for spot: Vector2i in AiKnow.settlements(_game(), &"GEN"):
+		if not Recruiting.has_barracks(_game(), spot):
+			hex = spot
+			break
+	assert_ne(hex, Vector2i(-1, -1), "precondition: a settlement of Genoa with none")
+	var line := "barracks %d %d" % [hex.x, hex.y]
+	var raise := "as GEN raise %d %d pikemen" % [hex.x, hex.y]
+	assert_true(DevCommands.run(raise, _ctx).begins_with("Refused: no barracks at "))
+	var parsed := DevCommands.parse(line, _game())
+	assert_eq([parsed["kind"], parsed["args"], parsed["problem"]], [&"barracks", {"hex": hex}, ""])
+	assert_eq(DevCommands.run(line, _ctx), "Done: a barracks at %s." % Military.hex_text(_game(), hex))
+	assert_true(Recruiting.has_barracks(_game(), hex))
+	assert_eq(_game().action_log.back()["action"], "dev_barracks", "logged for the replay")
+	assert_eq(_sent, [[&"refresh_hud", {}]])
+	assert_true(DevCommands.run(raise, _ctx).begins_with("Done"))
+	var before := _game().digest()
+	assert_eq(DevCommands.run(line, _ctx), "Refused: no settlement at %d %d, or a barracks stands there." % [hex.x, hex.y])
+	assert_eq(_game().digest(), before)
+	assert_eq(_problem("barracks 1"), "Use: barracks c r")
+	assert_eq(_problem("barracks 999 999"), "no such hex 999 999.")
+	assert_true(DevCommands.run("help", _ctx).contains("barracks c r"))
+	Session.new_game(MapScene.MAP_ID, MapScene.START_SEED)
+	assert_eq(DevCommands.run("barracks 6 13", _ctx), "This map has no countries.")
+
+
 func test_help_names_the_money_commands() -> void:
 	var help := DevCommands.run("help", _ctx)
 	for word: String in ["money", "goods", "tax low|normal|high"]:

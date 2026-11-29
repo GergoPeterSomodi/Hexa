@@ -1,9 +1,10 @@
 ## The hex menu (docs/architecture/tilewin-build-spec.md R31; before: m6-build-spec 6.1 and 6.8; L19, issue #209). A right click,
 ## or O and Shift+F10 at the cursor, on a hex of yours while no army of yours is selected opens it at the pointer (or the hex),
 ## under the place name. Items: "Tile details..." (the window on Land), "Build here..." (the window on Buildings; when building
-## is offered), "Raise companies..." (the window on Army; your settlement), "Show supply (6)", one "Select <army>" per army of
-## yours on the hex, the war items, and "Cancel <work>" for your work under way. Keyboard: the PopupMenu's own focus (Up, Down,
-## Enter, Esc). A choice is emitted as chosen(action) and then carried out here, so no App wiring is needed:
+## is offered), "Raise companies..." (the window on Army; your settlement, disabled where no barracks stands), "Show supply
+## (6)", one "Select <army>" per army of yours on the hex, the war items, and "Cancel <work>" for your work under way.
+## Keyboard: the PopupMenu's own focus (Up, Down, Enter, Esc). A choice is emitted as chosen(action) and then carried out
+## here, so no App wiring is needed:
 ##   [&"details", hex]          selects the hex and opens its Town tab (Land and Buildings are one since issue 436)
 ##   [&"build_tab", hex]        selects the hex and opens its Town tab (its building strips are on top)
 ##   [&"raise_tab", hex]        selects the hex and opens its Army tab
@@ -57,7 +58,9 @@ func open_for(hex: Vector2i, at: Vector2) -> bool:
 	if not ImprovePreview.options_of(game, tag, hex).is_empty():
 		_add_item("Build here...", [&"build_tab", hex], true, "")
 	if Military.raise_offered(game, tag, hex):
-		_add_item("Raise companies...", [&"raise_tab", hex], true, "")
+		var barracks := Recruiting.has_barracks(game, hex)
+		_add_item("Raise companies...", [&"raise_tab", hex], barracks,
+			"" if barracks else BarracksView.no_barracks_words(game, hex))
 	_section()
 	for army: Army in Armies.at(game, hex):
 		if army.tag == tag:

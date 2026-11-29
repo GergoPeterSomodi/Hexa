@@ -163,7 +163,8 @@ func _check_walks(g: Game, budgets: Dictionary, season: int, winter: bool) -> vo
 			var cost := steps.cost(g.map.index_of(here), d, rules)
 			assert_ne(cost, StepCosts.CLOSED, "no closed pass is crossed, " + label)
 			assert_ne(cost, StepCosts.BLOCKED, "no blocked edge is crossed, " + label)
-			assert_true(Movement.open_to(g, tag, there), "the land is open to the country, " + label)
+			if not _peace_after(g, e, tag, Territory.owner_tag(g, there)):  # a peace later in the season shuts the land again
+				assert_true(Movement.open_to(g, tag, there), "the land is open to the country, " + label)
 			if cost == StepCosts.WADE:
 				assert_eq(k, 0, "a wade is a leg's first step only, " + label)
 			else:
@@ -172,6 +173,20 @@ func _check_walks(g: Game, budgets: Dictionary, season: int, winter: bool) -> vo
 			_seen["single_steps"] += 1  # the first step may cost more than the points (walk_season): one step only
 		else:
 			assert_lte(spent, int(budgets.get(army_id, 0)), "no more move points than the slowest unit has, " + label)
+
+
+## Whether the season's events hold a peace between the two countries after the walk (the walks are checked at the season's
+## end: land a country entered while at war is closed to it once the peace is made).
+func _peace_after(g: Game, walk: Dictionary, a: StringName, b: StringName) -> bool:
+	var seen := false
+	for x: Dictionary in g.events:
+		if is_same(x, walk):
+			seen = true
+		elif seen and str(x.get("kind", "")) == "peace_made":
+			var pair := [StringName(str(x.get("tag", ""))), StringName(str(x.get("target", "")))]
+			if a in pair and b in pair:
+				return true
+	return false
 
 
 ## The identity and the state at the end of a season. `pre` is the census before the actions, `post` after the season,
@@ -377,6 +392,7 @@ func test_a_lost_queue_with_men_on_foreign_land_keeps_the_identity() -> void:
 			break
 	assert_ne(town, Army.NO_HEX, "precondition: land a walk-in may take")
 	ArmyFixture.town(g, town, 2, 1000)  # few people: the ring gives men too
+	ArmyFixture.barracks(g, town)
 	assert_true(bool(g.act("raise", {"hex": town, "kind": 0, "count": 2, "tag": ArmyFixture.TAG})["ok"]))
 	var sources: Array[Vector2i] = []
 	for source: Array in g.musters[0].levy + g.musters[1].levy:

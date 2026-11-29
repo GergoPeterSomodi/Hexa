@@ -2,7 +2,8 @@
 ## the muster step trains one company a settlement a season and puts a ready one in an army that may march at once, and the
 ## waiting rules (a siege, an enemy army, no room) hold the queue and those behind the company in training. A foreign army
 ## that is no enemy changes nothing. The developer's muster, the replay, and save and load in every waiting state after real
-## queuing. Until RQ8 every settlement queues. A settlement that changes hands loses its queue (RQ7): test_queue_loss.
+## queuing. A settlement that changes hands loses its queue (RQ7): test_queue_loss; the barracks requirement (RQ8):
+## test_barracks_raise.
 extends GutTest
 
 const MLO := &"MLO"
@@ -34,7 +35,8 @@ func _game() -> Game:
 	return g
 
 
-## A town or larger of Milan whose six neighbours are land Milan owns; the one with the most people.
+## A town or larger of Milan whose six neighbours are land Milan owns, the one with the most people; given a barracks (the
+## logged developer door).
 func _town(g: Game) -> Vector2i:
 	var best := Army.NO_HEX
 	var most := -1
@@ -48,6 +50,7 @@ func _town(g: Game) -> Vector2i:
 		if ring and int(g.state.people[i]) > most:
 			most = int(g.state.people[i])
 			best = hex
+	ArmyFixture.barracks(g, best)
 	return best
 
 
@@ -57,11 +60,12 @@ func _war(g: Game) -> void:
 	assert_true(bool(g.act("declare_war", {"target": SAV, "tag": MLO})["ok"]), "Milan declares war on Savoy")
 
 
-## A settlement of Milan with walls (a fortress: an enemy army there is besieged by the sieges phase).
+## A settlement of Milan with walls (a fortress: an enemy army there is besieged by the sieges phase), given a barracks.
 func _walled(g: Game) -> Vector2i:
 	for i: int in Territory.districts(g, Countries.by_tag(g, MLO).id):
 		var hex := g.map.hex_of(i)
 		if int(g.state.main_use[i]) == ImproveRules.SETTLEMENT and Occupation.fortress_level(g, hex) > 0:
+			ArmyFixture.barracks(g, hex)
 			return hex
 	return Army.NO_HEX
 
@@ -270,7 +274,10 @@ func test_settlements_train_side_by_side() -> void:
 	var town := _town(g)
 	var other := Army.NO_HEX
 	for hex: Vector2i in AiKnow.settlements(g, MLO):
-		if hex != town and bool(g.check("raise", {"hex": hex, "kind": PIKE, "count": 1, "tag": MLO})["ok"]):
+		if hex == town:
+			continue
+		ArmyFixture.barracks(g, hex)
+		if bool(g.check("raise", {"hex": hex, "kind": PIKE, "count": 1, "tag": MLO})["ok"]):
 			other = hex
 			break
 	assert_true(bool(_raise(g, town)["ok"]) and bool(_raise(g, other)["ok"]))
@@ -428,7 +435,7 @@ func test_random_queuing_and_withdrawing_keep_every_invariant() -> void:
 					seen[action] = int(seen[action]) + 1
 		# A settlement with no army on it: the developer's transfer sends none home, and an army may not stay on closed land.
 		var open := g.musters.filter(func(m: Muster) -> bool: return Armies.at(g, m.hex).is_empty())
-		if season % 5 == 2 and not open.is_empty():
+		if season % 2 == 0 and not open.is_empty():  # often: queues stand at the barracks alone, many with an army (RQ8)
 			var taken := open[0] as Muster
 			g.dev_transfer([taken.hex] as Array[Vector2i], Countries.by_tag(g, SAV if taken.tag != SAV else MLO).id)
 		Season.run(g)

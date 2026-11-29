@@ -13,7 +13,7 @@ class_name PageMilitary
 extends StudyPage
 
 const NO_DATA := "No data yet."
-const NO_ARMY := "You have no army. Raise companies in your towns and villages (the hex panel's Raise tab)."
+const NO_ARMY := "You have no army. Companies are raised at a barracks (the Army tab of its settlement)."
 const NO_SEEN := "No foreign army in sight."
 const SPAN_KEY := "state/study_span"
 const SPAN_CHOICES: Array[int] = [12, 40]

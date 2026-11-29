@@ -269,6 +269,7 @@ static func _fixture(tree: SceneTree, session: Node, g: Game) -> Array[int]:
 	_stand(session, verdict)
 	var inland := _own_hex_at(g, GENOA, 2)
 	if inland.x >= 0:
+		session.call("dev_barracks", inland)  # companies are raised where a barracks stands (RQ8): the logged developer door
 		_stand(session, session.call("act", "raise", {"hex": inland, "kind": kind, "count": RAISE_COUNT_B}) as Dictionary)
 	var ids: Array[int] = []
 	for army: Army in Armies.of_country(g, TAG):

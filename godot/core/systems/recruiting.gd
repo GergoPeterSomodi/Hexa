@@ -5,10 +5,10 @@
 ## army; the developer's muster finishes entries now. The loss (task RQ7): a settlement's queue ends the moment its country
 ## no longer holds it (lose_unheld, called by every writer of a hex's owner, occupier or settlement), so no entry stands on
 ## land its country does not hold. Every ducat goes through Treasury.move (raise, refund), every good through Stores.move,
-## every man through People (levy, give_back). The barracks requirement is task RQ8: until then every settlement queues.
-## Writes `state.barracks`, `musters` and `next_muster_id` (and, through the Armies door, the armies a
-## ready company joins) and nothing else. No change of owner writes the barracks: it stands through capture and passes with
-## ceded land (section 13, question 4).
+## every man through People (levy, give_back). Companies are queued only where a barracks stands (task RQ8, decision 11): the
+## raise check and a saved entry both ask for one. Writes `state.barracks`, `musters` and `next_muster_id` (and, through the
+## Armies door, the armies a ready company joins) and nothing else. No change of owner writes the barracks: it stands through
+## capture and passes with ceded land (section 13, question 4). It goes only with its settlement (drop_without_settlement).
 class_name Recruiting
 extends RefCounted
 
@@ -125,6 +125,19 @@ static func finish(game: Game, hex: Vector2i) -> Dictionary:
 	return {"ok": true, "reason": ""}
 
 
+## The raise check's refusal on a settlement with no barracks (5.5 row 2).
+static func no_barracks_reason(game: Game, hex: Vector2i) -> String:
+	return "no barracks at %s: companies are raised where a barracks stands" % Military.hex_text(game, hex)
+
+
+## A barracks is a building of a settlement (4.1): where the settlement of `hex` is gone, its barracks goes with it (a save
+## holds none elsewhere). Improve calls it after each change of a piece; no rule of the game takes a settlement of the map
+## off it, so only a hex that is no place of the map can lose one this way.
+static func drop_without_settlement(game: Game, hex: Vector2i) -> void:
+	if has_barracks(game, hex) and int(game.state.main_use[game.map.index_of(hex)]) != ImproveRules.SETTLEMENT:
+		game.state.barracks[game.map.index_of(hex)] = 0
+
+
 ## Puts a barracks on a settlement. False, with nothing changed, off the map, on a hex with no settlement and where one
 ## stands already. No level, owner or payment is asked: those are the building action's rules.
 static func put(game: Game, hex: Vector2i) -> bool:
@@ -150,9 +163,10 @@ static func to_dict(game: Game) -> Dictionary:
 
 ## Fills game.musters and next_muster_id from a saved body, or refuses with PROBLEM_BODY and changes nothing. It refuses a
 ## wrong schema, a next id out of int32 or below 1, an entry that fails Muster.from_dict, an id not ascending from 1 or not
-## below the next id, a tag that is no country of the game, a hex that is no settlement its tag holds unoccupied (holds), a
-## kind that is no UnitDef, a queued_turn before the first season or after this one, and a levy that is not the company's
-## full men taken, each source once, from land on the hex and its ring. Who holds the sources is not asked.
+## below the next id, a tag that is no country of the game, a hex that is no settlement its tag holds unoccupied (holds) or
+## that has no barracks, a kind that is no UnitDef, a queued_turn before the first season or after this one, and a levy that
+## is not the company's full men taken, each source once, from land on the hex and its ring. Who holds the sources is not
+## asked.
 static func from_dict(d: Dictionary, game: Game) -> String:
 	if game == null or game.map == null or game.defs == null or str(d.get("schema", "")) != SCHEMA:
 		return PROBLEM_BODY
@@ -183,10 +197,11 @@ static func digest(game: Game) -> String:
 	return "%d\n%s" % [game.next_muster_id, "\n".join(lines)]
 
 
-## One saved entry against the game: its tag, its settlement held by the tag, its kind, its turn and its levy.
+## One saved entry against the game: its tag, its settlement held by the tag and with a barracks, its kind, its turn and its
+## levy.
 static func _muster_ok(game: Game, m: Muster) -> bool:
 	var ud := game.defs.unit_def(m.kind)
-	if Countries.by_tag(game, m.tag) == null or not holds(game, m.tag, m.hex) or ud == null:
+	if Countries.by_tag(game, m.tag) == null or not holds(game, m.tag, m.hex) or not has_barracks(game, m.hex) or ud == null:
 		return false
 	if m.queued_turn < Calendar.FIRST_TURN or m.queued_turn > game.turn:
 		return false
@@ -212,9 +227,9 @@ static func _levy_ok(game: Game, m: Muster, men: int) -> bool:
 
 
 ## Companies `tag` may hold queued at the settlement of `hex` (5.2): GameDefs.recruit_queue_size where a barracks stands, else
-## 0. Until the barracks requirement (task RQ8) every settlement queues: the size is the one place a later rule changes.
-static func queue_size(game: Game, _tag: StringName, _hex: Vector2i) -> int:
-	return game.defs.recruit_queue_size if game != null and game.defs != null else 0
+## 0. The size is the one place a later modifier of it goes.
+static func queue_size(game: Game, _tag: StringName, hex: Vector2i) -> int:
+	return game.defs.recruit_queue_size if game != null and game.defs != null and has_barracks(game, hex) else 0
 
 
 ## The seasons a company of `kind` queued by `tag` at `hex` trains (5.2: UnitDef.raise_seasons): the one place a later
@@ -317,9 +332,9 @@ static func ready_turn(game: Game, m: Muster) -> int:
 
 
 ## Whether `tag` may queue `count` companies of `kind` at `hex` now (5.5), the first refusal in the table's order: its own
-## settlement, not occupied; the kind and its level; room in the queue (the limit replaces the old per-season cap); no siege
-## and no enemy army; then men, ducats, goods and the books' limits. Room on the hex is not asked here (5.5: it is asked when a
-## company is ready). The barracks row arrives with task RQ8.
+## settlement, not occupied; a barracks there; the kind and its level; room in the queue (the limit replaces the old
+## per-season cap); no siege and no enemy army; then men, ducats, goods and the books' limits. Room on the hex is not asked
+## here (5.5: it is asked when a company is ready).
 static func raise_check(game: Game, args: Dictionary) -> Dictionary:
 	if not (args.get("hex") is Vector2i):
 		return _refusal("no hex given")
@@ -341,6 +356,8 @@ static func raise_check(game: Game, args: Dictionary) -> Dictionary:
 	var i := game.map.index_of(hex)
 	if i < 0 or int(game.state.main_use[i]) != ImproveRules.SETTLEMENT:
 		return _refusal("companies are raised in towns and villages: no settlement here")
+	if not has_barracks(game, hex):
+		return _refusal(no_barracks_reason(game, hex))
 	var ud := game.defs.unit_def(int(kind))
 	if ud == null:
 		return _refusal("no such kind of company")

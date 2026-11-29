@@ -9,6 +9,7 @@ func _town_game() -> Game:
 	var g := ArmyFixture.game()
 	var hex := ArmyFixture.find_town(g)
 	ArmyFixture.town(g, hex)
+	ArmyFixture.barracks(g, hex)
 	ArmyFixture.rich(g)
 	return g
 
@@ -55,6 +56,7 @@ func test_the_armies_are_in_the_digest_and_the_save() -> void:
 	var before := g.digest()
 	var hex := ArmyFixture.find_town(g)
 	ArmyFixture.town(g, hex)
+	ArmyFixture.barracks(g, hex)
 	ArmyFixture.rich(g)
 	assert_true(bool(ArmyFixture.raise_now(g, {"hex": hex, "kind": 0, "count": 1, "tag": ArmyFixture.TAG})["ok"]))
 	assert_ne(g.digest(), before, "an army is in the digest")
@@ -110,6 +112,7 @@ func test_a_live_and_a_loaded_game_agree_on_witnesses_after_a_raise() -> void:
 	var g := ArmyFixture.game()
 	var hex := _border_town(g)
 	ArmyFixture.town(g, hex)
+	ArmyFixture.barracks(g, hex)
 	ArmyFixture.rich(g)
 	assert_true(bool(ArmyFixture.raise_now(g, {"hex": hex, "kind": 2, "count": 1, "tag": ArmyFixture.TAG})["ok"]))
 	assert_eq(Armies.at(g, hex).size(), 1, "the knights stand on the town")

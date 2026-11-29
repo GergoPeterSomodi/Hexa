@@ -302,6 +302,7 @@ func _tile_raise(rng: Rng, vp: SubViewport, app: App) -> void:
 			return
 		app.map_scene().select_hex(hex)
 		await _wait_frames(2)
+	_raise_barracks(app, hex)
 	var snap := _m4_snapshot()
 	_m4_note("raise screen")
 	var screen := ScreenIds.make(&"raise_screen") as RaiseScreen

@@ -61,6 +61,7 @@ func _three_towns() -> Array[Vector2i]:
 	var levels := [2, 3, 5]
 	for k: int in hexes.size():
 		ArmyFixture.town(_g, hexes[k], levels[k], 20000)
+		ArmyFixture.barracks(_g, hexes[k])
 	return hexes
 
 
@@ -69,6 +70,7 @@ func _three_towns() -> Array[Vector2i]:
 func test_own_army_is_a_row_with_its_id_and_an_open_flag() -> void:
 	var hex := _owned_land(TAG, 1)[0]
 	ArmyFixture.town(_g, hex, 3, 20000)
+	ArmyFixture.barracks(_g, hex)
 	var a := ArmyFixture.army(_g, TAG, hex, _kind("pikemen"), 2)
 	var view := TileArmy.of(_g, TAG, hex)
 	var rows := view.armies as Array
@@ -85,6 +87,7 @@ func test_own_army_is_a_row_with_its_id_and_an_open_flag() -> void:
 func test_foreign_army_in_sight_is_read_only_and_has_no_id() -> void:
 	var hex := _owned_land(TAG, 1)[0]
 	ArmyFixture.town(_g, hex, 3, 20000)
+	ArmyFixture.barracks(_g, hex)
 	ArmyFixture.army(_g, TAG, hex, _kind("pikemen"), 1)
 	var foreign := ArmyFixture.army(_g, SAV, hex, _kind("pikemen"), 2)
 	var rows := TileArmy.of(_g, TAG, hex).armies as Array
@@ -210,6 +213,7 @@ func test_can_raise_is_zero_on_foreign_land() -> void:
 func test_a_kind_above_the_settlement_level_is_locked_in_the_rules_words() -> void:
 	var village := _owned_land(TAG, 1)[0]
 	ArmyFixture.town(_g, village, 1, 20000)
+	ArmyFixture.barracks(_g, village)
 	var kind := _kind("knights")
 	var verdict := Recruiting.raise_check(_g, {"hex": village, "kind": kind, "count": 1, "tag": TAG})
 	var r := _row(TileArmy.of(_g, TAG, village), kind)
@@ -275,6 +279,7 @@ func test_the_model_has_no_direct_reads_of_state_or_the_player() -> void:
 func test_an_own_row_has_the_points_text_and_a_foreign_row_none() -> void:
 	var hex := _owned_land(TAG, 1)[0]
 	ArmyFixture.town(_g, hex, 3, 20000)
+	ArmyFixture.barracks(_g, hex)
 	var a := ArmyFixture.army(_g, TAG, hex, _kind("pikemen"), 1)
 	ArmyFixture.army(_g, SAV, hex, _kind("pikemen"), 1)
 	var full := Allowance.full(_g, a)

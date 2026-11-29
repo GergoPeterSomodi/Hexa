@@ -1,9 +1,10 @@
 ## The tile window's fit (the owner's 540 banner design of 2026-11-26): full height under the top bar, no scrollbar, and every
 ## visible part inside the window at 1920 x 1080, 2560 x 1440 (UI scale 1.0), 1280 x 720 and 1024 x 600, on your own walled port
-## town (Genoa, every live tab), another country's land, your fortress under siege, the sea and a never discovered hex. When the
-## window is short the placeholder boxes hide first, then the facts' sections; the building strips, the siege block and the
-## raise rows never hide. Placeholders never show on foreign land, at sea or in deep fog. Planted faults: a fixed 640 window (the
-## height check), a scrollbar left on (the bar check), a placeholder on foreign land (the example check).
+## town (Genoa, every live tab), your town with no barracks, another country's land, your fortress under siege, the sea and a
+## never discovered hex. When the window is short the placeholder boxes hide first, then the facts' sections; the building
+## strips, the siege block and the raise rows never hide. Placeholders never show on foreign land, at sea or in deep fog.
+## Planted faults: a fixed 640 window (the height check), a scrollbar left on (the bar check), a placeholder on foreign land
+## (the example check).
 extends GutTest
 
 const WINDOW := "res://shell/panels/tile_window.tscn"
@@ -90,7 +91,8 @@ func _besieged_fortress() -> Vector2i:
 	return fort
 
 
-## Every case of the test, by name: Genoa (with a company raised there, so an army of yours stands on it), a foreign hex, a
+## Every case of the test, by name: Genoa (with a company raised there, so an army of yours stands on it), a settlement of
+## yours with no barracks (the Army tab's stop line), a foreign hex, a
 ## besieged fortress of Genoa's, the sea.
 func _cases() -> Dictionary:
 	var genoa := _named("Genoa")
@@ -99,7 +101,10 @@ func _cases() -> Dictionary:
 		if unit.key == &"pikemen":
 			kind = unit.id
 	assert_true(bool(ArmyFixture.raise_now(_g, {"hex": genoa, "kind": kind, "count": 1}, Session.act).get("ok", false)), "a company raised at Genoa")
-	return {"own town": genoa, "foreign": _case("foreign"), "siege": _besieged_fortress(), "sea": _case("sea")}
+	var bare := AiKnow.settlements(_g, TAG).filter(func(h: Vector2i) -> bool: return not Recruiting.has_barracks(_g, h))
+	assert_gt(bare.size(), 0, "a settlement of Genoa with no barracks")
+	return {"own town": genoa, "no barracks": bare[0], "foreign": _case("foreign"), "siege": _besieged_fortress(),
+		"sea": _case("sea")}
 
 
 ## Every tab the window shows for its hex (none: the one body of a never discovered hex), each filled and fitted.
@@ -171,7 +176,7 @@ func test_no_scrollbar_and_everything_inside_at_four_sizes() -> void:
 				continue
 			win.show_hex(hex)
 			await _each_tab(win, func(id: StringName) -> void:
-				_check(win, logical, "%s %s on %s" % [str(logical), name, id], name == "own town" or name == "siege"))
+				_check(win, logical, "%s %s on %s" % [str(logical), name, id], name in ["own town", "no barracks", "siege"]))
 	if not _fallbacks.is_empty():
 		gut.p("The body scrolls (real content alone does not fit) at: " + ", ".join(_fallbacks))
 

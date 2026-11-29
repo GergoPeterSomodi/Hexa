@@ -313,6 +313,7 @@ func test_a_raise_through_the_door_updates_the_army_and_ducats_chips() -> void:
 	var game := Session.game
 	var hex := ArmyFixture.find_town(game)
 	ArmyFixture.town(game, hex)
+	ArmyFixture.barracks(game, hex, Session)
 	ArmyFixture.rich(game)
 	_chips.refresh()
 	assert_eq(army.value_label().text, "0", "no men before the raise")

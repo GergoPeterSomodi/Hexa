@@ -17,6 +17,7 @@ func before_each() -> void:
 	_g = ArmyFixture.game()
 	_hex = ArmyFixture.find_town(_g)
 	ArmyFixture.town(_g, _hex)
+	ArmyFixture.barracks(_g, _hex)
 	ArmyFixture.rich(_g)
 	Session.start_game(_g)
 
@@ -156,6 +157,65 @@ func test_head_line_reads_men_to_levy_and_companies() -> void:
 	var tab := _tab(_hex)
 	assert_true(_has_text(tab, "Men to levy "), "the head line")
 	assert_true(_has_text(tab, "Raise a company here"), "the raise heading")
+
+
+## The test's town without its barracks (a test's state, outside the action log), at `level`.
+func _no_barracks(level: int = 3) -> void:
+	ArmyFixture.town(_g, _hex, level)
+	_g.state.barracks[_g.map.index_of(_hex)] = 0
+	_g.version += 1
+
+
+## How many labels under a node read exactly `words`.
+func _count_text(node: Node, words: String) -> int:
+	return Array(_texts(node)).count(words)
+
+
+## RQ8 (recruitment-queue.md section 8): with no barracks the head counts no queue, one stop line says why, every hammer is
+## off with the rule's words, and a call anyway changes nothing.
+func test_with_no_barracks_the_rows_are_off_and_one_stop_line_says_why() -> void:
+	_no_barracks()
+	var tab := _tab(_hex)
+	var rows: Array[CompanyRow] = tab.company_rows()
+	var want := "no barracks at %s: companies are raised where a barracks stands" % Military.hex_text(_g, _hex)
+	var off := rows.filter(func(r: CompanyRow) -> bool: return r.hammer().disabled and r.hammer().tooltip_text == want)
+	assert_eq([rows.size(), off.size()], [4, 4])
+	assert_eq(_count_text(tab, "No barracks here: build one in the Town tab"), 1)
+	assert_eq(_count_text(tab, want), 0, "said once, in the tab's words")
+	var head := str(TileArmy.of(_g, TAG, _hex)["raise"]["head"])
+	assert_eq(head, "Men to levy %s" % Words.number(Military.men_at_hand(_g, TAG, _hex)), "no queue to count")
+	var toasts: Array = []
+	tab.toast_requested.connect(func(text: String, tone: StringName) -> void: toasts.append([text, tone]))
+	tab.raise_company(0)
+	assert_eq([_g.musters.size(), toasts], [0, [[want, &"warn"]]])
+
+
+func test_a_village_with_no_barracks_is_told_it_needs_a_town() -> void:
+	_no_barracks(2)
+	var tab := _tab(_hex)
+	assert_eq(_count_text(tab, "No barracks here: a barracks is built in a town or larger"), 1)
+	assert_eq(_count_text(tab, "No barracks here: build one in the Town tab"), 0)
+
+
+func test_a_barracks_being_built_is_said_so() -> void:
+	_no_barracks()
+	assert_true(bool(Session.act("build_barracks", {"hex": _hex}).get("ok", false)))
+	var tab := _tab(_hex)
+	assert_eq(_count_text(tab, "No barracks here: one is being built"), 1)
+	assert_true(tab.company_rows().all(func(r: CompanyRow) -> bool: return r.hammer().disabled))
+
+
+## Section 8, "Elsewhere": the dimmed tab on your other land.
+func test_your_land_with_no_settlement_dims_the_tab_with_the_barracks_words() -> void:
+	var wild := ArmyFixture.NO_HEX
+	for i: int in _g.map.hex_count():
+		var hex := _g.map.hex_of(i)
+		if _g.map.is_land(hex) and Territory.owner_tag(_g, hex) == TAG \
+				and int(_g.state.main_use[i]) != Economy.SETTLEMENTS and Armies.at(_g, hex).is_empty():
+			wild = hex
+			break
+	assert_ne(wild, ArmyFixture.NO_HEX, "precondition")
+	assert_eq(TAB.dimmed(TileView.of(_g, TAG, wild)), "Companies are raised at a barracks")
 
 
 func test_arms_banner_is_absent_until_the_model_has_arms() -> void:

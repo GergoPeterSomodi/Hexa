@@ -363,6 +363,16 @@ func dev_goods(tag: StringName, good: int, amount: int) -> bool:
 	return done
 
 
+## Developer console and tests only: a barracks stands on the settlement of `hex` from now (Game.dev_barracks, logged for
+## the replay), then drains. False with no game, in a map-only game, on a hex with no settlement or one with a barracks.
+func dev_barracks(hex: Vector2i) -> bool:
+	if game == null:
+		return false
+	var done := game.dev_barracks(hex)
+	drain()
+	return done
+
+
 ## Developer console and tests only: the queued companies `ids` that can stand now appear at once (Game.dev_muster, logged
 ## for the replay), then drains. The ids placed; none with no game.
 func dev_muster(ids: Array[int]) -> Array[int]:

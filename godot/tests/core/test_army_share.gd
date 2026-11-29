@@ -56,6 +56,7 @@ func test_raise_is_refused_on_a_hex_where_an_enemy_army_stands() -> void:
 	assert_ne(home, Movement.NO_HEX, "Savoy owns a settlement")
 	if home == Movement.NO_HEX:
 		return
+	ArmyFixture.barracks(_g, home)
 	WarFixture.at_war(_g, SAV, MLO)
 	ArmyFixture.army(_g, MLO, home, 0, 1, 0)
 	var verdict := Recruiting.raise_check(_g, {"hex": home, "kind": 0, "count": 1, "tag": SAV})
@@ -70,6 +71,7 @@ func test_planted_twin_raise_on_the_same_hex_without_the_enemy_is_not_refused_fo
 	if home == Movement.NO_HEX:
 		pending("Savoy owns no settlement")
 		return
+	ArmyFixture.barracks(_g, home)
 	WarFixture.at_war(_g, SAV, MLO)
 	var verdict := Recruiting.raise_check(_g, {"hex": home, "kind": 0, "count": 1, "tag": SAV})
 	assert_false(str(verdict.reason).contains("another country's army"), "no enemy army: not refused for that")
@@ -101,6 +103,7 @@ func test_a_raise_does_not_count_men_on_an_occupied_ring_hex() -> void:
 			_g.state.people[_g.map.index_of(beside)] = 0
 	_g.state.people[_g.map.index_of(home)] = 0
 	_g.state.people[_g.map.index_of(occupied)] = 200000
+	ArmyFixture.barracks(_g, home)
 	WarFixture.at_war(_g, SAV, MLO)
 	WarFixture.set_occupier(_g, occupied, MLO)
 	var c := Countries.by_tag(_g, SAV)
