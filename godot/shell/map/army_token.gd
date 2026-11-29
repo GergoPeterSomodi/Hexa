@@ -29,9 +29,9 @@ const TEXT_INK := Tokens.TEXT
 const FONT_SIZE := 14
 const OUTLINE_SIZE := 3
 const FIGURE_FALLBACK := &"fig_infantry"
-## The state icon of a token's flag (ArmyView's keys): mustering, marching, waiting in winter, hungry.
+## The state icon of a token's flag (ArmyView's keys): marching, waiting in winter, hungry.
 const STATE_ICONS: Dictionary[StringName, StringName] = {
-	&"mustering": &"muster", &"marching": &"march", &"waiting": &"wait_snow", &"hungry": &"supply_out",
+	&"marching": &"march", &"waiting": &"wait_snow", &"hungry": &"supply_out",
 }
 
 ## The Kit icons of the window's theme, else the project's, else the Studiolo theme from disk (the first that has the icon).
@@ -91,7 +91,7 @@ func show_token(token: Dictionary, colour: Color) -> void:
 
 ## The state icon's name for the token's first flag that is set, &"" for none.
 static func state_name(token: Dictionary) -> StringName:
-	for flag: StringName in [&"mustering", &"marching", &"waiting", &"hungry"]:
+	for flag: StringName in [&"marching", &"waiting", &"hungry"]:
 		if bool(token.get(flag, false)):
 			return flag
 	return &""
@@ -222,7 +222,7 @@ func figure_texture() -> Texture2D:
 	return _figure.texture
 
 
-## Whether the state icon is up (a muster, a march, a winter wait or a hungry army).
+## Whether the state icon is up (a march, a winter wait or a hungry army).
 func state_shown() -> bool:
 	return _state.visible
 

@@ -431,6 +431,7 @@ func test_an_army_with_no_room_is_disbanded_home_and_no_man_is_lost() -> void:
 	var gone := _events_of("army_disbanded")
 	assert_eq(gone.size(), 1)
 	assert_eq(gone[0]["men"], men)
+	assert_false((gone[0] as Dictionary).has("refund"), "a disband tells no refund")
 
 
 func test_the_timer_ends_a_war_at_forty_seasons_as_a_white_peace() -> void:

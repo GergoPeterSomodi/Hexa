@@ -125,7 +125,7 @@ func _begin_works(g: Game, c: Country, luck: Rng) -> void:
 
 
 ## Two random army actions a country (raise, march, split, merge, disband, halt...): ducats go through Treasury.move, the
-## raise and the refund of a disband in their lines (M6 L13). A refund of an army is not a work's refund.
+## raise in its line (M6 L13); a disband moves none (RQ9).
 func _armies(g: Game, c: Country, luck: Rng) -> void:
 	for _k: int in 2:
 		var pick: Dictionary = RandomPlayer.next(g, c.tag, luck)
@@ -154,10 +154,6 @@ func _check_season(g: Game, ended: int, closings: Dictionary) -> void:
 		var sum := 0
 		var paid := 0
 		var refunds := 0
-		var army_refunds := 0
-		for e: Dictionary in g.events:
-			if str(e.get("kind", "")) == "army_disbanded" and int(e.get("turn", -1)) == ended:
-				army_refunds += int(e["refund"])
 		for line: Dictionary in closed["lines"] as Array:
 			assert_true(Treasury.WHY.has(line["why"]), "a known reason (%s), %s" % [line["why"], label])
 			sum += int(line["amount"])
@@ -168,7 +164,7 @@ func _check_season(g: Game, ended: int, closings: Dictionary) -> void:
 				refunds += int(line["amount"])
 		assert_eq(int(closed["closing"]) - int(closed["opening"]), sum, "the treasury's change is the lines' sum, " + label)
 		assert_eq(int(closed["closing"]), c.treasury, "closing is the treasury, " + label)
-		assert_lte(refunds - army_refunds, paid, "refunds never exceed what the works paid, " + label)
+		assert_lte(refunds, paid, "refunds never exceed what the works paid, " + label)
 		if closings.has(c.tag):
 			assert_eq(int(closed["opening"]), int(closings[c.tag]), "no change of the treasury between seasons, " + label)
 		closings[c.tag] = int(closed["closing"])

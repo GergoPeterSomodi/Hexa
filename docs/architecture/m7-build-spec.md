@@ -1158,7 +1158,7 @@ const ORDER_STORM := &"storm"
 const STANDING_HOLD := &"hold"
 const STANDING_WITHDRAW := &"withdraw"
 var standing: StringName = STANDING_HOLD
-# digest_text() appends "|standing"; mustering() unchanged
+# digest_text() appends "|standing"; mustering() unchanged (removed later: recruitment-queue.md, RQ9)
 # core/state/map_state.gd  (M1 to M5, edit): schema "hexa-godot/map-state/5"
 var occupier: PackedByteArray     # per hex: 0 the owner holds it, else the occupying country's id. Occupation only
 var garrison: PackedInt32Array    # per hex: men of a fortress's garrison; 0 elsewhere. Occupation only

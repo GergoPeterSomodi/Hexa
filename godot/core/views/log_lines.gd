@@ -269,7 +269,7 @@ static func _filters_of(entry: Dictionary, mine: bool) -> Array[StringName]:
 
 ## The kinds that can carry the Money filter (a work does when its ducats moved: checked on the built line).
 static func _money_kind(kind: String) -> bool:
-	return kind == "goods_short" or kind == "tax_set" or kind.begins_with("work_") or kind == "army_raised" or kind == "army_disbanded"
+	return kind == "goods_short" or kind == "tax_set" or kind.begins_with("work_") or kind == "army_raised"
 
 
 # ----- who is told -----------------------------------------------------------------------------------------------
@@ -391,10 +391,6 @@ static func _paid_text(entry: Dictionary) -> String:
 			var ducats := int(entry.get("ducats", 0))
 			if ducats > 0:
 				return " (%s)" % Words.signed_ducats(-ducats)
-		"army_disbanded":
-			var back := int(entry.get("refund", 0))
-			if back > 0:
-				return " (+%s back)" % Words.ducats(back)
 	return ""
 
 
@@ -602,7 +598,7 @@ static func _raised_line(game: Game, entry: Dictionary, viewer: StringName, mine
 			Words.men(int(entry.get("men", 0)))]}
 
 
-## A disband: the player's own line with its refund; another's witnessed one with its men, exact (R31).
+## A disband: the player's own line with its companies; another's witnessed one with its men, exact (R31).
 static func _disbanded_line(game: Game, entry: Dictionary, viewer: StringName, mine: bool) -> Dictionary:
 	if not (entry.get("hex", null) is Vector2i):
 		return {}
@@ -610,7 +606,7 @@ static func _disbanded_line(game: Game, entry: Dictionary, viewer: StringName, m
 	if mine:
 		var companies := Words.units(_size_of(entry.get("units", [])), _unit_def(game, entry))
 		return {"keyword": "Disbanded", "tone": "plain", "hex": hex, "notify": false, "floating": "",
-			"text": "You disbanded %s%s%s." % [companies, _of_the_army(entry), _paid_text(entry)]}
+			"text": "You disbanded %s%s." % [companies, _of_the_army(entry)]}
 	var who := _told_name(game, viewer, entry)
 	return {"keyword": "Disbanded", "tone": "muted", "hex": hex, "notify": false, "floating": "",
 		"text": "%s disbanded %s %s." % [who, Words.men(int(entry.get("men", 0))), Words.at(game, hex)]}

@@ -338,7 +338,7 @@ func test_slice5_army_pieces_are_kit_icons() -> void:
 			assert_true(th.has_icon(StringName(key), &"Kit"), "%s has %s" % [pair[0], key])
 			assert_eq(th.get_icon(StringName(key), &"Kit").get_size(), size, "%s logical size in %s" % [key, pair[0]])
 		assert_eq(theme_2x.get_icon(StringName(key), &"Kit").get_image().get_size(), Vector2i(size * 2.0), "%s 2x pixels" % key)
-	var atlases: Dictionary = {"figures": [4, 32], "icons_army": [16, 24]}
+	var atlases: Dictionary = {"figures": [4, 32], "icons_army": [15, 24]}
 	for atlas: String in atlases:
 		var names: Array = (pieces[atlas] as Dictionary)["icons"]
 		assert_eq(names.size(), int((atlases[atlas] as Array)[0]), "%s has its cells" % atlas)

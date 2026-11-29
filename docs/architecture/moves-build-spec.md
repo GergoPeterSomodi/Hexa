@@ -86,7 +86,7 @@ changes the result.
 | D1 | Where the walk happens | Inside the existing actions: `Movement.march`, `continue_march` and `storm` call `WalkNow.walk` after setting the order. **No new action name**; the verdict gains a `walk` dictionary | The design's "the march stays one action": the same checks, refusals, log records, AI door and replay |
 | D2 | One engine or two | **One**: the movement phase's leg, step, contact, cut, room and apply code moves to `MarchLeg` (a pure refactor, its own task, digests equal before and after); the phase walks many `MarchLeg`s tick by tick, `WalkNow` walks one | Two walk engines would drift; the phase's rules are tested |
 | D3 | How the allowance is kept | `Army.points`: the move points **left** this season, 0 to `Movement.mp_of`. Refilled in `ready_units`. "Fresh" = points equal to the full points (and above 0) | Storing what is left (not what was spent) closes the disband loophole (dropping the slow company would raise a spent-based allowance) |
-| D4 | An order that cannot walk now | Accepted and stored as a standing march: a mustering army, an army with 0 points, a winter wait at the first step. No new refusal | One rule; the preview says when it sets out; the AI needs no new case |
+| D4 | An order that cannot walk now | Accepted and stored as a standing march: a mustering army, an army with 0 points, a winter wait at the first step. No new refusal. *Since RQ9 there is no mustering army.* | One rule; the preview says when it sets out; the AI needs no new case |
 | D5 | Zone of control | Ends the walk **and the season** (points 0) at once and in the phase; the march stays standing, no halt | The design 2.7; today it already ends the leg with no halt |
 | D6 | Stop on sight, where | In the at-once walk **and** in the movement phase's standing marches | Owner answer 5 names "the walk"; one step rule for both walks (D2) |
 | D7 | "Comes into sight" | An army of a country at war with the walker's, standing within the walking army's sight after a step, that the walker's country did not see when the walk began | Measurable, fog-safe (it is in sight now, so it may be named), deterministic |
@@ -95,7 +95,7 @@ changes the result.
 | D10 | A battle before the board | Fought at once in the act (`Battles.fight_now`: `Combat.fight` on the live input, `BattleEnd.apply`), the defender on its standing order; `game.battles` is empty at idle as today | Owner answer 7 gives the result at once; the board (#437) later changes only how the days are played (section 7) |
 | D11 | Who is done after a battle | Every army of both sides that fought ends its season (points 0), at once and in the phase | The design 2.5 ("entering a battle ends the army's season") applied to both sides, so a beaten computer army cannot walk again in the same season |
 | D12 | The winner's march | Today's code: order none, goal and route kept; Continue (R) or the AI re-orders | The code already does this (Appendix B, item 2); no behaviour change rides on it |
-| D13 | Storm | A storm with points left walks at once and its assault is fought on arrival (or at once when it stands on the fortress); with 0 points or mustering it stays a standing storm and the battles phase starts it as today | The design 2.6; one rule for march and storm |
+| D13 | Storm | A storm with points left walks at once and its assault is fought on arrival (or at once when it stands on the fortress); with 0 points or mustering it stays a standing storm and the battles phase starts it as today. *Since RQ9 only an army with 0 points.* | The design 2.6; one rule for march and storm |
 | D14 | Raise, split, merge, disband | Raise joins only a fresh army that does not march, else makes a new army; split: the new army gets the parent's points (capped at its own full); merge: the lower of the two (capped); disband: capped at the new full | The design 2.5's loophole rules in the D3 form |
 | D15 | The report's moves | New `Army.season_from` (the hex the army stood on when it first moved this season); `ready_units` copies it into `moved_from` and clears it; `clear_moved` at the phase start goes | The report and J must show the season's at-once walks too, and a walk in the next season must not change the report of the last |
 | D16 | The season's order | The player's turn is the idle time before End season. Owner playtest 2026-11-27 (issue 474): `Season.PHASES` gains `march_on` after `people` and before `stats` (fifteen phases: ai_orders, movement, battles, supply, sieges, war, production, income, works, people, **march_on**, stats, calendar, ready_units, vision; the recruitment queue's task RQ6 adds `muster` after `march_on`, `recruitment-queue.md` 5.1) | Owner answer 2 is today's order. `march_on` comes after the season's supply, sieges and economy (the leg is the next season's and must not change this season's), before `stats` and the calendar (its battles, losses, report line and chronicle are this End turn's) |
@@ -186,8 +186,13 @@ rule holds for the player's armies and the computer's alike.
   Split: the new army's points = min(the parent's points, its own full); the parent's = min(its points, its new full). Merge:
   `into` gets min(the two armies' points, its new full). Disband of companies: min(points, the new full). P: split then merge
   that gives more points than either army had; a raise into an army that has walked.
+  *Since RQ6 (recruitment-queue.md 5.1) a company comes from the queue: it joins the first army of its country on the hex
+  that neither marches nor storms and did not walk the End-turn leg, else a new one; a joined army keeps its points, cut to
+  its new full.*
 - **R16** Mustering is unchanged: an army with a company raised this turn does not walk, at once or in the phase; an order
   given to it is stored (R20).
+  *Removed by RQ9 (recruitment-queue.md 5.3): the queue is the mustering. No army is frozen, and the mustering cases of D4,
+  D13, R20, R22, R22a, the storm rule and section 4 (`walk.stopped` and the leg's `&"mustering"`) are gone.*
 
 ### 3.2 The walk at once
 
@@ -205,7 +210,7 @@ rule holds for the player's armies and the computer's alike.
   steps (`Sight.see_path`, radius 0, D27); then `Sight.refresh`. P: an at-once walk with no `unit_moved`.
 - **R20** An order that cannot walk now is accepted and stored, and walks nothing: mustering (`walk.stopped` `&"mustering"`),
   0 points (`&"no_points"`), the first step a closed pass with the wait chosen (`&"winter"`, waiting set as today). P: any of
-  the three refused.
+  the three refused. *Since RQ9 there are two: no points and the winter wait.*
 - **R21** An army never spends more than its full points in a season: at most one step a season costs more than the points
   left, and only when the army is fresh (invariant I2). P: a walk at once then a phase leg that both take such a step.
 - **R22** The movement phase walks only armies with a march or storm order, not mustering, with points above 0; each leg uses

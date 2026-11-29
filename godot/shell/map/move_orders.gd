@@ -124,12 +124,12 @@ static func words(game: Game, tag: StringName, army_id: int, army_name: String, 
 		"tone": MovePreview.TONE_WARN}
 
 
-## The toast of a storm: "... marches to storm Pavia (10, 9): Even." while it only stands (mustering, no points left: nothing
+## The toast of a storm: "... marches to storm Pavia (10, 9): Even." while it only stands (no points left: nothing
 ## walked), else the walk's own words. `odds_word` is the storm's word from before the order, "" for none.
 static func storm_words(game: Game, tag: StringName, army_id: int, army_name: String, walk: Dictionary, hex: Vector2i,
 		odds_word: String) -> Dictionary:
 	var stopped := StringName(walk.get("stopped", &""))
-	if stopped != WalkNow.MUSTERING and stopped != WalkNow.NO_POINTS:
+	if stopped != WalkNow.NO_POINTS:
 		return words(game, tag, army_id, army_name, walk)
 	var tail := ": %s" % odds_word if odds_word != "" else ""
 	return {"text": STORM_WORDS % [army_name, Words.place(game, hex), tail], "tone": MovePreview.TONE_PLAIN}

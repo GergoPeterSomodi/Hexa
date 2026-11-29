@@ -174,7 +174,7 @@ func _moves_kind(rng: Rng, want: String) -> int:
 # ----- the army ----------------------------------------------------------------------------------------------------------------
 
 
-## An army of the player's that can walk now (not mustering, points left). With none, one is raised and a season played, and
+## An army of the player's that can walk now (points left). With none, one is raised and a season played, and
 ## -1 comes back. `risky` makes sure the player is at war with someone first (a risk needs an enemy or a long march).
 func _moves_pick_army(rng: Rng, vp: SubViewport, app: App, risky: bool) -> int:
 	var game := Session.game
@@ -190,7 +190,7 @@ func _moves_pick_army(rng: Rng, vp: SubViewport, app: App, risky: bool) -> int:
 				return -1
 	var ready: Array[int] = []
 	for a: Army in Armies.of_country(Session.game, tag):
-		if not a.mustering(Session.game.turn) and a.points > 0:
+		if a.points > 0:
 			ready.append(a.id)
 	if not ready.is_empty():
 		return ready[rng.randi_range(0, ready.size() - 1)]

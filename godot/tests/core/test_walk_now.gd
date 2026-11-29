@@ -1,8 +1,9 @@
 ## The walk at once (docs/architecture/moves-build-spec.md R1, R2, R5, R17 to R25, D1, D4, D5; MV4): a march walks before its act
 ## returns, a second march walks with the points left, a route past the season's points leaves a standing march, an order that
-## cannot walk now is stored (mustering, no points, a winter wait), the wade and the costly step only for a fresh army, the room
-## cut, the blocked words in and out of sight, and the zone of control that ends the season. North Italy's 1480 game
-## (ArmyFixture: Savoy's own land by Turin) and the duel (MovesFixture). Every case names its planted fault (P).
+## cannot walk now is stored (no points, a winter wait; a company raised this season walks, RQ9), the wade and the costly step
+## only for a fresh army, the room cut, the blocked words in and out of sight, and the zone of control that ends the season.
+## North Italy's 1480 game (ArmyFixture: Savoy's own land by Turin) and the duel (MovesFixture). Every case names its planted
+## fault (P).
 extends GutTest
 
 const SAV := &"SAV"
@@ -143,14 +144,23 @@ func test_a_route_past_the_seasons_points_walks_one_leg_now_and_stands() -> void
 # --- R20, D4: orders that cannot walk now are stored --------------------------------------------------------------------------
 
 
-func test_a_mustering_army_stores_its_order() -> void:
+## RQ9 (recruitment-queue.md 5.3, moves-build-spec R16 and R20 amended): a company raised this season freezes nothing.
+func test_an_army_with_a_company_raised_this_season_walks_at_once() -> void:
 	var a := _sav(TURIN, 2, SUMMER_1480)
 	var res := _march(a, SUSA)
-	assert_true(bool(res.ok), "P: a mustering army's march refused")
-	assert_eq(StringName(res.walk.stopped), WalkNow.MUSTERING)
-	assert_eq(a.hex, TURIN)
-	assert_eq(a.order, Army.ORDER_MARCH, "the order stands")
-	assert_eq(a.points, 12, "nothing is spent")
+	assert_true(bool(res.ok), str(res.get("reason", "")))
+	assert_eq(a.hex, SUSA, "P: an army frozen in the season a company of it was raised")
+	assert_gt(int(res.walk.steps), 0)
+	assert_lt(a.points, 12, "its points are spent")
+
+
+## RQ9: the season-by-season plan walks the raising season too, and so do the reads that stand on it (the task flag's).
+func test_the_walk_plan_of_a_company_raised_this_season_walks_this_season() -> void:
+	var a := _sav(TURIN, 2, SUMMER_1480)
+	assert_true(MovesFixture.standing(_g, a, SUSA))
+	var walk := Movement.walk_plan(_g, a, a.route, _g.turn)
+	assert_eq(int(walk.arrives_turn), _g.turn, "P: a plan that skips the raising season")
+	assert_eq(Reminders.season_end(_g, a), SUSA, "the army ends this season at the goal")
 
 
 func test_an_army_with_no_points_stores_its_order() -> void:

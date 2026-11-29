@@ -249,7 +249,7 @@ static func _own_hex_at(g: Game, from: Vector2i, steps: int) -> Vector2i:
 
 
 ## The companies a raise queued stand now (recruitment-queue.md, RQ6): the logged developer muster, their army with no move points
-## left this season (a march ordered now walks next season, as a raised army's did).
+## left this season (a march ordered now walks at End season).
 static func _stand(session: Node, verdict: Dictionary) -> void:
 	var ids: Array[int] = []
 	ids.assign(verdict.get("musters", []) as Array)
@@ -442,7 +442,7 @@ static func _prepare_later(tree: SceneTree, session: Node, app: Node, g: Game, h
 			return false
 		"m6_replay_midwalk":
 			fixture_ids = await _fixture(tree, session, g)
-			_play(session, 1)  # the raised armies muster this season: the next one walks them (the replay shows that walk)
+			_play(session, 1)  # after the developer's muster (no points) this season walks them: the replay shows it
 			await _frames(tree, 2)
 			var flow := (app.call("requests") as Object).get("flow") as Object
 			if flow == null or not bool(flow.call("request_end")):

@@ -79,10 +79,10 @@ static func _background(game: Game, luck: Rng) -> void:
 	Sight.refresh(game)
 
 
-## A fresh army (full points, not mustering) of `companies` pikemen through the armies' door.
+## A fresh army (full points) of `companies` pikemen through the armies' door.
 static func _army(game: Game, tag: StringName, hex: Vector2i, companies: int) -> Army:
 	var a := Armies.create(game, tag, hex, "Army of perf")
-	Armies.add_units(game, a, 0, companies, game.turn - 1, hex, 0, {})
+	Armies.add_units(game, a, 0, companies, game.turn - 1, hex)
 	Armies.set_points(game, a, Allowance.full(game, a))
 	return a
 

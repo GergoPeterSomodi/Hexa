@@ -110,17 +110,26 @@ func test_below_zoom_06_a_token_keeps_its_size() -> void:
 	assert_eq(token.scale, Vector2.ONE)
 
 
-func test_the_kit_pieces_are_drawn_and_the_state_icon_shows_a_muster() -> void:
+func test_the_kit_pieces_are_drawn_and_the_state_icon_shows_a_march() -> void:
 	var hex := ArmyFixture.find_town(_game)
-	_army(hex, 100)
+	var army := _army(hex, 100)
 	_armies().sync()
 	var token := _armies().tokens().token_at(hex, ArmyFixture.TAG)
 	assert_not_null(token.figure_texture(), "the kind's figure is a Kit icon")
 	assert_false(token.state_shown(), "a holding army has no state icon")
-	var raised := _army(hex, 50, _game.turn)
+	assert_true(MovesFixture.standing(_game, army, ImproveRules.neighbour(hex, 0)))
 	_armies().sync()
-	assert_true(_armies().tokens().token_at(hex, ArmyFixture.TAG).state_shown(), "a mustering army shows its state icon")
-	Armies.remove(_game, raised)
+	assert_true(_armies().tokens().token_at(hex, ArmyFixture.TAG).state_shown(), "a marching army shows its state icon")
+
+
+## RQ9 (recruitment-queue.md 5.3): a company raised this season puts no mark on its army's token.
+func test_a_company_raised_this_season_puts_no_mark_on_the_token() -> void:
+	var hex := ArmyFixture.find_town(_game)
+	_army(hex, 50, _game.turn)
+	_armies().sync()
+	assert_false(_armies().tokens().token_at(hex, ArmyFixture.TAG).state_shown(), "P: a muster mark")
+	for theme: String in [KitTheme.THEME_PATH, KitTheme.HIGH_CONTRAST_PATH]:
+		assert_false((load(theme) as Theme).has_icon(&"muster", &"Kit"), "the icon went with the mark: " + theme)
 
 
 func test_the_tokens_follow_the_colour_blind_palette_when_the_scene_changes_it() -> void:

@@ -51,9 +51,11 @@ spent. Before the click, the hover card shows what the army walks now, the point
 - **Standing marches.** A goal further away than this season's points walks the first leg now; the rest stays as a march that
   walks one leg at the end of each later season (at most 12 seasons ahead), so a long march is no faster than before. The
   route stays drawn on the map. **R** continues a halted march, and a right-click on the army's own hex halts it.
-- An order that cannot walk now is kept as a standing march: the army has no points left, it is mustering (a company raised
-  this season; new companies join only an army that has not moved and is not marching), or the first step is a pass closed by
-  snow (it waits for spring).
+- An order that cannot walk now is kept as a standing march: the army has no points left, or the first step is a pass closed
+  by snow (it waits for spring).
+- A new company may march as soon as it is ready. It joins an army of yours on its hex that is not marching and did not
+  march at the end of the season, else it makes a new army.
+- **Disband** asks first. The men go home; nothing is paid back.
 - A river too deep for a ford, or a step that costs more than the points left, can only be an army's first step of the season,
   and it takes all its points.
 - A step beside an enemy army or an enemy garrisoned fortress ends the army's season. The way stops before the army of a

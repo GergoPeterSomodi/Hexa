@@ -3,7 +3,7 @@
 ## move points it has left, under the movement phase's rules (MarchLeg: the leg, the steps with the contact and the other-country
 ## cut, the room cut, the end through Armies with unit_moved `now`, march_halted and the explored steps), then the sight is
 ## refreshed. A step onto an enemy army (or a storm's fortress) opens the battle, which is fought at once (Battles.fight_now): every
-## army of both sides that fought ends its season (R27). An order that cannot walk now (mustering, no points left, a winter wait at
+## army of both sides that fought ends its season (R27). An order that cannot walk now (no points left, a winter wait at
 ## the first step) is kept as a standing march, which the movement phase walks (R20, R22). Luck: only the fight's, through
 ## game.luck.world in act order (D23). Integer maths. Armies are written only through Armies.
 class_name WalkNow
@@ -11,7 +11,7 @@ extends RefCounted
 
 const OWNS: Array[String] = []
 ## The reasons a walk stops (`stopped`): "" arrived; points: the season's points are spent, the rest of the route stands; room:
-## the hex ahead is full of the country's companies, the rest stands; mustering, no_points: nothing walked, the order stands;
+## the hex ahead is full of the country's companies, the rest stands; no_points: nothing walked, the order stands;
 ## winter: it waits at a closed pass; zoc: it stands beside an enemy and its season is over; battle: a battle was fought (`battle`
 ## the record id) or, with `battle` -1, a battle of others is fought on the hex ahead; fog: a deep-fog step took the season's
 ## points, or the next step is one and the army has walked (R36: the rest stands); the halt words of Movement (no_way, blocked,
@@ -23,7 +23,6 @@ const OWNS: Array[String] = []
 const ARRIVED := &""
 const POINTS := &"points"
 const ROOM := &"room"
-const MUSTERING := &"mustering"
 const NO_POINTS := &"no_points"
 const ZOC := &"zoc"
 const FOUGHT := &"battle"
@@ -38,9 +37,6 @@ static func walk(game: Game, army: Army) -> Dictionary:
 	var out := {"steps": 0, "from": army.hex, "to": army.hex, "stopped": ARRIVED, "text": "", "points": army.points,
 		"full": Allowance.full(game, army), "standing": _standing(army), "battle": -1,
 		"via": army.via.duplicate()}
-	if army.mustering(game.turn):
-		out["stopped"] = MUSTERING
-		return out
 	if army.points <= 0:
 		out["stopped"] = NO_POINTS
 		return out

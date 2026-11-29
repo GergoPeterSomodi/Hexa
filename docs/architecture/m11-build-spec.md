@@ -1,5 +1,9 @@
 # M11 build spec: Research
 
+**Amended by the recruitment queue** (`docs/design/recruitment-queue.md`, RQ1 to RQ9), which was built first:
+`Army.mustering` is removed, so a refit that takes its season brings its own wait; `unit/3` (RQ9: no paid money or
+goods) and save format 9 (RQ1) are taken, so this page's `unit/3` and format number move up to the next free ones.
+
 Game and systems designer (Opus), 2026-11-17. **Status: a proposal, design only; it waits for the owner's go.** Builds milestone
 M11 of `docs/architecture/godot-architecture.md` (the standard) on the M1 build spec (`m1-build-spec.md`), the M1.5 UI foundation
 (`ui-and-controls-spec.md`, `ui-style-and-feedback-spec.md`) and the M2 to M10 specs and plans (`m2-build-*.md` to `m10-build-*.md`,

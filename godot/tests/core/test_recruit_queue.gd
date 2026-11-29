@@ -238,7 +238,6 @@ func test_a_company_is_ready_exactly_one_season_later_and_may_march_at_once() ->
 	var a := armies[0]
 	assert_eq([a.hex, a.units.size(), a.units[0].men, a.units[0].kind], [town, 1, 500, PIKE])
 	assert_eq(a.points, Allowance.full(g, a), "full move points")
-	assert_false(a.mustering(g.turn), "not mustering: it may march")
 	var goal := ImproveRules.neighbour(town, 0)
 	assert_true(bool(g.act("march", {"army": a.id, "goal": goal, "tag": MLO})["ok"]), "it marches")
 	assert_eq(a.hex, goal, "and walks at once")
@@ -358,6 +357,21 @@ func test_a_company_joins_a_standing_army_not_a_marching_one() -> void:
 		"the first army that neither marches nor storms takes it")
 
 
+## RQ9 (recruitment-queue.md 5.3): an army that receives a company is not frozen: it marches in the player's next turn.
+func test_an_army_that_receives_a_company_marches_at_once() -> void:
+	var g := _game()
+	var town := _town(g)
+	var standing := ArmyFixture.army(g, MLO, town, PIKE, 1)
+	assert_true(bool(_raise(g, town)["ok"]))
+	Season.run(g)
+	assert_eq([standing.units.size(), standing.points], [2, Allowance.full(g, standing)], "it joined, with its points")
+	assert_eq(standing.units[1].raised_turn, g.turn - 1)
+	var goal := ImproveRules.neighbour(town, 0)
+	var res := g.act("march", {"army": standing.id, "goal": goal, "tag": MLO})
+	assert_true(bool(res["ok"]), str(res.get("reason", "")))
+	assert_eq(standing.hex, goal, "it walks at once")
+
+
 # ----- the developer's muster, the replay, the saves --------------------------------------------------------------------
 
 
@@ -369,12 +383,23 @@ func test_the_developers_muster_finishes_now_is_logged_and_replays() -> void:
 	assert_eq(placed, [2, 3] as Array[int], "the named ones, once each; an unknown id is skipped")
 	assert_eq(g.action_log.back(), {"turn": g.turn, "action": "dev_muster", "args": {"ids": [2, 3]}})
 	var a := Armies.of_country(g, MLO)[0]
-	assert_eq([a.units.size(), a.points, a.mustering(g.turn)], [2, 0, true], "no move points this season: it waits")
+	assert_eq([a.units.size(), a.points], [2, 0], "no move points this season: it waits")
 	assert_eq(g.dev_muster([] as Array[int]), [] as Array[int])
 	assert_true(bool(g.act("withdraw", {"muster": 1, "tag": MLO})["ok"]))
 	Season.run(g)
 	var again := Replay.run(g.map, g.defs, g.scenario.id, g.seed_value, g.action_log)
 	assert_eq(again.digest(), g.digest(), "the replay gives the same game")
+
+
+func test_the_developers_muster_stops_an_army_it_joins() -> void:
+	var g := _game()
+	var town := _town(g)
+	var standing := ArmyFixture.army(g, MLO, town, PIKE, 1)
+	Armies.set_points(g, standing, Allowance.full(g, standing))
+	assert_gt(standing.points, 0)
+	assert_true(bool(_raise(g, town)["ok"]))
+	g.dev_muster([g.musters[0].id] as Array[int])
+	assert_eq([standing.units.size(), standing.points], [2, 0], "it waits this season")
 
 
 func test_the_developers_muster_leaves_a_company_it_cannot_place() -> void:

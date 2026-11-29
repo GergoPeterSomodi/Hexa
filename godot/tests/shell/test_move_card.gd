@@ -251,7 +251,7 @@ func _sample_card() -> MoveCard:
 		"title": "near Cuneo (6, 14)",
 		"verdict": {"ok": true, "reason": ""},
 		"lines": [["There in Summer 1480 (2 seasons)", &"plain"],
-			["Musters first: marches from Summer 1480.", &"muted"],
+			["Crosses the Po on the bridge at Turin.", &"muted"],
 			["In supply.", &"good"]],
 		"way_out": "",
 	})

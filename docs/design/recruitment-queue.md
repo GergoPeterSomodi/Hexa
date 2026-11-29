@@ -1,7 +1,7 @@
 # Recruitment queue, barracks and unit looks (issues 463 and 433)
 
-**Status: draft, being built. The owner's answers of 2026-11-26 to 2026-11-29 are recorded. Tasks RQ0 to RQ8b are built
-on the `recruitment` branch (section 4.4 says how RQ8b settled what this page left open); RQ9 to RQ12 and part 2 are not.** Grounded in the Godot code on master.
+**Status: draft, being built. The owner's answers of 2026-11-26 to 2026-11-29 are recorded. Tasks RQ0 to RQ9 are built
+on the `recruitment` branch (sections 4.4 and 5.3 say how RQ8b and RQ9 settled what this page left open); RQ10 to RQ12 and part 2 are not.** Grounded in the Godot code on master.
 
 The feature has two parts, designed here together:
 
@@ -295,6 +295,34 @@ countdown each go through one function, so later modifiers have one place to go.
 bombards) and a shrunken town. **Kept:** the levy from the hex and its ring; it does not conflict, but see the risks.
 The scenario's starting armies are still placed directly.
 
+**As built (task RQ9).** Where the table left a choice open, the build took these (page's choice):
+
+- **Mustering is gone** at every door: `Army.mustering`, the walk's and the preview's `mustering` stop, the "Musters first"
+  line of the move card, the order text "Musters this season", the word "mustering" on the hex card and the company's row,
+  and the token's flag with its `muster` icon (baked kit and themes). A march ordered for an army whose company was raised
+  this season walks at once. Only the developer's muster still leaves its army no move points, so that army waits as any
+  army that spent them. A company still remembers the season it was raised in: the army panel's "Raised Spring 1481" and the
+  report's "a company ready" read it.
+- **Disbanding** moves no ducats and no goods, writes no ledger line and is never refused for the books; `army_disbanded`
+  has no `refund`, and the log and report lines tell no money. It is refused outside your own land and when the men have no
+  room, as before.
+- **It always asks first.** The army panel puts up the Confirm ("Disband Army of Turin?", "1,000 men go home."; Disband or
+  Keep) for the whole army and for ticked companies alike; with nobody to show it, a second press is the answer. Before
+  this task the question about a whole army counted no men; it counts them now. The developer console and the computer
+  are not asked.
+- **A company remembers nothing of what it cost** (`Unit.paid` and `paid_goods` are gone): the unit's schema is `unit/3`,
+  and a `unit/2` body is refused. The save format stays 9 (no build was handed out since it began). A queued company keeps
+  what was paid, for withdrawing.
+- **The cap** is gone with its data: `FamilyDef.raise_cap`, its check, and `Military.raise_cap` and `raised_here`.
+- **Tools.** `tools/army_report.gd` shows each country's settlements, barracks, raising places (capital and barracks), the
+  companies it can finish a season and the men at hand there; `--seasons=N` plays that many all-computer seasons first,
+  since a new game has no barracks. Its test army is as a ready company, with its full points.
+  `tools/probes/probe_movement.gd` counts the armies that walked again.
+- **The computer plays as before.** Since RQ6 a company is ready before the calendar turns, so in play no army was
+  mustering and no disband of the computer's was refunded: eight all-computer games of 80 seasons log the same actions
+  before and after.
+- **Until RQ11** the window has no way to withdraw a queued company, so a raise cannot be taken back there.
+
 ### 5.4 Costs and men
 
 | Moment | Ducats and goods | Men |
@@ -480,7 +508,8 @@ keyboard.
 are taken then, the entry records both apart, withdrawing undoes the exact transaction, a lost queue loses both. M10's
 market must undo its stock change the same way. *M9.5 workshops:* the barracks uses no workshop slot (page's choice); its
 work follows "one job a settlement". *Later:* drill (M11, M12), barracks levels, faster training, other modifiers of the
-queue. M11's plan reuses `mustering` for refits; it brings its own once this removes it.
+queue. M11's plan reuses `mustering` for refits; RQ9 removed it, so M11 brings its own (and its unit schema is the next
+after `unit/3`).
 
 ## 10. Smallest first version
 

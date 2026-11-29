@@ -1,6 +1,6 @@
-## MovePreview (docs/architecture/m6-build-spec.md sections 4.4, 4.7, 4.13, 5.6 and 6.7, L11): the reach of an army (mustering:
-## next only) and the words of a march to a hex for each kind of line: a refusal of a foreign land with its way out, a go or
-## a note for a land hex next door, and the mustering line. North Italy, Genoa (GEN) the player.
+## MovePreview (docs/architecture/m6-build-spec.md sections 4.4, 4.7, 4.13, 5.6 and 6.7, L11): the reach of an army and the
+## words of a march to a hex for each kind of line: a refusal of a foreign land with its way out, a go or a note for a land hex
+## next door, and an army whose company was raised this season (RQ9: nothing freezes it). North Italy, Genoa (GEN) the player.
 extends GutTest
 
 var _g: Game
@@ -43,12 +43,14 @@ func test_reach_of_a_walking_army_holds_its_own_hex_and_grows_next_season() -> v
 		"the next season's reach holds the season's")
 
 
-func test_reach_of_a_mustering_army_is_next_only() -> void:
+func test_reach_of_an_army_with_a_company_raised_this_season_is_that_of_any_army() -> void:
 	var hex := _gen_hex()
-	var a := ArmyFixture.army(_g, ArmyFixture.TAG, hex, 0, 1, _g.turn)
-	var r := MovePreview.reach(_g, ArmyFixture.TAG, a.id)
-	assert_true((r.season as PackedInt32Array).is_empty(), "a mustering army has no reach this season")
-	assert_false((r.next as PackedInt32Array).is_empty(), "but it has one for next season")
+	var older := ArmyFixture.army(_g, ArmyFixture.TAG, hex, 0, 1)
+	var fresh := ArmyFixture.army(_g, ArmyFixture.TAG, hex, 0, 1, _g.turn)
+	var want := MovePreview.reach(_g, ArmyFixture.TAG, older.id)
+	var got := MovePreview.reach(_g, ArmyFixture.TAG, fresh.id)
+	assert_gt((got.season as PackedInt32Array).size(), 1, "P: no reach in the season a company was raised")
+	assert_eq([got.season, got.next], [want.season, want.next])
 
 
 func test_reach_of_a_foreign_army_is_empty_for_the_player() -> void:
@@ -134,17 +136,15 @@ func test_a_march_to_a_neighbour_arrives_with_stops_and_a_kind() -> void:
 	assert_eq(p.way_out, "")
 
 
-func test_a_mustering_army_gets_the_musters_first_line_and_a_note() -> void:
+func test_a_company_raised_this_season_gets_no_musters_line_and_no_note_of_it() -> void:
 	var hex := _gen_hex()
-	var a := ArmyFixture.army(_g, ArmyFixture.TAG, hex, 0, 1, _g.turn)
+	var older := ArmyFixture.army(_g, ArmyFixture.TAG, hex, 0, 1)
+	var fresh := ArmyFixture.army(_g, ArmyFixture.TAG, hex, 0, 1, _g.turn)
 	var goal := _neighbour_of_gen(hex)
-	var p := MovePreview.to(_g, ArmyFixture.TAG, a.id, goal)
+	var want := MovePreview.to(_g, ArmyFixture.TAG, older.id, goal)
+	var p := MovePreview.to(_g, ArmyFixture.TAG, fresh.id, goal)
 	assert_true(bool(p.verdict.ok))
-	assert_eq(p.kind, &"note")
-	var texts: Array = []
-	for line: Array in p.lines:
-		texts.append(str(line[0]))
-	assert_true(texts.any(func(t: String) -> bool: return t.begins_with("Musters first")), "the musters line is there")
+	assert_eq([p.kind, p.lines, p.stops], [want.kind, want.lines, want.stops], "P: a musters line, or a note for it")
 
 
 func test_supply_end_of_a_goal_in_supply_is_good() -> void:
@@ -375,13 +375,13 @@ func test_an_army_with_no_points_walks_nothing_and_says_when_it_sets_out() -> vo
 	assert_false(_has_line(p, "Walks "))
 
 
-func test_a_mustering_army_walks_nothing() -> void:
+func test_an_army_with_a_company_raised_this_season_walks_its_leg() -> void:
 	var g := MovesFixture.duel()
 	var a := ArmyFixture.army(g, MovesFixture.SAVOY, _home(g).hex, 0, 1, g.turn)
 	var p := _leg(g, a, NEXT_DOOR)
-	assert_eq(p.leg.why, &"mustering")
-	assert_true((p.leg.hexes as Array).is_empty())
-	assert_true(_has_line(p, "Musters first"), "the old line stays")
+	assert_eq(p.leg.why, MovePreview.WHY_ARRIVES, "P: a leg that walks nothing in the raising season")
+	assert_eq(p.leg.hexes, [NEXT_DOOR])
+	assert_false(_has_line(p, "Musters first"))
 
 
 func test_a_seen_zone_of_control_ends_the_leg_and_the_season() -> void:

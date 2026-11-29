@@ -1,7 +1,8 @@
 ## ArmyPanel and the Armies row of CountryPanel (docs/architecture/m6-build-spec.md 6.5, 6.10, 9; L18, issue #208).
 ## North Italy: Genoa (GEN) is the player, Savoy (SAV) the foreign country. The panel shows an army through ArmyView.panel;
 ## its buttons take their enabled state and reason from the checks (Session.check); a click goes through Session.act.
-## A disband of several companies is one Session.act (the rules take all or none). Planted faults: an unseen foreign army
+## A disband always asks first and gives nothing back; one of several companies is one Session.act (the rules take all or
+## none). Planted faults: an unseen foreign army
 ## shows no panel; a disband click that does not reach Session.act leaves the army; a half disband leaves a company.
 extends GutTest
 
@@ -49,12 +50,12 @@ func _own_army(count: int = 2) -> Army:
 	return ArmyFixture.army(_g, ArmyFixture.TAG, ArmyFixture.find_town(_g), 0, count)
 
 
-## An army of the player's on the town, its companies raised this season (refunded in full) or before it (not).
+## An army of the player's on the town, one company for each entry: raised this season (true) or before it.
 func _army_raised(now: Array) -> Army:
 	var hex := ArmyFixture.find_town(_g)
 	var a := Armies.create(_g, ArmyFixture.TAG, hex, "Army of test")
 	for raised_now: bool in now:
-		Armies.add_units(_g, a, 0, 1, _g.turn if raised_now else _g.turn - 1, hex, 10, {})
+		Armies.add_units(_g, a, 0, 1, _g.turn if raised_now else _g.turn - 1, hex)
 	return a
 
 
@@ -122,7 +123,15 @@ func test_split_goes_through_session_act() -> void:
 	assert_eq(Armies.by_id(_g, a.id).units.size(), 1, "the shown army keeps the other company")
 
 
-func test_disband_with_no_refund_asks_first_then_acts() -> void:
+## The words of every label under a node (a Confirm's title is drawn in capitals: titles are compared in capitals).
+func _words_of(screen: Node) -> String:
+	var parts := PackedStringArray()
+	for label: Node in screen.find_children("*", "Label", true, false):
+		parts.append((label as Label).text)
+	return " | ".join(parts)
+
+
+func test_disband_asks_first_then_acts() -> void:
 	var a := _own_army(2)
 	var before := _g.armies.size()
 	var asked: Array = []
@@ -130,28 +139,45 @@ func test_disband_with_no_refund_asks_first_then_acts() -> void:
 	_panel.show_army(a.id)
 	watch_signals(Events)
 	_button("disband").pressed.emit()
-	assert_eq(asked.size(), 1, "nothing refunded: a Confirm first")
+	assert_eq(asked.size(), 1, "a Confirm first")
 	assert_signal_not_emitted(Events, "army_disbanded", "no disband before the answer")
 	assert_eq(_g.armies.size(), before, "the army stands until accepted")
 
 	var screen := asked[0] as Confirm
+	assert_string_contains(_words_of(screen), "Disband Army of test?".to_upper())
+	assert_string_contains(_words_of(screen), "1,000 men go home.")  # the whole army's men, not 0
 	screen.call("_resolve", &"confirm")
 	assert_signal_emitted(Events, "army_disbanded", "P: the accepted disband reaches Session.act and the rules")
 	assert_null(Armies.by_id(_g, a.id), "the whole army is gone")
 	assert_false(_panel.visible, "the panel hides with its army")
 
 
-func test_disband_with_a_refund_acts_at_once() -> void:
-	var hex := ArmyFixture.find_town(_g)
-	var a := Armies.create(_g, ArmyFixture.TAG, hex, "Army of test")
-	Armies.add_units(_g, a, 0, 2, _g.turn, hex, 100, {})
+## RQ9 (recruitment-queue.md 5.3): a company raised this season on its home is asked about as any other, and disbanding it
+## gives no ducats and no goods back.
+func test_a_company_raised_this_season_is_asked_about_and_nothing_comes_back() -> void:
+	var a := _army_raised([true, true])
 	var asked: Array = []
 	_listen_and_keep(asked)
 	_panel.show_army(a.id)
-	watch_signals(Events)
+	var ducats := _treasury()
+	var stock := Countries.by_tag(_g, ArmyFixture.TAG).stock.duplicate()
 	_button("disband").pressed.emit()
-	assert_eq(asked.size(), 0, "every company refunded in full: no question")
-	assert_signal_emitted(Events, "army_disbanded", "the disband went through Session.act")
+	assert_eq(asked.size(), 1, "P: a disband with no question")
+	assert_not_null(Armies.by_id(_g, a.id), "nothing goes before the answer")
+	(asked[0] as Confirm).call("_resolve", &"confirm")
+	assert_null(Armies.by_id(_g, a.id))
+	assert_eq(_treasury(), ducats, "no ducats back")
+	assert_eq(Countries.by_tag(_g, ArmyFixture.TAG).stock, stock, "no goods back")
+
+
+func test_a_kept_confirm_disbands_nothing() -> void:
+	var a := _army_raised([true])
+	var asked: Array = []
+	_listen_and_keep(asked)
+	_panel.show_army(a.id)
+	_button("disband").pressed.emit()
+	(asked[0] as Confirm).call("_resolve", &"cancel")
+	assert_eq(Armies.by_id(_g, a.id).units.size(), 1)
 
 
 func test_disband_with_no_listener_arms_then_disbands_on_the_second_press() -> void:
@@ -189,42 +215,83 @@ func test_a_listener_that_does_not_take_the_confirm_leaves_no_orphan() -> void:
 	assert_string_contains(_panel.notice_text(), "Press Disband again", "and the panel falls back to the two-step")
 
 
-func test_a_refunded_company_alone_disbands_without_a_question() -> void:
+func test_a_ticked_company_is_asked_about_alone() -> void:
 	var a := _army_raised([true, false])
 	var asked: Array = []
 	_listen_and_keep(asked)
 	_panel.show_army(a.id)
 	_panel.set_ticked(a.units[0].id, true)
-	var ducats := _treasury()
 	_button("disband").pressed.emit()
-	assert_eq(asked.size(), 0, "the ticked company is refunded in full: no question")
-	assert_eq(Armies.by_id(_g, a.id).units.size(), 1, "that company went; the other stays")
-	assert_eq(_treasury(), ducats + 10, "its refund came back")
-
-
-func test_a_set_with_one_company_not_refunded_asks_about_the_whole_set() -> void:
-	var a := _army_raised([true, false])
-	var asked: Array = []
-	_listen_and_keep(asked)
-	_panel.show_army(a.id)
-	_panel.set_ticked(a.units[0].id, true)
-	_panel.set_ticked(a.units[1].id, true)
-	_button("disband").pressed.emit()
-	assert_eq(asked.size(), 1, "one company is refunded only in part: the set is asked about")
+	assert_eq(asked.size(), 1, "one company ticked: asked")
+	assert_string_contains(_words_of(asked[0] as Confirm), "Disband 1 company of pikemen of the Army of test?".to_upper())
+	assert_string_contains(_words_of(asked[0] as Confirm), "500 men go home.")
 	assert_eq(Armies.by_id(_g, a.id).units.size(), 2, "nothing is disbanded before the answer")
+	(asked[0] as Confirm).call("_resolve", &"confirm")
+	assert_eq(Armies.by_id(_g, a.id).units.size(), 1, "that company went; the other stays")
+
+
+## Space or Enter on a focused Disband can end the turn under the question: a company that joins meanwhile was not counted.
+func test_a_company_that_joins_after_the_question_stays() -> void:
+	var a := _own_army(2)
+	var asked: Array = []
+	_listen_and_keep(asked)
+	_panel.show_army(a.id)
+	_button("disband").pressed.emit()
+	var late: int = Armies.add_units(_g, a, 0, 1, _g.turn, a.hex)[0]
+	(asked[0] as Confirm).call("_resolve", &"confirm")
+	var left := Armies.by_id(_g, a.id)
+	assert_not_null(left, "the late company was disbanded unasked")
+	if left != null:
+		assert_eq([left.units.size(), left.units[0].id], [1, late])
+
+
+func test_a_company_that_joins_between_two_presses_needs_a_new_first_press() -> void:
+	var a := _own_army(2)
+	_panel.show_army(a.id)
+	_button("disband").pressed.emit()
+	Armies.add_units(_g, a, 0, 1, _g.turn, a.hex)
+	_button("disband").pressed.emit()
+	assert_not_null(Armies.by_id(_g, a.id), "the armed press counted two companies, not three")
+	assert_string_contains(_panel.notice_text(), "1,500 men go home")
+	_button("disband").pressed.emit()
+	assert_null(Armies.by_id(_g, a.id))
+
+
+## Every disband asks, so the question must be safe: the focus is on Keep, and Esc keeps the army.
+func test_the_disband_question_keeps_the_army_by_default() -> void:
+	var a := _own_army(2)
+	var asked: Array = []
+	_listen_and_keep(asked)
+	_panel.show_army(a.id)
+	_button("disband").pressed.emit()
+	var confirm := asked[0] as Confirm
+	assert_eq(confirm.get_node(confirm.default_focus), confirm.button_for(&"cancel"), "Keep has the focus")
+	assert_eq(confirm.button_for(&"cancel").text, "Keep")
+	confirm.back()
+	assert_eq(Armies.by_id(_g, a.id).units.size(), 2, "Esc disbanded")
+
+
+## The company's line tells when it was raised, in the season it was raised too (no word of mustering).
+func test_a_companys_line_tells_when_it_was_raised() -> void:
+	var a := _army_raised([true])
+	_panel.show_army(a.id)
+	var words := _words_of(_panel)
+	assert_string_contains(words, "Raised " + Calendar.date_text(_g.turn, _g.start_year))
+	assert_false(words.contains("muster"), words)
 
 
 func test_two_companies_with_room_for_one_are_refused_whole_from_the_panel() -> void:
 	var hex := ArmyFixture.find_town(_g)
 	var a := Armies.create(_g, ArmyFixture.TAG, hex, "Army of test")
-	Armies.add_units(_g, a, 0, 2, _g.turn, hex, 10, {})
+	Armies.add_units(_g, a, 0, 2, _g.turn, hex)
 	ArmyFixture.people_at(_g, hex, People.PEOPLE_MAX - a.units[0].men)
 	_panel.show_army(a.id)
 	_panel.set_ticked(a.units[0].id, true)
 	_panel.set_ticked(a.units[1].id, true)
 	assert_true(_button("disband").disabled, "the set's combined verdict refuses")
 	assert_string_contains(_button("disband").reason_text(), "no room for")
-	_button("disband").pressed.emit()
+	_button("disband").pressed.emit()  # the press that asks (no listener)
+	_button("disband").pressed.emit()  # and the one that acts
 	assert_eq(Armies.by_id(_g, a.id).units.size(), 2, "never half a disband: both companies stay")
 	assert_string_contains(_panel.notice_text(), "no room for", "the refusal shows")
 

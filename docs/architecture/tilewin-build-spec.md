@@ -240,7 +240,8 @@ place.
   are real values. P: a Select on a foreign army; a hammer enabled where `raise_check` refuses.
 - **R22** **`can_raise`** is the largest `n` (0 to `raise_cap` left) with `raise_check(count = n)` ok, found by stepping
   down from the bound `min(cap left, men_at_hand / men, ducats / cost, each good / its need)`. P: off by one (the test
-  checks `n` ok and `n + 1` refused).
+  checks `n` ok and `n + 1` refused). *Since the recruitment queue (RQ6, RQ9) the bound is the room left in the settlement's
+  queue; `raise_cap` and `raised_here` are gone.*
 - **R23** **Navy** (`ships_tab.gd`): an empty bordered box "No ships in port." and "Shipyards come with the age of sail."
   (D23), then the placeholders of R41: "Build a ship" with the Cog, the Galley and the Carrack (each with a greyed Build
   button), and the boxes Harbour (its level is the real one) and Fleets nearby, Crews and Routes, Shipyard and Naval log. No

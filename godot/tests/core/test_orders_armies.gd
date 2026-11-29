@@ -1,5 +1,5 @@
 ## The army lines of "Your orders" (docs/architecture/m6-build-spec.md 4.14; L12, SummaryArmies.orders): the wording, word for word, of
-## a raise, a disband with its refund, a march, a hold, a continue, a split and a join; the join's fallback when the army it came
+## a raise, a disband, a march, a hold, a continue, a split and a join; the join's fallback when the army it came
 ## from is gone; and no army line in a season without an army order (P: each wording is compared exactly, so a changed word fails).
 extends GutTest
 
@@ -49,14 +49,14 @@ func test_raise_wording() -> void:
 	assert_true(texts.has(want), "the raise reads %s in %s" % [want, str(texts)])
 
 
-func test_disband_wording_with_the_refund_of_the_same_season() -> void:
+## RQ9: a disband of companies raised this season tells no money, as any disband.
+func test_disband_wording() -> void:
 	var g := _rich_town_game()
 	var hex := ArmyFixture.find_town(g)
 	assert_true(bool(ArmyFixture.raise_now(g, {"hex": hex, "kind": 0, "count": 2, "tag": ArmyFixture.TAG})["ok"]))
 	var a := Armies.at(g, hex)[0]
-	var paid := int(Military.cost_of(g, 0, 2)["ducats"])
 	assert_true(bool(g.act("disband", {"army": a.id, "unit": -1, "tag": ArmyFixture.TAG})["ok"]))
-	var want := "Disbanded %s of the %s (+%s back)." % [Words.units(2, g.defs.unit_def(0)), a.name, Words.ducats(paid)]
+	var want := "Disbanded %s of the %s." % [Words.units(2, g.defs.unit_def(0)), a.name]
 	var texts := _orders_after_season(g)
 	assert_true(texts.has(want), "the disband reads %s in %s" % [want, str(texts)])
 
@@ -90,7 +90,7 @@ func test_continue_wording() -> void:
 func test_split_wording() -> void:
 	var g := ArmyFixture.game()
 	var a := ArmyFixture.army(g, ArmyFixture.TAG, ArmyFixture.find_town(g), 0, 1)
-	var ids := Armies.add_units(g, a, 0, 1, g.turn - 1, a.hex, 0, {})
+	var ids := Armies.add_units(g, a, 0, 1, g.turn - 1, a.hex)
 	assert_eq(a.units.size(), 2, "two companies to split")
 	assert_true(bool(g.act("split_army", {"army": a.id, "units": [ids[0]], "tag": ArmyFixture.TAG})["ok"]))
 	assert_true(_orders_after_season(g).has("Split the %s." % NAME))

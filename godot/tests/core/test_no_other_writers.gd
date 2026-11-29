@@ -48,11 +48,11 @@ const WORK_FIELDS: Array[String] = ["seasons", "started_turn"]
 ## RQ1 (recruitment-queue.md 6): the barracks bytes of the map state, written by Recruiting.
 const BARRACKS_FIELDS: Array[String] = ["barracks"]
 ## RQ5: the queue's fields, written by Recruiting, and the fields only an entry has, which its state class reads from a save.
-## (An entry's other names, kind, paid, seasons_left, are shared with units and works.)
+## (An entry's other names are shared: kind with units, paid and seasons_left with works.)
 const MUSTER_FIELDS: Array[String] = ["musters", "next_muster_id"]
 const MUSTER_VALUE_FIELDS: Array[String] = ["queued_turn", "levy"]
 ## RQ6: every field of an entry, the shared names too, is written only by Recruiting (and read from a save by Muster). A shared
-## name is a write of an entry only on a receiver known to hold one, so a unit's `u.paid = 3` is never flagged: a local typed
+## name is a write of an entry only on a receiver known to hold one, so a unit's `u.kind = 3` is never flagged: a local typed
 ## Muster in the function (a parameter, `var m: Muster`, `for m: Muster in`, `Muster.new()`, `as Muster`, `Recruiting.entry(`),
 ## an element of the list (`game.musters[0].paid`, `musters.back().kind`), and a local that takes an entry's levy or paid_goods
 ## (the storage is shared). Read by _entry_scan.
@@ -622,10 +622,10 @@ func test_the_scan_sees_each_kind_of_m7_writer() -> void:
 ## RQ6: an entry's shared names on a unit, a work or a dictionary, and reads and copies of an entry, are not flagged.
 func test_the_shared_names_of_an_entry_are_flagged_only_on_an_entry() -> void:
 	var fine: Array[String] = [
-		"func f(u: Unit) -> void:\n\tu.paid = 3\n\tu.paid_goods = {}\n\tu.kind = 1",
+		"func f(u: Unit) -> void:\n\tu.id = 3\n\tu.kind = 1",
 		"func f(m: Muster, w: Work) -> void:\n\tw.seasons_left = 2\n\tvar p := m.paid\n\tif m.seasons_left == 0:\n\t\tpass",
 		"func f(m: Muster) -> void:\n\tvar copy := m.levy.duplicate()\n\tcopy.append(1)\n\tkinds[m.kind] = 1",
-		"func f(m: Muster) -> void:\n\tpass\nfunc g(m: Unit) -> void:\n\tm.paid = 4",
+		"func f(m: Muster) -> void:\n\tpass\nfunc g(m: Unit) -> void:\n\tm.kind = 4",
 		"func f(g: Game) -> void:\n\tvar n := g.musters[0].paid\n\tids.append(g.musters[0].id)",
 	]
 	for text: String in fine:

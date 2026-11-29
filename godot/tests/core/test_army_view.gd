@@ -80,7 +80,6 @@ func test_own_army_is_an_exact_token_with_its_figure() -> void:
 	assert_eq(t.text, ArmyView.token_text(a.men()))
 	assert_true((t.armies as PackedInt32Array).has(a.id))
 	assert_eq(t.figure, Military.unit_def(_g, 0).figure)
-	assert_false(bool(t.mustering), "raised a turn ago: not mustering")
 
 
 func test_unseen_foreign_army_is_absent() -> void:
@@ -99,7 +98,7 @@ func test_seen_foreign_army_has_exact_men_and_no_ids() -> void:
 	assert_eq(int(t.men), a.men(), "D7: men exact, never banded")
 	assert_eq(t.text, ArmyView.token_text(a.men()))
 	assert_true((t.armies as PackedInt32Array).is_empty(), "no army ids for another country")
-	assert_false(bool(t.marching or t.mustering or t.waiting or t.hungry), "no order is shown")
+	assert_false(bool(t.marching or t.waiting or t.hungry), "no order is shown")
 
 
 func test_viewer_empty_sees_every_army_exact() -> void:
@@ -121,12 +120,23 @@ func test_panel_of_an_unseen_army_is_empty_and_own_panel_is_full() -> void:
 	assert_eq(int(p.supply.state), Supply.FED, "a new army is fed from the stores")
 
 
-func test_order_text_for_a_holding_mustering_and_marching_army() -> void:
+## RQ9: a company raised this season marks its token, its panel and its hex line with nothing.
+func test_a_company_raised_this_season_reads_as_any_company() -> void:
+	var hex := _gen_hex()
+	var a := ArmyFixture.army(_g, ArmyFixture.TAG, hex, 0, 1, _g.turn)
+	var t := _token_at(ArmyView.tokens(_g, ArmyFixture.TAG), hex, ArmyFixture.TAG)
+	assert_false(t.has("mustering"), "the token has no mustering flag")
+	var panel := ArmyView.panel(_g, ArmyFixture.TAG, a.id)
+	assert_false(((panel.units as Array)[0] as Dictionary).has("mustering"))
+	assert_eq((panel.units as Array)[0].raised_text, "Raised " + Calendar.date_text(_g.turn, _g.start_year))
+	assert_eq(panel.order.text, "Holding", "P: an order text of mustering")
+	assert_eq(ArmyView.hex_text(_g, ArmyFixture.TAG, hex), "%s: 500 men, holding" % a.name)
+
+
+func test_order_text_for_a_holding_and_marching_army() -> void:
 	var hex := _gen_hex()
 	var holding := ArmyFixture.army(_g, ArmyFixture.TAG, hex, 0, 1)
 	assert_eq(ArmyView.panel(_g, ArmyFixture.TAG, holding.id).order.text, "Holding")
-	var fresh := ArmyFixture.army(_g, ArmyFixture.TAG, hex, 0, 1, _g.turn)
-	assert_eq(ArmyView.panel(_g, ArmyFixture.TAG, fresh.id).order.text, "Musters this season")
 	var neighbour := _neighbour_of_gen(hex)
 	assert_ne(neighbour, ArmyFixture.NO_HEX)
 	var walker := ArmyFixture.army(_g, ArmyFixture.TAG, neighbour, 0, 1)

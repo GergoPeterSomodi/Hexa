@@ -1,4 +1,4 @@
-"""Slice 5 army pieces (m6-build-spec.md 6.2): the plate, its selection ring, the strength badge, four figures, 16 icons
+"""Slice 5 army pieces (m6-build-spec.md 6.2): the plate, its selection ring, the strength badge, four figures, 15 icons
 and the route stop; and the unit figures of option D (UR1, recruitment-queue.md 12.2), drawn in `pieces_units`.
 
 | Piece | Size (1x) | What |
@@ -40,7 +40,7 @@ from .shapes import blend_rgb_mask, coverage, logical_grid, sd_rounded_rect, sd_
 from .tokens import TokenTable, contrast_ratio, parse_hex_color
 
 ARMY_ICON_NAMES: tuple[str, ...] = (
-    "march", "hold", "halted", "wait_snow", "muster", "supply_ok", "supply_out", "forage",
+    "march", "hold", "halted", "wait_snow", "supply_ok", "supply_out", "forage",
     "raise", "disband", "split", "merge", "bridge", "ford", "wade", "pass_mark",
 )
 FIG_CELL = 32
@@ -234,15 +234,6 @@ def _i_wait_snow(c: _Cv) -> None:
     c.stroke(c.circle(12.0, 12.0, 2.0), "white")
 
 
-def _i_muster(c: _Cv) -> None:
-    # A war banner on its pole: swallow-tail cloth, a gilt finial.
-    c.fill(c.cap(6.0, 21.5, 6.0, 4.5, 1.8), "wood")
-    c.fill(c.circle(6.0, 3.6, 1.7), "gold")
-    c.fill(c.poly([(7.0, 5.5), (21.5, 5.5), (18.0, 10.5), (21.5, 15.5), (7.0, 15.5)]), "red")
-    c.line(9.5, 9.4, 17.0, 9.4, 1.0, "gold")
-    c.line(9.5, 11.8, 15.0, 11.8, 1.0, "gold")
-
-
 def _sack(c: _Cv) -> None:
     c.fill(c.ell(11.0, 15.0, 8.6, 7.2), "wood")
     c.fill(c.poly([(8.0, 9.0), (14.0, 9.0), (15.4, 5.6), (6.6, 5.6)]), "wood")
@@ -355,7 +346,7 @@ def _i_pass_mark(c: _Cv) -> None:
 
 
 _ICONS: dict[str, Callable[[_Cv], None]] = {
-    "march": _i_march, "hold": _i_hold, "halted": _i_halted, "wait_snow": _i_wait_snow, "muster": _i_muster,
+    "march": _i_march, "hold": _i_hold, "halted": _i_halted, "wait_snow": _i_wait_snow,
     "supply_ok": _i_supply_ok, "supply_out": _i_supply_out, "forage": _i_forage, "raise": _i_raise,
     "disband": _i_disband, "split": _i_split, "merge": _i_merge, "bridge": _i_bridge, "ford": _i_ford,
     "wade": _i_wade, "pass_mark": _i_pass_mark,

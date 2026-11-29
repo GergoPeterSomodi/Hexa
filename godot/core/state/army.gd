@@ -53,14 +53,6 @@ func men() -> int:
 	return total
 
 
-## True when a unit was raised in `turn` (always asked with game.turn).
-func mustering(turn: int) -> bool:
-	for u: Unit in units:
-		if u.raised_turn == turn:
-			return true
-	return false
-
-
 ## The unit with this id, or null when it is not in the army.
 func unit(unit_id: int) -> Unit:
 	for u: Unit in units:
@@ -90,7 +82,7 @@ func copy_for(at: Vector2i, an_order: StringName, a_goal: Vector2i, a_route: Pac
 	return c
 
 
-## Plain: names as text, hexes as pairs, the route packed, the units as unit/2 in id order.
+## Plain: names as text, hexes as pairs, the route packed, the units as unit/3 in id order.
 func to_dict() -> Dictionary:
 	var list: Array = []
 	for u: Unit in units:

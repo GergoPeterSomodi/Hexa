@@ -92,7 +92,7 @@ static func other_tag(g: Game) -> StringName:
 static func army(g: Game, tag: StringName, hex: Vector2i, kind: int, count: int, raised_turn: int = -1) -> Army:
 	var a := Armies.create(g, tag, hex, "Army of test")
 	var turn := raised_turn if raised_turn >= 0 else g.turn - 1
-	Armies.add_units(g, a, kind, count, turn, hex, 0, {})
+	Armies.add_units(g, a, kind, count, turn, hex)
 	Armies.set_points(g, a, Allowance.full(g, a))
 	return a
 

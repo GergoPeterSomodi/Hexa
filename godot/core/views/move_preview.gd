@@ -28,7 +28,6 @@ const WHY_POINTS := &"points"
 const WHY_WINTER := &"winter"
 const WHY_ZOC := &"zoc"
 const WHY_BATTLE := &"battle"
-const WHY_MUSTERING := &"mustering"
 const WHY_NO_POINTS := &"no_points"
 const WHY_BLOCKED := &"blocked"
 const WHY_NO_WAY := &"no_way"
@@ -44,10 +43,10 @@ const RISK_OUT_OF_SUPPLY := &"out_of_supply"
 
 
 ## The hexes (indices) an army can stand on at the end of this season (`season`) and by the end of the next (`next`), from
-## its own hex with its move points under the current rules (PathSearch.reach, the open mask of its country). A mustering
-## army stands still this season: `season` is empty and `next` is one season's walk. Includes the army's own hex. Cached in
-## the view cache by [&"reach", version, viewer, army]. Only the owner's own army has a reach: for any other viewer, or a
-## viewer "", or an army that does not exist, the result is empty (the route of another country is not the viewer's to know).
+## its own hex with its move points under the current rules (PathSearch.reach, the open mask of its country). Includes the
+## army's own hex. Cached in the view cache by [&"reach", version, viewer, army]. Only the owner's own army has a reach: for
+## any other viewer, or a viewer "", or an army that does not exist, the result is empty (the route of another country is not
+## the viewer's to know).
 static func reach(game: Game, viewer: StringName, army_id: int) -> Dictionary:
 	var empty := {"season": PackedInt32Array(), "next": PackedInt32Array()}
 	if game == null or game.map == null or game.defs == null or not game.has_countries() or viewer == &"":
@@ -67,12 +66,8 @@ static func _make_reach(game: Game, army_id: int) -> Dictionary:
 	var steps := StepCosts.of(game.map, game.defs)
 	var allowed := Movement.open_mask(game, a.tag)
 	var winter := Calendar.is_winter(game.turn)
-	var mustering := a.mustering(game.turn)
-	var season := PackedInt32Array()
-	if not mustering:
-		season = _indices(PathSearch.reach(game.map, steps, allowed, a.hex, mp, winter))
-	var budget := mp if mustering else 2 * mp
-	var next := _indices(PathSearch.reach(game.map, steps, allowed, a.hex, budget, winter))
+	var season := _indices(PathSearch.reach(game.map, steps, allowed, a.hex, mp, winter))
+	var next := _indices(PathSearch.reach(game.map, steps, allowed, a.hex, 2 * mp, winter))
 	return {"season": season, "next": next}
 
 
@@ -91,7 +86,7 @@ static func leg_of(game: Game, tag: StringName, army_id: int, hex: Vector2i) -> 
 
 
 ## The words of a march of army `army_id` of `tag` to `hex` (4.7 checks, 4.13 worked examples). Keys: verdict ({ok, reason}
-## of Movement.march_check), kind (&"go"; &"note" for a march that musters, waits or ends out of supply; &"refusal"),
+## of Movement.march_check), kind (&"go"; &"note" for a march that waits or ends out of supply; &"refusal"),
 ## title (the place), hexes (Array[Vector2i], the goal last), stops ([{hex, turn, text}] at each season's end), arrives_turn
 ## (-1 when none), arrives_text, seasons, crossings ([{hex, to, kind (&"bridge", &"ford", &"ferry", &"wade", &"pass"),
 ## name, text, closed}]), winter ({pass, closes, waits}), supply_end ({in_supply, feeds, loss}), lines ([[text, tone]]) and
@@ -155,8 +150,6 @@ static func route_words(game: Game, tag: StringName, a: Army, hex: Vector2i, ver
 		var text := "There in %s (%s)" % [Calendar.date_text(arrives, game.start_year), Words.seasons(int(walk.seasons))]
 		out["arrives_text"] = text
 		lines.append([text, TONE_PLAIN])
-	if a.mustering(game.turn):
-		lines.append(["Musters first: marches from %s." % Calendar.date_text(game.turn + 1, game.start_year), TONE_MUTED])
 	var crossed := _crossings(game, a, route, waits)
 	out["crossings"] = crossed.list
 	out["winter"] = crossed.winter
@@ -169,7 +162,7 @@ static func route_words(game: Game, tag: StringName, a: Army, hex: Vector2i, ver
 	var end := _supply_end(game, tag, a, fin, season_turn)
 	out["supply_end"] = end
 	lines.append(_supply_line(end))
-	out["kind"] = &"note" if (a.mustering(game.turn) or waits or not bool(end.in_supply)) else &"go"
+	out["kind"] = &"note" if (waits or not bool(end.in_supply)) else &"go"
 	var stand := game.map.hex_of(route[route.size() - 2]) if route.size() >= 2 else a.hex
 	_war_words(game, tag, army_id, hex, stand, out, lines)
 	var leg := _leg(game, tag, a, hex, route, StringName((out.war as Dictionary).kind))
@@ -391,7 +384,7 @@ static func _hexes(game: Game, route: PackedInt32Array) -> Array[Vector2i]:
 	return out
 
 
-## The season ends of the walk: where the army stands at the end of each season (its start while it musters).
+## The season ends of the walk: where the army stands at the end of each season.
 static func _stops(game: Game, a: Army, route: PackedInt32Array, walk: Dictionary) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for s: Dictionary in walk.stops:
@@ -505,9 +498,6 @@ static func _leg(game: Game, tag: StringName, a: Army, goal: Vector2i, route: Pa
 	out["points_before"] = before
 	out["points_after"] = before
 	out["end"] = a.hex
-	if a.mustering(game.turn):
-		out["why"] = WHY_MUSTERING
-		return out
 	if before <= 0:
 		out["why"] = WHY_NO_POINTS
 		return out

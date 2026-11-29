@@ -136,19 +136,6 @@ func test_an_army_with_points_left_walks_them_and_keeps_the_new_seasons_points()
 	assert_eq(a.order, Army.ORDER_MARCH)
 
 
-func test_a_mustering_armys_stored_order_sets_out_at_end_turn() -> void:
-	var a := _sav(VERCELLI, SUMMER_1480)
-	var full := Allowance.full(_g, a)
-	var goal := _goal_in(a, 4)  # the mustering season walks nothing
-	assert_ne(goal, NO_HEX)
-	var res := _g.act("march", {"army": a.id, "goal": goal, "tag": SAV})
-	assert_eq(StringName(res.walk.stopped), WalkNow.MUSTERING, "stored")
-	assert_eq(a.hex, VERCELLI)
-	assert_true(bool(Season.run(_g).ok))
-	assert_ne(a.hex, VERCELLI, "it sets out at End turn, with the new season's points")
-	assert_true(a.points < full)
-
-
 func test_an_army_with_no_points_and_a_stored_order_sets_out_at_end_turn() -> void:
 	var a := _sav()
 	var goal := _goal_in(a, 3)

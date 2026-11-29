@@ -65,6 +65,7 @@ func _run() -> int:
 		var r := Time.get_ticks_usec()
 		Sight.refresh(game)
 		refresh_ms.append(_ms(r))
+		Armies.close_season(game)  # outside the timed phase: moved_from is where a walk set out (ready_units' step)
 		for a: Army in game.armies:
 			if a.moved_from != Movement.NO_HEX:
 				moved_total += 1
@@ -101,7 +102,7 @@ func _timed_season(game: Game) -> Dictionary:
 	var by_id: Dictionary = {}
 	var t := Time.get_ticks_usec()
 	for army: Army in game.armies:
-		if army.order != Army.ORDER_MARCH or army.mustering(game.turn):
+		if army.order != Army.ORDER_MARCH:
 			continue
 		var w: MarchLeg = MarchLeg.leg(game, steps, army, winter)
 		walks.append(w)
@@ -133,7 +134,7 @@ func _worst(values: Array[float]) -> float:
 	return worst
 
 
-## Ten armies a country of seeded companies on random land of its own, mustering in an earlier season.
+## Ten armies a country of seeded companies on random land of its own, as companies ready in an earlier season.
 func _raise(game: Game, rng: Rng, armies_per: int) -> Array[Army]:
 	var out: Array[Army] = []
 	for c: Country in game.countries:
@@ -143,7 +144,7 @@ func _raise(game: Game, rng: Rng, armies_per: int) -> Array[Army]:
 		for _k: int in armies_per:
 			var hex := game.map.hex_of(land[rng.randi_range(0, land.size() - 1)])
 			var a := Armies.create(game, c.tag, hex, "Army of probe")
-			Armies.add_units(game, a, 0, rng.randi_range(1, MAX_MEN_COMPANIES), game.turn - 1, hex, 0, {})
+			Armies.add_units(game, a, 0, rng.randi_range(1, MAX_MEN_COMPANIES), game.turn - 1, hex)
 			out.append(a)
 	return out
 

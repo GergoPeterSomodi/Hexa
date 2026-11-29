@@ -177,7 +177,7 @@ static func _army_over(tree: SceneTree, g: Game, ms: Node, hud: Node) -> bool:
 	for unit: UnitDef in g.defs.units:
 		if unit.key == &"pikemen":
 			kind = unit.id
-	Armies.add_units(g, army, kind, 2, g.turn - 1, GENOA, 0, {})
+	Armies.add_units(g, army, kind, 2, g.turn - 1, GENOA)
 	Armies.set_points(g, army, Allowance.full(g, army))  # a season's move points, as an army raised before has
 	g.version += 1
 	var armies := ms.get_node("MapArmies")

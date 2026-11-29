@@ -1,5 +1,9 @@
 # M11 build plan: Research
 
+**Amended by the recruitment queue** (`docs/design/recruitment-queue.md`, RQ1 to RQ9), which was built first:
+`Army.mustering` is removed, so a refit that takes its season brings its own wait; `unit/3` (RQ9: no paid money or
+goods) and save format 9 (RQ1) are taken, so this page's `unit/3` and format number move up to the next free ones.
+
 Game and systems designer (Opus), 2026-11-17. **Status: a proposal; no task starts before the owner's go.** Builds
 `docs/architecture/m11-build-spec.md` ("the spec").
 

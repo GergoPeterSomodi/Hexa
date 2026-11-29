@@ -365,7 +365,7 @@ func _on_work_cancelled(_tag: StringName, _hex: Vector2i, _work: Dictionary, _wh
 	refresh()
 
 
-## The armies moved (M6): men under arms, the upkeep, the Ducats of a raise or a disband, the Army chip's card.
+## The armies moved (M6): men under arms, the upkeep, the Army chip's card.
 func _on_army_raised(_tag: StringName, _hex: Vector2i, _army: int) -> void:
 	refresh()
 

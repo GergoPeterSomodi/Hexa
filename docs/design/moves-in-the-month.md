@@ -6,6 +6,10 @@ was read or run). Where a number is named it is a data value, not a constant in 
 2026-11-25 are in the last section; where a section above says otherwise, the answers win, and where the build differs from this
 page the build spec wins (its appendix B).
 
+*Since the recruitment queue (`recruitment-queue.md`, RQ9) there is no mustering: a company is queued, is ready a season
+later and may march at once, and an army that receives it is not frozen. Where this page speaks of mustering, that replaces
+it.*
+
 Words: the game calls one turn a "season". The owner says "month". This page says "season" and means the same thing.
 
 ## 1. What the owner asked, and what changes for the player

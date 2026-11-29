@@ -185,7 +185,7 @@ func _by_hand(g: Game) -> void:
 	var walks: Array = []
 	var by_id: Dictionary = {}
 	for a: Army in g.armies:
-		if (a.order != Army.ORDER_MARCH and a.order != Army.ORDER_STORM) or a.mustering(g.turn) or a.points <= 0:
+		if (a.order != Army.ORDER_MARCH and a.order != Army.ORDER_STORM) or a.points <= 0:
 			continue
 		var w := MarchLeg.leg(g, steps, a, winter, a.points)
 		walks.append(w)

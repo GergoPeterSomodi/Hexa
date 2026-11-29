@@ -449,7 +449,7 @@ static func _march_home(game: Game, army: Army, at: Vector2i, later: Array[Dicti
 
 
 ## An army with no own hex to fit: each company's men go home (its home when that is own land with room for them, else the
-## nearest own hex with room), and the army is removed with no refund. Men with no room anywhere are booked as lost (the
+## nearest own hex with room), and the army is removed. Men with no room anywhere are booked as lost (the
 ## event's `lost`, so no man vanishes unbooked). The disband's event is queued.
 static func _disband_home(game: Game, army: Army, later: Array[Dictionary]) -> void:
 	var ids := PackedInt32Array()
@@ -462,7 +462,7 @@ static func _disband_home(game: Game, army: Army, later: Array[Dictionary]) -> v
 		var placed := People.give_back(game, target, u.men) if target != Army.NO_HEX else 0
 		lost += u.men - placed
 	var event := {"kind": "army_disbanded", "tag": army.tag, "hex": army.hex, "army": army.id, "units": Array(ids),
-		"men": men, "refund": 0, "lost": lost, "name": army.name}
+		"men": men, "lost": lost, "name": army.name}
 	Armies.remove_units(game, army, ids)
 	if army.units.is_empty():
 		Armies.remove(game, army)

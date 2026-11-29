@@ -310,7 +310,7 @@ static func army_hungry(game: Game, tag: StringName) -> Array[Dictionary]:
 ## The hex where `a` stands at the end of this season's walk (Movement.walk_plan's first stop): its hex when it does not march
 ## or does not move this season.
 static func season_end(game: Game, a: Army) -> Vector2i:
-	if a.order != Army.ORDER_MARCH or a.route.is_empty() or a.mustering(game.turn):
+	if a.order != Army.ORDER_MARCH or a.route.is_empty():
 		return a.hex
 	var stops: Array = Movement.walk_plan(game, a, a.route, game.turn).get("stops", [])
 	if stops.is_empty():
@@ -376,7 +376,7 @@ static func winter_passes(game: Game, tag: StringName) -> Dictionary:
 	if game == null or game.state == null or Calendar.season_of(game.turn) != Calendar.AUTUMN or not Calendar.is_winter(game.turn + 1):
 		return {}
 	for a: Army in Armies.of_country(game, tag):
-		if a.order != Army.ORDER_MARCH or a.route.is_empty() or a.mustering(game.turn):
+		if a.order != Army.ORDER_MARCH or a.route.is_empty():
 			continue
 		var stops: Array = Movement.walk_plan(game, a, a.route, game.turn).get("stops", [])
 		if stops.size() < 2:

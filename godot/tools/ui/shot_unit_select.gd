@@ -147,14 +147,14 @@ func _prepare(app: Node, vp: SubViewport, scene_name: String, scale_mult: int) -
 	var stack_ids: Array[int] = []
 	for i: int in STACK_SIZE:
 		var a := Armies.create(g, TAG, GENOA, "Army of Genoa %d" % (i + 1))
-		Armies.add_units(g, a, kind, 2, g.turn - 1, GENOA, 0, {})
+		Armies.add_units(g, a, kind, 2, g.turn - 1, GENOA)
 		stack_ids.append(a.id)
 	var inland := _own_hex_at(g, GENOA, 2)
 	if inland.x < 0:
 		printerr("shot_unit_select: no own hex two steps from Genoa")
 		return false
 	var single := Armies.create(g, TAG, inland, "Army of Savona")
-	Armies.add_units(g, single, kind, 2, g.turn - 1, inland, 0, {})
+	Armies.add_units(g, single, kind, 2, g.turn - 1, inland)
 	g.version += 1
 	armies.call("sync")
 	var view: Node = scene.call("view")

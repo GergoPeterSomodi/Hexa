@@ -54,9 +54,8 @@ func test_walked_with_a_standing_rest_says_where_it_marches_on_to() -> void:
 
 func test_stored_says_when_it_sets_out() -> void:
 	assert_true(MovesFixture.standing(_g, _a, FAR_GOAL))
-	for why: StringName in [&"mustering", &"no_points"]:
-		var w := _words(_walk(why, _a.hex, 0, {"points": 0}))
-		assert_eq(w.text, "The %s sets out for %s at End turn." % [_a.name, Words.place(_g, FAR_GOAL)], String(why))
+	var w := _words(_walk(&"no_points", _a.hex, 0, {"points": 0}))
+	assert_eq(w.text, "The %s sets out for %s at End turn." % [_a.name, Words.place(_g, FAR_GOAL)])
 
 
 func test_a_goal_the_country_has_not_discovered_is_named_by_its_coordinates() -> void:

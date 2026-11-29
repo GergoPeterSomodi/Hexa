@@ -440,7 +440,7 @@ class TestBakeUI(unittest.TestCase):
         self.assertEqual(doc["pieces"]["figures"]["icons"], ["fig_infantry", "fig_missile", "fig_cavalry", "fig_artillery"])
         self.assertEqual(doc["pieces"]["figures"]["cell"], [32, 32])
         names = doc["pieces"]["icons_army"]["icons"]
-        self.assertEqual(len(names), 16)
+        self.assertEqual(len(names), 15)
         self.assertEqual(names[:3], ["march", "hold", "halted"])
         self.assertEqual(names[-1], "pass_mark")
         sizes = {"army_plate": (56, 48), "army_plate_ring": (64, 56), "army_badge": (36, 18), "figures": (128, 32),

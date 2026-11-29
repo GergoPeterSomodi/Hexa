@@ -547,8 +547,8 @@ func _m6_military(rng: Rng, vp: SubViewport, app: App) -> void:
 func _m6_end(rng: Rng, vp: SubViewport, app: App) -> void:
 	if Session.game == null or Session.player_tag() == &"":
 		return
-	# An army raised this season musters, and a winter may hold a walk: with a march of yours and no walk, End again (five at most;
-	# a march is given first while none of yours is on one).
+	# An army the developer's muster just made has no points, and a winter may hold a walk: with a march of yours and no
+	# walk, End again (five at most; a march is given first while none of yours is on one).
 	for _attempt: int in 5:
 		if await _m6_end_once(rng, vp, app) or Session.game == null:
 			return

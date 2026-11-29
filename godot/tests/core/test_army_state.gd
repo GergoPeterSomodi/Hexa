@@ -1,5 +1,5 @@
 ## Unit and Army state (core/state/unit.gd, army.gd; docs/architecture/m6-build-spec.md 5.2, 9): round trips, the digest
-## text, mustering and the refusals of a bad dict.
+## text and the refusals of a bad dict.
 extends GutTest
 
 
@@ -10,8 +10,6 @@ func _unit(id: int) -> Unit:
 	u.men = 40 + id
 	u.home = Vector2i(5, 9)
 	u.raised_turn = 3
-	u.paid = 120
-	u.paid_goods = {"grain": 2, "horses": 1}
 	return u
 
 
@@ -51,15 +49,12 @@ func test_unit_round_trip_in_both_forms() -> void:
 		assert_not_null(back, "form %d" % form)
 		assert_eq(back.digest_text(), src.digest_text())
 		assert_eq(back.home, Vector2i(5, 9))
-		assert_eq(back.paid_goods, src.paid_goods)
 		assert_eq(var_to_bytes(back.to_dict()), var_to_bytes(d), "save, load, save equal")
 
 
 func test_unit_digest_text_and_each_field() -> void:
 	var u := _unit(1)
-	var first := "horses:1,grain:2" if GoodDef.KEYS.find(&"horses") < GoodDef.KEYS.find(&"grain") else "grain:2,horses:1"
-	first += "|1000|0"
-	assert_eq(u.digest_text(), "1|2|41|5,9|3|120|" + first, "goods in good id order, not insertion order")
+	assert_eq(u.digest_text(), "1|2|41|5,9|3|1000|0")
 	var base := u.digest_text()
 	var edits: Array[Callable] = [
 		func(x: Unit) -> void: x.id += 1,
@@ -67,9 +62,8 @@ func test_unit_digest_text_and_each_field() -> void:
 		func(x: Unit) -> void: x.men -= 1,
 		func(x: Unit) -> void: x.home = Vector2i(5, 10),
 		func(x: Unit) -> void: x.raised_turn += 1,
-		func(x: Unit) -> void: x.paid += 1,
-		func(x: Unit) -> void: x.paid_goods["grain"] = 3,
-		func(x: Unit) -> void: x.paid_goods.erase("horses"),
+		func(x: Unit) -> void: x.morale -= 1,
+		func(x: Unit) -> void: x.xp += 1,
 	]
 	var seen := {base: true}
 	for edit: Callable in edits:
@@ -77,6 +71,14 @@ func test_unit_digest_text_and_each_field() -> void:
 		edit.call(x)
 		assert_false(seen.has(x.digest_text()), "one field moves the digest")
 		seen[x.digest_text()] = true
+
+
+## RQ9: a company remembers nothing of what it cost (disbanding gives nothing back).
+func test_unit_saves_no_payment() -> void:
+	var keys: Array = _unit(1).to_dict().keys()
+	keys.sort()
+	assert_eq(keys, ["home", "id", "kind", "men", "morale", "raised_turn", "schema", "xp"])
+	assert_eq(str(_unit(1).to_dict()["schema"]), "hexa-godot/unit/3")
 
 
 func test_unit_refusals() -> void:
@@ -95,11 +97,11 @@ func test_unit_refusals() -> void:
 	frac["men"] = 4.5
 	assert_null(Unit.from_dict(frac))
 	var neg := good.duplicate()
-	neg["paid"] = -1
+	neg["raised_turn"] = -1
 	assert_null(Unit.from_dict(neg))
-	var bad_good := good.duplicate(true)
-	bad_good["paid_goods"] = {"unobtainium": 1}
-	assert_null(Unit.from_dict(bad_good), "an unknown good")
+	var paid_body := good.duplicate()
+	paid_body["schema"] = "hexa-godot/unit/2"
+	assert_null(Unit.from_dict(paid_body), "P: a unit/2 body, from when a company remembered what it cost")
 	var bad_home := good.duplicate()
 	bad_home["home"] = [1]
 	assert_null(Unit.from_dict(bad_home))
@@ -163,7 +165,7 @@ func test_army_digest_moves_with_every_field() -> void:
 		func(x: Army) -> void: x.via = PackedInt32Array([501]),
 		func(x: Army) -> void: x.lost_last += 1,
 		func(x: Army) -> void: x.units[0].men += 1,
-		func(x: Army) -> void: x.units[1].paid_goods["grain"] = 9,
+		func(x: Army) -> void: x.units[1].raised_turn += 1,
 		func(x: Army) -> void: x.units.remove_at(1),
 		func(x: Army) -> void: x.units.append(_unit(5)),
 	]
@@ -178,18 +180,11 @@ func test_army_digest_moves_with_every_field() -> void:
 	assert_true(base.ends_with(_army().units[1].digest_text() + "|hold|9|3,9|502"), "the standing, the points, season_from and via come last (army/3)")
 
 
-func test_men_unit_and_mustering() -> void:
+func test_men_and_unit() -> void:
 	var a := _army()
 	assert_eq(a.men(), 41 + 43)
 	assert_eq(a.unit(3).men, 43)
 	assert_null(a.unit(2), "not in it")
-	assert_true(a.mustering(3))
-	assert_false(a.mustering(4))
-	assert_false(a.mustering(2))
-	a.units[0].raised_turn = 4
-	assert_true(a.mustering(4), "any one unit raised that turn")
-	assert_true(a.mustering(3))
-	assert_false(Army.new().mustering(0), "an empty army musters nothing")
 	assert_eq(Army.new().men(), 0)
 
 
@@ -298,9 +293,9 @@ func test_m7_field_refusals() -> void:
 	var no_xp := _unit(1).to_dict()
 	no_xp.erase("xp")
 	assert_null(Unit.from_dict(no_xp), "P: a unit with no experience")
-	var unit_2 := _unit(1).to_dict()
-	unit_2["schema"] = "hexa-godot/unit/3"
-	assert_null(Unit.from_dict(unit_2))
+	var newer := _unit(1).to_dict()
+	newer["schema"] = "hexa-godot/unit/4"
+	assert_null(Unit.from_dict(newer))
 	var digest_before := _unit(1).digest_text()
 	var moved := _unit(1)
 	moved.morale = 999

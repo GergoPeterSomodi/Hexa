@@ -662,9 +662,9 @@ static func dev_finish(game: Game, ids: Array[int]) -> Array[int]:
 
 
 ## A ready company joins the first army of its country on the hex (id order) that neither marches nor storms and did not walk
-## the End-turn leg, else a new army (5.1); its men are the entry's, its raising turn this one. The army's points: a new one
-## its full, a joined one cut to its full (a slower company); the developer's (`now`) none. The entry leaves the queue, and
-## army_raised tells of the company, with no cost (the cost was told at queuing).
+## the End-turn leg, else a new army (5.1); its men are the entry's, its raising turn this one. Nothing freezes the army: a
+## new one has its full points, a joined one keeps its own, cut to its new full (a slower company); only the developer's
+## (`now`) leaves it none. The entry leaves the queue, and army_raised tells of the company, with no cost (told at queuing).
 static func _place(game: Game, m: Muster, now: bool) -> void:
 	var army: Army = null
 	for a: Army in Armies.at(game, m.hex):
@@ -675,7 +675,7 @@ static func _place(game: Game, m: Muster, now: bool) -> void:
 	var fresh := army == null
 	if fresh:
 		army = Armies.create(game, m.tag, m.hex, Military.army_name(game, m.tag, m.hex))
-	var ids := Armies.add_units(game, army, m.kind, 1, game.turn, m.hex, m.paid, m.paid_goods)
+	var ids := Armies.add_units(game, army, m.kind, 1, game.turn, m.hex)
 	var full := Allowance.full(game, army)
 	Armies.set_points(game, army, 0 if now else (full if fresh else mini(army.points, full)))
 	game.musters.erase(m)

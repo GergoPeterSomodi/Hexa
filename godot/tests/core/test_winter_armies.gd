@@ -59,6 +59,19 @@ func test_a_march_waiting_at_a_closed_pass_is_named_in_autumn() -> void:
 	assert_eq(line["action"], [&"select_army", a.id], "the action selects the army")
 
 
+## RQ9 (recruitment-queue.md 5.3): a company raised this season walks as any, so its wait at the pass is named too.
+func test_a_march_of_a_company_raised_this_season_is_named_too() -> void:
+	var g := ArmyFixture.game()
+	if not _has_pass(g):
+		pending("the fixture map has no Little St Bernard at (3, 7)")
+		return
+	_to_season(g, Calendar.AUTUMN)
+	var a := _marching_from_turin(g)
+	a.units[0].raised_turn = g.turn
+	g.version += 1
+	assert_false(Reminders.winter_passes(g, SAVOY).is_empty(), "P: an army left out in the season its company was raised")
+
+
 func test_a_march_that_crosses_this_season_is_not_named() -> void:
 	var g := ArmyFixture.game()
 	if not _has_pass(g):

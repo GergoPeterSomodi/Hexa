@@ -210,7 +210,7 @@ func test_m6_flow_raise_orders_seasons_report_ladder_save_and_supply() -> void:
 	await _wait_frames(2)
 	assert_true(AppFlowHelpers.has_toast(app, "holds at"), "O holds the army on its hex")
 
-	# The first season musters the army.
+	# The first season gives the developer's-muster army its points.
 	await _end_season(vp, app)
 	assert_true(_words(app.stack().top()).contains("Armies"), "the report has its Armies section: " + _words(app.stack().top()))
 	await _close_report(vp, app)

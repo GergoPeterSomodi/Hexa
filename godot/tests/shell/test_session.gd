@@ -717,7 +717,7 @@ func test_drain_sends_the_army_signals_and_chronicles_the_notable_ones() -> void
 		"why": "out_of_supply", "witnesses": [&"GEN"]})
 	game.emit({"kind": "unit_lost", "tag": &"GEN", "army": 1, "unit": 1, "kind_id": 0, "hex": hex, "why": "starved",
 		"army_left": 0, "witnesses": [&"GEN"]})
-	game.emit({"kind": "army_disbanded", "tag": &"GEN", "hex": hex, "army": 2, "units": [2], "men": 500, "refund": 0,
+	game.emit({"kind": "army_disbanded", "tag": &"GEN", "hex": hex, "army": 2, "units": [2], "men": 500,
 		"witnesses": [&"GEN"]})
 	assert_eq(game.chronicle.entries.size() - before, 5, "army_changed and unit_moved are not notable")
 	Session.drain()

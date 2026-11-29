@@ -324,7 +324,7 @@ class Moves extends RefCounted:
 		for a: Army in game.armies:
 			var full := Allowance.full(game, a)
 			var spent := int(_spent.get(a.id, 0))
-			if spent <= 0 or a.points >= full or a.mustering(game.turn) \
+			if spent <= 0 or a.points >= full \
 					or (a.order != Army.ORDER_MARCH and a.order != Army.ORDER_STORM):
 				continue
 			var leg := MarchLeg.leg(game, steps, a, Movement.winter_now(game), full, false)

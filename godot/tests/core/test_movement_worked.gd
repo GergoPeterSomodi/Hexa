@@ -44,19 +44,16 @@ func test_the_savoy_hexes_of_the_worked_walks_are_its_own() -> void:
 		assert_eq(Territory.owner_tag(_g, hex), SAV, "%s is Savoy's" % str(hex))
 
 
+## RQ9 (recruitment-queue.md 5.3): the army raised in this very spring walks at once (the spec's season of mustering is gone).
 func test_b_across_the_po_on_the_wooden_bridge() -> void:
 	var a := ArmyFixture.army(_g, SAV, TURIN, 0, 2, SPRING_1480)
 	assert_true(bool(Movement.march(_g, {"army": a.id, "goal": VERCELLI, "tag": SAV}).ok))
-	MovementPhase.season(_g)
-	assert_eq(a.hex, TURIN, "it musters in spring")
-	_g.turn = SUMMER_1480
-	MovementPhase.season(_g)
-	assert_eq(a.hex, VERCELLI, "in summer it walks the bridge")
+	assert_eq(a.hex, VERCELLI, "in spring it walks the bridge, at once")
 	var e: Dictionary = _moved(a.id)[0]
 	assert_eq(e.path, _path([TURIN, VERCELLI]))
 	assert_eq(Array(e.ticks), [1])
 	assert_true(bool(e.arrived))
-	assert_eq(a.order, Army.ORDER_HOLD, "from summer it holds at Vercelli")
+	assert_eq(a.order, Army.ORDER_HOLD, "it holds at Vercelli")
 
 
 func test_c_across_the_little_st_bernard_waits_for_spring() -> void:
@@ -90,13 +87,9 @@ func test_c_across_the_little_st_bernard_waits_for_spring() -> void:
 	assert_eq(walk.size(), 2, "one walk in autumn and one in spring")
 
 
-func test_d_the_mont_cenis_saddle_is_reached_in_summer() -> void:
+func test_d_the_mont_cenis_saddle_is_reached_in_one_season() -> void:
 	var a := ArmyFixture.army(_g, SAV, TURIN, 0, 2, SPRING_1480)
 	assert_true(bool(Movement.march(_g, {"army": a.id, "goal": MONT_CENIS, "tag": SAV}).ok))
-	MovementPhase.season(_g)
-	assert_eq(a.hex, TURIN, "musters in spring")
-	_g.turn = SUMMER_1480
-	MovementPhase.season(_g)
 	assert_eq(a.hex, MONT_CENIS, "eleven points: Susa 2, the saddle 9")
 	var e: Dictionary = _moved(a.id)[0]
 	assert_eq(e.path, _path([TURIN, SUSA, MONT_CENIS]))

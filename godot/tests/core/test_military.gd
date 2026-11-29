@@ -1,6 +1,6 @@
 ## Military (core/systems/military.gd; docs/architecture/m6-build-spec.md 4.5, 4.6, 4.9, 5.0 A3 to A8, A10, A15, 9): every row of
 ## the raise, disband, split and merge check tables with its words, the raise's payments and levy order, the joining rule,
-## the refund rule, the names with ordinals, the room of a hex, the refill and the upkeep, on a game this test builds.
+## the disband rule, the names with ordinals, the room of a hex, the refill and the upkeep, on a game this test builds.
 extends GutTest
 
 var _g: Game
@@ -79,12 +79,8 @@ func test_cost_and_upkeep_of_a_company() -> void:
 	assert_eq(Military.upkeep_country(_g, _tag), 3 + 20, "the country's upkeep is its armies' sum")
 
 
-func test_stack_limit_and_the_raise_cap_of_a_settlement() -> void:
+func test_stack_limit_of_a_country() -> void:
 	assert_eq(Military.stack_limit(_g, _tag), 8)
-	assert_eq(Military.raise_cap(_g, _hex), 4, "a city raises 4 a season (level 5)")
-	ArmyFixture.town(_g, _hex, 3)
-	assert_eq(Military.raise_cap(_g, _hex), 2, "a town raises 2")
-	assert_eq(Military.raise_cap(_g, ArmyFixture.NO_HEX), 0, "off the map raises nothing")
 
 
 func test_raise_options_lists_every_kind_with_its_verdict() -> void:
@@ -191,8 +187,6 @@ func test_raise_pays_levies_and_queues_and_the_muster_step_forms_a_new_army() ->
 	assert_eq(a.units.size(), 1, "one company a season")
 	assert_eq(a.units[0].men, 500)
 	assert_eq(a.units[0].raised_turn, _g.turn)
-	assert_eq(a.units[0].paid, 25)
-	assert_eq(a.units[0].paid_goods, {"iron": 1})
 	var raised := _events("army_raised")
 	assert_eq(raised.size(), 1)
 	var event: Dictionary = raised[0]
@@ -280,32 +274,36 @@ func test_a_name_is_the_army_of_its_place_or_its_country() -> void:
 # ----- disbanding ------------------------------------------------------------------------------------------------------
 
 
-## Until RQ9 removes it, the refund of a company raised this season stays; a company the developer's muster finishes is raised
-## this season (raise_now); one the muster step makes ready was raised in the season before (no refund: the next test's case).
-func test_disband_refunds_a_company_raised_this_season_and_returns_its_men() -> void:
+## RQ9 (recruitment-queue.md 5.3): disbanding sends the men home and nothing else, a company raised this season on its home
+## too (the developer's muster raises it this season; a refund moved to withdrawing a queued company).
+func test_disbanding_a_company_raised_this_season_sends_its_men_home_and_nothing_else() -> void:
 	assert_true(bool(ArmyFixture.raise_now(_g, _args(0))["ok"]))
 	var a := Armies.of_country(_g, _tag)[0]
+	assert_eq([a.units[0].raised_turn, a.units[0].home, a.hex], [_g.turn, _hex, _hex], "raised now, on its home")
 	var ducats := _treasury()
 	var iron := _stock(_iron())
 	var men := _people(_hex)
+	var lines := Countries.by_tag(_g, _tag).ledger_open.duplicate(true)
+	var flows := Countries.by_tag(_g, _tag).flows_open.duplicate()
 	var verdict := Military.disband(_g, {"army": a.id, "unit": -1, "tag": _tag})
 	assert_eq(verdict["ok"], true)
-	assert_eq(_treasury(), ducats + 25, "the company's 25 ducats come back")
-	assert_eq(_stock(_iron()), iron + 1)
+	assert_eq([_treasury(), _stock(_iron())], [ducats, iron], "no ducats and no iron come back")
+	assert_eq(Countries.by_tag(_g, _tag).ledger_open, lines, "no ledger line")
+	assert_eq(Countries.by_tag(_g, _tag).flows_open, flows, "no goods flow")
 	assert_eq(_people(_hex), men + 500, "the men go home")
 	assert_null(Armies.by_id(_g, a.id))
 	var gone := _events("army_disbanded")
 	assert_eq(gone.size(), 1)
-	assert_eq([gone[0]["men"], gone[0]["refund"]], [500, 25])
+	assert_eq([gone[0]["men"], (gone[0] as Dictionary).has("refund")], [500, false], "the event tells the men, and no refund")
 
 
-func test_disband_gives_no_refund_for_an_older_company() -> void:
+func test_disbanding_a_company_of_an_earlier_season_sends_its_men_home() -> void:
 	var a := ArmyFixture.army(_g, _tag, _hex, 0, 1, _g.turn - 1)
 	var ducats := _treasury()
 	var men := _people(_hex)
 	Military.disband(_g, {"army": a.id, "unit": a.units[0].id, "tag": _tag})
-	assert_eq(_treasury(), ducats, "no refund")
-	assert_eq(_people(_hex), men + 500, "its men still go home")
+	assert_eq(_treasury(), ducats)
+	assert_eq(_people(_hex), men + 500, "its men go home")
 
 
 func test_disband_refusals_in_their_words() -> void:
@@ -334,15 +332,15 @@ func test_disband_refuses_when_neither_home_nor_the_army_can_take_the_men() -> v
 
 func test_a_set_of_companies_is_one_action_that_takes_them_all() -> void:
 	var a := Armies.create(_g, _tag, _hex, "Army of test")
-	Armies.add_units(_g, a, 0, 1, _g.turn, _hex, 25, {})
-	Armies.add_units(_g, a, 0, 1, _g.turn - 1, _hex, 0, {})
+	Armies.add_units(_g, a, 0, 1, _g.turn, _hex)
+	Armies.add_units(_g, a, 0, 1, _g.turn - 1, _hex)
 	var ducats := _treasury()
 	var men := _people(_hex)
 	var ids := PackedInt32Array([a.units[0].id, a.units[1].id])
 	var verdict := _g.act("disband", {"army": a.id, "units": ids, "tag": _tag})
 	assert_eq(verdict["ok"], true, "the set is one action")
 	assert_null(Armies.by_id(_g, a.id), "both companies are gone")
-	assert_eq(_treasury(), ducats + 25, "the company raised this season is refunded; the older one gives nothing")
+	assert_eq(_treasury(), ducats, "neither company gives anything back")
 	assert_eq(_people(_hex), men + 1000, "both companies' men go home")
 	var gone := _events("army_disbanded")
 	assert_eq(gone.size(), 1, "one event for the set")
@@ -351,7 +349,7 @@ func test_a_set_of_companies_is_one_action_that_takes_them_all() -> void:
 
 func test_two_companies_with_room_for_one_refuse_as_a_whole_and_change_nothing() -> void:
 	var a := Armies.create(_g, _tag, _hex, "Army of test")
-	Armies.add_units(_g, a, 0, 2, _g.turn - 1, _hex, 0, {})
+	Armies.add_units(_g, a, 0, 2, _g.turn - 1, _hex)
 	var first := a.units[0]
 	var second := a.units[1]
 	ArmyFixture.people_at(_g, _hex, People.PEOPLE_MAX - first.men)
@@ -489,16 +487,14 @@ func test_a_raise_the_books_cannot_hold_is_refused_in_the_check() -> void:
 	assert_eq(c.flows_open[slot], -Stores.LIMIT)
 
 
-func test_a_refund_the_treasury_cannot_hold_is_refused_before_anything_moves() -> void:
+## RQ9: disbanding moves no money, so the books' limits never stop it.
+func test_a_full_treasury_does_not_stop_a_disband() -> void:
 	assert_true(bool(ArmyFixture.raise_now(_g, _args(0))["ok"]))
 	var a := Armies.of_country(_g, _tag)[0]
-	var c := Countries.by_tag(_g, _tag)
-	c.treasury = Treasury.LIMIT
-	var men := _people(_hex)
-	assert_eq(Military.disband_check(_g, {"army": a.id, "tag": _tag})["reason"], "the treasury cannot take that refund")
-	assert_eq(Military.disband(_g, {"army": a.id, "tag": _tag})["ok"], false)
-	assert_not_null(Armies.by_id(_g, a.id), "a refused disband keeps the army")
-	assert_eq(_people(_hex), men, "and the men stay where they are")
+	Countries.by_tag(_g, _tag).treasury = Treasury.LIMIT
+	assert_eq(Military.disband_check(_g, {"army": a.id, "tag": _tag})["reason"], "")
+	assert_eq(Military.disband(_g, {"army": a.id, "tag": _tag})["ok"], true)
+	assert_null(Armies.by_id(_g, a.id))
 
 
 func test_a_raise_is_one_ledger_line_with_its_count() -> void:
@@ -553,8 +549,7 @@ func test_a_start_list_raises_its_armies_through_the_door_with_their_men_levied(
 	assert_eq(milan[0].units.size(), 2)
 	assert_eq(milan[0].men(), g.defs.unit_def(0).men + g.defs.unit_def(2).men, "every company at full men")
 	for u: Unit in milan[0].units:
-		assert_eq([u.raised_turn, u.paid, u.home], [0, 0, hex], "raised at turn 0, paid nothing, home the hex")
-		assert_true(u.paid_goods.is_empty())
+		assert_eq([u.raised_turn, u.home], [0, hex], "raised at turn 0, home the hex")
 	var genoa := Armies.of_country(g, AiFixture.GENOA)[0]
 	assert_eq([genoa.hex, genoa.units.size(), genoa.men()], [elsewhere, 2, 2 * g.defs.unit_def(1).men])
 	assert_ne(milan[0].name, "")

@@ -4,14 +4,15 @@
 ## and move points, and the actions Split off, Join and Disband. A seen foreign army (banded men, no ids) shows the
 ## country's arms and name, its men and place, and no buttons.
 ## Every button's enabled state and its reason come from the rules' checks (Session.check); a click goes through
-## Session.act. Disband with no refund this season asks first: the Confirm screen goes out through confirm_requested.
+## Session.act. Disband sends the men home and nothing else, and always asks first: the Confirm screen goes out through
+## confirm_requested.
 ## The panel grabs no focus and changes nothing on the map; its Esc is the App's ladder (clear the selection).
 class_name ArmyPanel
 extends PanelFrame
 
 ## The place link was pressed: the hex to look at.
 signal look_at_requested(hex: Vector2i)
-## A disband that needs a Confirm: the App pushes the screen. With no listener such a disband is not done.
+## A disband's Confirm: the App pushes the screen. With no listener the panel asks with a second press instead.
 signal confirm_requested(screen: Screen)
 ## A toast for the player: the words of a disband that was done (plain).
 signal toast_requested(text: String, tone: StringName)
@@ -279,7 +280,7 @@ func _unit_row(game: Game, unit: Dictionary) -> Control:
 	bar.custom_minimum_size.y = 5.0
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	col.add_child(bar)
-	var raise_text := "mustering" if bool(unit["mustering"]) else str(unit["raised_text"])
+	var raise_text := str(unit["raised_text"])
 	var words := ArmyWar.company_words(unit)
 	if words != "":
 		raise_text += " · " + words
@@ -468,14 +469,12 @@ func _act(action: String, args: Dictionary) -> bool:
 	return bool(verdict["ok"])
 
 
-## Disband, as one action for the set. Confirm is skipped only when every company is refunded in full. Otherwise a Confirm
-## goes out through confirm_requested when someone listens (freed again when nobody takes it on); with no listener the
-## first press arms the disband and a second press on the same selection does it.
+## Disband, as one action for the set, always asked first: a Confirm goes out through confirm_requested when someone
+## listens (freed again when nobody takes it on); with no listener the first press arms the disband and a second press on
+## the same companies does it. Only the companies counted in the question go: one that joins before the answer stays.
 func _disband() -> void:
 	var targets := _disband_targets()
-	if _all_refunded(targets):
-		_disband_now(targets)
-		return
+	var asked := _asked_ids(targets)
 	if _has_confirm_listener():
 		var confirm := _disband_confirm(targets)
 		if confirm != null:
@@ -483,31 +482,30 @@ func _disband() -> void:
 			if confirm.is_inside_tree():
 				return
 			confirm.free()
-	var key := _targets_key(targets)
+	var key := _targets_key(asked)
 	if _armed_key == key:
-		_disband_now(targets)
+		_disband_now(_army, asked)
 		return
 	_armed_key = key
-	var back := _refund_of(targets)
-	var back_text := " and %s ducats come back" % Words.number(back) if back > 0 else ""
-	_notice = "Press Disband again to confirm: %s go home%s." % [Words.men(_men_of(targets)), back_text]
+	_notice = "Press Disband again to confirm: %s go home." % Words.men(_men_of(targets))
 	refresh()
+
+
+## The ids of the companies a question counts: the targets, or for the whole army every company it has now.
+func _asked_ids(targets: PackedInt32Array) -> PackedInt32Array:
+	if not _is_whole(targets):
+		return targets
+	var out := PackedInt32Array()
+	var army := Armies.by_id(Session.game, _army)
+	if army != null:
+		for u: Unit in army.units:
+			out.append(u.id)
+	return out
 
 
 ## Whether some listener is connected to confirm_requested (the App pushes the Confirm).
 func _has_confirm_listener() -> bool:
 	return not get_signal_connection_list(&"confirm_requested").is_empty()
-
-
-## True when every company the disband takes was raised this season on its home hex (its refund is in full).
-func _all_refunded(targets: PackedInt32Array) -> bool:
-	var army := Armies.by_id(Session.game, _army)
-	if army == null:
-		return false
-	for u: Unit in army.units:
-		if (_is_whole(targets) or targets.has(u.id)) and not (u.raised_turn == Session.game.turn and u.home == army.hex):
-			return false
-	return true
 
 
 func _men_of(targets: PackedInt32Array) -> int:
@@ -527,7 +525,8 @@ func _targets_key(targets: PackedInt32Array) -> String:
 	return ",".join(parts)
 
 
-## The Confirm of a disband with nothing refunded: "Disband 2 companies of the Army of Turin?" and the men who go home.
+## The Confirm of a disband: "Disband 2 companies of the Army of Turin?" (the army's name for the whole army) and the men
+## who go home.
 func _disband_confirm(targets: PackedInt32Array) -> Confirm:
 	var army := Armies.by_id(Session.game, _army)
 	if army == null:
@@ -536,50 +535,45 @@ func _disband_confirm(targets: PackedInt32Array) -> Confirm:
 	var count := targets.size()
 	if not _is_whole(targets):
 		title = DISBAND_SOME % [Words.units(count, _kind_def(army, targets)), army.name]
-	var men := 0
-	for u: Unit in army.units:
-		if targets.has(u.id):
-			men += u.men
-	var body_text := "%s go home." % Words.men(men)
+	var body_text := "%s go home." % Words.men(_men_of(targets))
 	var choices: Array[Dictionary] = [CHOICE_DISBAND, CHOICE_KEEP]
+	var army_id := _army
+	var asked := _asked_ids(targets)
 	return Confirm.ask(title, [body_text], choices, {"danger": true, "on_result": func(accepted: bool) -> void:
 		if accepted:
-			_disband_now(targets)})
+			_disband_now(army_id, asked)})
 
 
-## One Session.act for the whole set (or the whole army): the rules take every company or none (a refused set changes
+## One Session.act for the companies the question counted: the rules take every one or none (a refused set changes
 ## nothing), so the panel never leaves half of a disband behind.
-func _disband_now(targets: PackedInt32Array) -> void:
+func _disband_now(army_id: int, ids: PackedInt32Array) -> void:
 	_armed_key = ""
-	var words := _disband_words(targets)
-	if _act("disband", _disband_args_for(targets)):
+	var words := _disband_words(army_id, ids)
+	if _act("disband", {"army": army_id, "units": ids}):
 		_ticked = {}
 		toast_requested.emit(words, &"plain")
 
 
-## The toast of a disband, worked out before the act: "Disbanded 1 company of pikemen: +25 ducats back, 500 men home to
-## Turin (5, 9)." The men go to the companies' home when they share one, else to the army's hex.
-func _disband_words(targets: PackedInt32Array) -> String:
+## The toast of a disband, worked out before the act: "Disbanded 1 company of pikemen: 500 men home to Turin (5, 9)."
+## The men go to the companies' home when they share one, else to the army's hex.
+func _disband_words(army_id: int, ids: PackedInt32Array) -> String:
 	var game := Session.game
-	var army := Armies.by_id(game, _army)
+	var army := Armies.by_id(game, army_id)
 	if army == null:
 		return ""
 	var drop: Array[Unit] = []
+	var men := 0
 	for u: Unit in army.units:
-		if _is_whole(targets) or targets.has(u.id):
+		if ids.has(u.id):
 			drop.append(u)
+			men += u.men
 	if drop.is_empty():
 		return ""
 	var what := "1 company" if drop.size() == 1 else "%d companies" % drop.size()
 	if drop.all(func(u: Unit) -> bool: return u.kind == drop[0].kind):
 		what += " of " + Military.unit_def(game, drop[0].kind).name.to_lower()
-	var parts: Array[String] = []
-	var back := _refund_of(targets)
-	if back > 0:
-		parts.append("+%s ducats back" % Words.number(back))
 	var home := drop[0].home if drop.all(func(u: Unit) -> bool: return u.home == drop[0].home) else army.hex
-	parts.append("%s home to %s" % [Words.men(_men_of(targets)), Military.hex_text(game, home)])
-	return "Disbanded %s: %s." % [what, ", ".join(parts)]
+	return "Disbanded %s: %s home to %s." % [what, Words.men(men), Military.hex_text(game, home)]
 
 
 ## The companies a disband takes: the ticked ones in unit order, or -1 (the whole army) when none is ticked.
@@ -592,18 +586,6 @@ func _disband_targets() -> PackedInt32Array:
 
 func _is_whole(targets: PackedInt32Array) -> bool:
 	return targets.size() == 1 and targets[0] == -1
-
-
-## The ducats and goods back for the companies: only those raised this season on their home hex (the checks' rule).
-func _refund_of(targets: PackedInt32Array) -> int:
-	var army := Armies.by_id(Session.game, _army)
-	if army == null:
-		return 0
-	var refund := 0
-	for u: Unit in army.units:
-		if (_is_whole(targets) or targets.has(u.id)) and u.raised_turn == Session.game.turn and u.home == army.hex:
-			refund += u.paid
-	return refund
 
 
 ## The unit definition shared by the targets, or null when they differ (the line then says "companies").

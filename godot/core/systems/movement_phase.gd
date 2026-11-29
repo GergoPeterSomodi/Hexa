@@ -1,5 +1,5 @@
 ## The movement phase (docs/architecture/m6-build-spec.md sections 4.4, 5.0 R1, R3, R6, D22 and 5.3; m7-build-spec 4.7, 4.8). Every
-## marching army and every storming army (in id order; a mustering one waits) walks one season of its stored route within its move
+## marching army and every storming army (in id order) walks one season of its stored route within its move
 ## points: its leg. Then the walks run tick by tick in army id order. A step into a hex another country's army stood on or passed
 ## through this phase is not taken (blocked). A step into contact (an army of a country at war with the walk's, a battle on the hex,
 ## or the fortress of a storm) is Battles' engage: taken, the walk ends on the battle hex; refused, the walk stops before it (shaken,
@@ -14,15 +14,14 @@
 ## marches, each with the move points it has left this season (an army with none waits for the End-turn leg).
 ## The End-turn leg (R22a, GitHub issue 474, owner playtest 2026-11-27): every End turn moves a marching army one leg. The march_on
 ## phase (after people, before stats: the season's supply, sieges and economy are settled) walks, with next_leg, every standing
-## march or storm that took no step in this End turn's movement phase (an army that spent its points at once, a stored order, a
-## mustering army that may set out next season) one leg of the NEXT season: its full points, the next season's winter, its
-## mustering. The same leg, ticks, room and apply; its battles are fought there and then (Battles.fight_all). The armies it walked
-## and those its battles ended are marked &"next" in game.leg_marks, so ready_units keeps their points (Allowance.refill): the
-## player redirects them only with what is left. An army that walked its unspent points in the movement phase is marked &"phase"
-## and keeps the next season's points whole: one leg each End turn, never two legs of one season. The leg's ticks count from
-## NEXT_LEG_TICK (the replay lays it after the phase's walks and retreats: ReplayPlan). It walks in this season, so the report,
-## the battle records, the chronicle and the stats show it with this End turn, and fair warning shuts the land of a war declared
-## this season to it.
+## march or storm that took no step in this End turn's movement phase (an army that spent its points at once, a stored order)
+## one leg of the NEXT season: its full points, the next season's winter. The same leg, ticks, room and apply; its battles are
+## fought there and then (Battles.fight_all). The armies it walked and those its battles ended are marked &"next" in
+## game.leg_marks, so ready_units keeps their points (Allowance.refill): the player redirects them only with what is left. An
+## army that walked its unspent points in the movement phase is marked &"phase" and keeps the next season's points whole: one
+## leg each End turn, never two legs of one season. The leg's ticks count from NEXT_LEG_TICK (the replay lays it after the
+## phase's walks and retreats: ReplayPlan). It walks in this season, so the report, the battle records, the chronicle and the
+## stats show it with this End turn, and fair warning shuts the land of a war declared this season to it.
 class_name MovementPhase
 extends RefCounted
 
@@ -41,14 +40,13 @@ static func season(game: Game) -> void:
 	if game == null:
 		return
 	game.leg_marks = {}
-	var walks := _walk(game, func(army: Army) -> bool: return army.points > 0 and not army.mustering(game.turn),
-		false, Movement.winter_now(game), 0)
+	var walks := _walk(game, func(army: Army) -> bool: return army.points > 0, false, Movement.winter_now(game), 0)
 	for w: MarchLeg in walks:
 		if not w.walked.is_empty():
 			game.leg_marks[w.army.id] = MARK_PHASE
 
 
-## The End-turn leg (R22a): the march_on phase. Every march or storm order that is not mustering next season, has full points
+## The End-turn leg (R22a): the march_on phase. Every march or storm order that has full points
 ## above 0 and took no step in this End turn's movement phase walks one leg with the next season's full points and winter; a storm
 ## standing on its fortress waits for the battles phase (R29). The battles its walks open are fought now. The armies it walked
 ## and every army of those battles are marked MARK_NEXT (ready_units keeps their points); the MARK_PHASE marks are dropped.
@@ -57,9 +55,8 @@ static func next_leg(game: Game) -> void:
 		return
 	var done := game.leg_marks
 	game.leg_marks = {}
-	var next_turn := game.turn + 1
 	var pick := func(army: Army) -> bool:
-		return not done.has(army.id) and not army.mustering(next_turn) and Allowance.full(game, army) > 0 \
+		return not done.has(army.id) and Allowance.full(game, army) > 0 \
 			and not (army.order == Army.ORDER_STORM and army.hex == army.goal)
 	Movement.set_ahead(true)
 	var walks := _walk(game, pick, true, Movement.winter_now(game), NEXT_LEG_TICK)

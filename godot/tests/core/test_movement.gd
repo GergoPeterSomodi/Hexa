@@ -30,7 +30,7 @@ func after_each() -> void:
 	Movement.clear_test_hostility()
 
 
-## A Savoy army of `count` companies of pikemen on `hex`, raised at `raised` (0: never mustering).
+## A Savoy army of `count` companies of pikemen on `hex`, raised at `raised`.
 func _sav(hex: Vector2i, count: int = 2, raised: int = 0) -> Army:
 	return ArmyFixture.army(_g, SAV, hex, 0, count, raised)
 
@@ -65,7 +65,7 @@ func _sea() -> Vector2i:
 func test_move_points_are_the_slowest_company() -> void:
 	var a := _sav(TURIN, 2)
 	assert_eq(Movement.mp_of(_g, a), 12, "pikemen move 12 points a season")
-	Armies.add_units(_g, a, 3, 1, 0, TURIN, 0, {})
+	Armies.add_units(_g, a, 3, 1, 0, TURIN)
 	assert_eq(Movement.mp_of(_g, a), 8, "a battery of bombards holds the army to 8")
 
 

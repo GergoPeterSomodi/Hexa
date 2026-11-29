@@ -132,11 +132,12 @@ func test_e_the_spring_income_pays_the_upkeep_of_one_army() -> void:
 # ----- (b): across the Po, on the wooden bridge -----------------------------------------------------------------------
 
 
-func test_b_ordered_to_vercelli_it_musters_in_spring_and_walks_the_bridge_in_summer() -> void:
+func test_b_ordered_to_vercelli_with_no_points_left_it_walks_the_bridge_at_the_end_of_spring() -> void:
 	var a := _army_at_turin()
 	assert_true(bool(Movement.march(_g, {"army": a.id, "goal": VERCELLI, "tag": SAV}).ok))
 	_g.events.clear()
-	# It musters in spring; the End turn of spring walks summer's leg (moves-build-spec.md R22a, issue 474): across the Po.
+	# The developer's muster left it no points in spring; the End turn of spring walks summer's leg (moves-build-spec.md R22a,
+	# issue 474): across the Po.
 	Season.run(_g)
 	assert_eq(a.hex, VERCELLI, "summer's leg walks at the End turn of spring: across the Po")
 	assert_eq(_men(a), 1000)
@@ -176,7 +177,7 @@ func test_c_the_route_to_aosta_by_turin_costs_fifteen_and_waits_for_spring() -> 
 func test_d_out_of_supply_on_the_snow_the_army_starves_from_1000_to_648_and_walks_home() -> void:
 	var a := _army_at_turin()
 	assert_true(bool(Movement.march(_g, {"army": a.id, "goal": SNOW, "tag": SAV}).ok))
-	Season.run(_g)  # spring: it musters at Turin (fed there); the End turn walks summer's 11 points (R22a)
+	Season.run(_g)  # spring: no points, so it stands at Turin (fed there); the End turn walks summer's 11 points (R22a)
 	assert_eq(a.hex, SNOW, "eleven points: the snow at 3,169 m")
 	assert_eq(_men(a), 1000)
 	Season.run(_g)  # summer on the snow: it starves, a tenth of its men

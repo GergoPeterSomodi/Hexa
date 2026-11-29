@@ -32,7 +32,7 @@ static func of(game: Game, viewer: StringName, army_id: int, walk: Dictionary) -
 			return _plain("%s walks to %s: %s." % [who, at, _left(walk)])
 		&"points":
 			return _points(game, viewer, a, who, walk)
-		&"mustering", &"no_points":
+		&"no_points":
 			return _plain("%s sets out for %s%s%s" % [who, _named(game, viewer, a.goal), _by(game, viewer, walk), STORED_TAIL])
 		&"winter":
 			return _winter(game, who, walk)

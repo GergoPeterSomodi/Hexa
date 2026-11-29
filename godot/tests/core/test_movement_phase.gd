@@ -1,7 +1,8 @@
 ## The movement phase (docs/architecture/m6-build-spec.md sections 4.4, 5.0 R1, R6, D12, D20, D22 and 9; task L6): the legs within
-## the move points, mustering, the winter wait (one march_halted, then the spring step), a halt with no way, the ticks and the
-## block of a hostile army (with its planted twin), the stack limit at the phase's end, unit_moved's fields, the explored hexes
-## along a walk, and determinism. North Italy, the 1480 game (ArmyFixture); Savoy's armies walk its own and unowned land.
+## the move points, a company raised this season, the winter wait (one march_halted, then the spring step), a halt with no way,
+## the ticks and the block of a hostile army (with its planted twin), the stack limit at the phase's end, unit_moved's fields,
+## the explored hexes along a walk, and determinism. North Italy, the 1480 game (ArmyFixture); Savoy's armies walk its own and
+## unowned land.
 ## Moves in the month (moves-build-spec.md 8.2, MV4): a march walks its first leg at once now, so the phase has nothing left to
 ## walk after an act: the cases give their armies standing marches through MovesFixture.standing; the phase walks with the points
 ## left (R22), the zone of control ends the season (R25), and unit_moved gains `now` (false in the phase).
@@ -110,16 +111,14 @@ func test_the_phase_walks_with_the_points_left_and_not_at_all_with_none() -> voi
 	assert_eq(b.order, Army.ORDER_MARCH, "its march stands for next season")
 
 
-func test_a_mustering_army_stands_for_its_season() -> void:
+## RQ9 (recruitment-queue.md 5.3): the queue is the mustering, so a company raised this season holds its army back no more.
+func test_an_army_with_a_company_raised_this_season_walks_in_the_phase() -> void:
 	_g.turn = SUMMER_1480
 	var a := _sav(TURIN, 2, SUMMER_1480)
-	# moves in the month (R20): the order is accepted and stored while it musters (march would store it too, unwalked).
-	assert_true(bool(Movement.march(_g, {"army": a.id, "goal": VERCELLI, "tag": SAV}).ok), "orders are taken while it musters")
-	assert_eq(a.hex, TURIN, "and the act walks nothing")
+	assert_true(bool(_march(a, VERCELLI).ok))
 	MovementPhase.season(_g)
-	assert_eq(a.hex, TURIN, "it musters in the season it was raised")
-	assert_eq(_moved_for(a.id).size(), 0)
-	assert_eq(a.order, Army.ORDER_MARCH)
+	assert_ne(a.hex, TURIN, "P: an army frozen in the season a company of it was raised")
+	assert_eq(_moved_for(a.id).size(), 1)
 
 
 func test_the_winter_wait_is_one_halt_then_the_spring_step_arrives() -> void:

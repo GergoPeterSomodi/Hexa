@@ -1,8 +1,8 @@
 ## The Armies part of the season report (docs/architecture/m6-build-spec.md 4.14 and 4.11; L12): the men under arms and the
-## armies of the viewer that moved, changed men, musters or lost companies; the army lines of "Your orders" (raised, disbanded,
-## marched, held, split, joined); the foreign armies in sight ("What befell"; the others' army doings are SummaryDoings'). SeasonSummary
-## asks for them and puts them in the report; this file lives apart to keep that one small. Pure core/views/ code: it reads
-## the game and writes nothing.
+## armies of the viewer that moved, changed men, gained a ready company or lost men; the army lines of "Your orders" (raised,
+## disbanded, marched, held, split, joined); the foreign armies in sight ("What befell"; the others' army doings are
+## SummaryDoings'). SeasonSummary asks for them and puts them in the report; this file lives apart to keep that one small. Pure
+## core/views/ code: it reads the game and writes nothing.
 class_name SummaryArmies
 extends RefCounted
 
@@ -92,7 +92,7 @@ static func of(game: Game, tag: StringName, turn: int) -> Dictionary:
 
 ## The orders of `turn` by `tag` in the army kinds, in the order of the season's log: "Raised 2 companies of pikemen at Turin
 ## (5, 9) (▼ −50).", "Ordered to march: the Army of Turin to Vercelli (6, 9).", "Ordered to hold: the Army of Turin.", "Split
-## the Army of Turin.", "Joined ... to ...", "Disbanded 1 company of pikemen of the Army of Turin (+25 ducats back)."
+## the Army of Turin.", "Joined ... to ...", "Disbanded 1 company of pikemen of the Army of Turin."
 static func orders(game: Game, tag: StringName, turn: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if game == null or not game.has_countries():
@@ -137,7 +137,7 @@ static func _sight(game: Game, tag: StringName) -> Array[Dictionary]:
 
 ## Whether a company of `a` was made ready in `turn`.
 static func _raised_in(a: Army, turn: int) -> bool:
-	return a.mustering(turn)
+	return a.units.any(func(u: Unit) -> bool: return u.raised_turn == turn)
 
 
 ## The loads the armies ate of each good in the closed goods of `turn` ("1 grain", "1 grain, 2 fish"); "" when none.
@@ -172,9 +172,7 @@ static func _disbanded_text(game: Game, entry: Dictionary) -> String:
 	var count := (entry.get("units", []) as Array).size() if entry.get("units", null) is Array else 0
 	var what := Words.units(count, def) if def != null else Words.plural(count, "company", "companies")
 	var of_army := " of the %s" % str(entry.get("name", "army")) if str(entry.get("name", "")) != "" else ""
-	var refund := int(entry.get("refund", 0))
-	var back := " (+%s back)" % Words.ducats(refund) if refund > 0 else ""
-	return "Disbanded %s%s%s." % [what, of_army, back]
+	return "Disbanded %s%s." % [what, of_army]
 
 
 ## The text of one army order of the action log; "" for an action that says nothing.

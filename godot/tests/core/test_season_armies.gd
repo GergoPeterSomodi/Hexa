@@ -54,7 +54,7 @@ func test_a_season_without_armies_has_no_armies_section() -> void:
 	assert_true(_section(summary, &"armies").is_empty(), "no army, no section")
 
 
-func test_a_company_that_may_march_is_not_called_mustering() -> void:
+func test_each_season_a_ready_company_is_told() -> void:
 	var g := _rich_town_game()
 	var hex := ArmyFixture.find_town(g)
 	assert_true(bool(g.act("raise", {"hex": hex, "kind": 0, "count": 2, "tag": ArmyFixture.TAG})["ok"]))
@@ -63,8 +63,8 @@ func test_a_company_that_may_march_is_not_called_mustering() -> void:
 	Season.run(g)  # the second company joins the standing army
 	var second := " / ".join(_texts(_section(SeasonSummary.of(g, ArmyFixture.TAG, g.turn - 1), &"armies")))
 	var army := Armies.of_country(g, ArmyFixture.TAG)[0]
-	assert_eq([army.units.size(), army.mustering(g.turn)], [2, false], "both stand and may march")
-	assert_false((first + second).contains("mustering"), "%s // %s" % [first, second])
+	assert_eq(army.units.size(), 2, "both stand")
+	assert_false((first + second).contains("muster"), "%s // %s" % [first, second])
 	assert_true(first.contains(": 500 men, a company ready.") and second.contains(": 1,000 men, a company ready."),
 		"%s // %s" % [first, second])
 

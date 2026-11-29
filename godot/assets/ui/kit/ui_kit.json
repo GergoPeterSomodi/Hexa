@@ -3278,8 +3278,8 @@
       ],
       "subdir": "kit",
       "sha": {
-        "1x": "7f3cbc1592307333500a184d0991ff91992c91557d60de067e5da27c0b2ae5d7",
-        "2x": "9b03157927e9dff764422eaa8f4264387cae88f112041e20dfb130e3537b0293"
+        "1x": "09b44922643e79b899e2423f099320ed7374572bda8ef458ca30b4d1bbe98d98",
+        "2x": "20cdaa839b2f1310588982d872082ee18d73cf7d71a24f9fcccd5bc12cc38e44"
       },
       "check": "exact",
       "cell": [
@@ -3291,7 +3291,6 @@
         "hold",
         "halted",
         "wait_snow",
-        "muster",
         "supply_ok",
         "supply_out",
         "forage",

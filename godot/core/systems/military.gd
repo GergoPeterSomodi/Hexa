@@ -1,8 +1,9 @@
 ## Military (docs/architecture/m6-build-spec.md 4.5, 4.6, 4.9, 5.3, 5.0 A3 to A8, A10, A15): the numbers of raising (the
 ## queue itself, raise and withdraw, is Recruiting's: recruitment-queue.md 5), disbanding, splitting and merging armies, the
-## room of a hex (`can_stand`), the refill of the ready_units phase, the upkeep, the names and the options a raise menu shows. Every change of an army goes through Armies, every ducat
-## through Treasury.move (reason raise, refund), every good through Stores.move, every man through People (levy, give_back).
-## Each check returns {ok, reason} with the first refusal as the verdict; each action checks again, then acts.
+## room of a hex (`can_stand`), the refill of the ready_units phase, the upkeep, the names and the options a raise menu shows.
+## Every change of an army goes through Armies and every man through People (levy, give_back); it moves no ducats or goods
+## (books_room only says whether the books could take Recruiting's moves). Each check returns {ok, reason} with the first
+## refusal as the verdict; each action checks again, then acts.
 class_name Military
 extends RefCounted
 
@@ -28,21 +29,6 @@ static func stack_limit(game: Game, _tag: StringName) -> int:
 	return game.defs.stack_limit if game != null and game.defs != null else 0
 
 
-## Companies a settlement could raise on its hex in one season: FamilyDef.raise_cap of its level; 0 on any other hex. No rule
-## reads it since the queue (RQ6: Recruiting.queue_size is the limit); kept with its data for tools/army_report.gd until RQ9.
-static func raise_cap(game: Game, hex: Vector2i) -> int:
-	if game == null or game.map == null or game.state == null or game.defs == null:
-		return 0
-	var i := game.map.index_of(hex)
-	if i < 0 or i >= game.state.main_use.size() or int(game.state.main_use[i]) != SETTLEMENTS:
-		return 0
-	var fam := game.defs.family(SETTLEMENTS)
-	var level := int(game.state.level[i])
-	if fam == null or level < 0 or level >= fam.raise_cap.size():
-		return 0
-	return fam.raise_cap[level]
-
-
 ## The Raise tab is offered on a settlement of the player's own land, in a game with countries (M6, 6.8; L19). Moved here
 ## from the old raise list (TW1) so that TileView may read it; the raise list calls this.
 static func raise_offered(game: Game, tag: StringName, hex: Vector2i) -> bool:
@@ -53,17 +39,6 @@ static func raise_offered(game: Game, tag: StringName, hex: Vector2i) -> bool:
 	if Territory.owner_tag(game, hex) != tag:
 		return false
 	return int(game.state.main_use[game.map.index_of(hex)]) == SETTLEMENTS
-
-
-## Companies of `tag` raised on `hex` this season (their home is the hex and their raising turn is now). No rule reads it since
-## the queue (RQ6); RQ9 removes it with the cap.
-static func raised_here(game: Game, tag: StringName, hex: Vector2i) -> int:
-	var n := 0
-	for a: Army in Armies.of_country(game, tag):
-		for u: Unit in a.units:
-			if u.home == hex and u.raised_turn == game.turn:
-				n += 1
-	return n
 
 
 ## The men a levy can take on `hex` and on its ring held by `tag` (direction order 0 to 5). A hex counts only when People.levy
@@ -271,8 +246,8 @@ static func _levy_ring(game: Game, tag: StringName, hex: Vector2i, men: int) -> 
 # --- the scenario's starting armies ---------------------------------------------------------------------------------------
 
 
-## The scenario's start_armies through the Armies door (M8 5.3, D30): each entry's companies at full men, raised_turn 0, paid
-## nothing, their men levied from their hex and its ring (People.levy, the flow raised); they join an army of the country on
+## The scenario's start_armies through the Armies door (M8 5.3, D30): each entry's companies at full men, raised_turn 0,
+## nothing paid, their men levied from their hex and its ring (People.levy, the flow raised); they join an army of the country on
 ## the hex that does not march, else a new one. No event. Called by Game.new_scenario once the people are set up; nothing for 1480.
 static func setup_start_armies(game: Game, scenario: ScenarioDef) -> void:
 	if game == null or scenario == null or game.defs == null or game.map == null:
@@ -293,7 +268,7 @@ static func setup_start_armies(game: Game, scenario: ScenarioDef) -> void:
 				break
 		if army == null:
 			army = Armies.create(game, tag, hex, army_name(game, tag, hex))
-		Armies.add_units(game, army, ud.id, count, 0, hex, 0, {})
+		Armies.add_units(game, army, ud.id, count, 0, hex)
 		Armies.set_points(game, army, Allowance.full(game, army))
 
 
@@ -302,8 +277,7 @@ static func setup_start_armies(game: Game, scenario: ScenarioDef) -> void:
 
 ## Whether `tag` may disband companies of its army (4.6, A5): one company (args unit: its id), the whole army (unit -1, the
 ## default), or a set (args units: an array of company ids, one action). A set is checked as a whole: the return plan
-## shares one pending count over every company, so the men of all of them must find room, and the refunds must fit the
-## books together. A refused set changes nothing.
+## shares one pending count over every company, so the men of all of them must find room. A refused set changes nothing.
 static func disband_check(game: Game, args: Dictionary) -> Dictionary:
 	var why := _missing(game, args)
 	if why != "":
@@ -324,21 +298,11 @@ static func disband_check(game: Game, args: Dictionary) -> Dictionary:
 	var plan := _return_plan(game, army, drop)
 	if not bool(plan["ok"]):
 		return _refusal(str(plan["reason"]))
-	var refund := 0
-	var back := {}
-	for u: Unit in drop:
-		if u.raised_turn == game.turn and u.home == army.hex:
-			refund += u.paid
-			for key: Variant in u.paid_goods:
-				back[key] = int(back.get(key, 0)) + int(u.paid_goods[key])
-	var books := books_room(game, tag, army.hex, refund, back, &"refund")
-	if books != "":
-		return _refusal(books)
 	return {"ok": true, "reason": ""}
 
 
-## Disbands the company or the whole army: a company raised this season on its home, while the army stands there, gives
-## its ducats and goods back (refund lines); its men go home (or to the army's hex) by People.give_back.
+## Disbands the company, the set or the whole army: the men go home (or to the army's hex) by People.give_back, and nothing
+## else comes back (recruitment-queue.md 5.3: the refund moved to withdrawing a queued company).
 static func disband(game: Game, args: Dictionary) -> Dictionary:
 	var verdict := disband_check(game, args)
 	if not bool(verdict["ok"]):
@@ -347,21 +311,11 @@ static func disband(game: Game, args: Dictionary) -> Dictionary:
 	var tag := army.tag
 	var drop := _drop_of(army, _disband_ids(args))
 	var plan: Dictionary = _return_plan(game, army, drop)
-	var refund := 0
 	var men := 0
 	var ids := PackedInt32Array()
 	for u: Unit in drop:
 		ids.append(u.id)
 		men += u.men
-		if u.raised_turn == game.turn and u.home == army.hex:
-			refund += u.paid
-			var paid := Treasury.move(game, tag, u.paid, &"refund", army.hex)
-			assert(paid, "the treasury refused a refund the check passed")
-			for gid: int in game.defs.goods.size():
-				var key := String(game.defs.good(gid).key)
-				if u.paid_goods.has(key):
-					var back := Stores.move(game, tag, gid, int(u.paid_goods[key]), &"refund")
-					assert(back, "the stores refused a refund the check passed")
 	for give: Array in plan["plan"]:
 		People.give_back(game, give[0], give[1])
 	var hex := army.hex
@@ -376,7 +330,7 @@ static func disband(game: Game, args: Dictionary) -> Dictionary:
 		Allowance.after_disband(game, army)
 	Sight.refresh(game)
 	var event := {"kind": "army_disbanded", "tag": tag, "hex": hex, "army": army_id, "units": Array(ids), "men": men,
-		"refund": refund, "name": army_name}
+		"name": army_name}
 	if kind_id >= 0:
 		event["kind_id"] = kind_id
 	game.emit(event)

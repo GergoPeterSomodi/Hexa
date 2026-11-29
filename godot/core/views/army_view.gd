@@ -15,7 +15,7 @@ const STEADY_MORALE := 750
 
 
 ## One token per (hex, country) the viewer sees, in the order of the first army of each (id order). A token is
-## {hex, tag, armies: PackedInt32Array, men, text, figure, mustering, marching, waiting, hungry, besieging, shaken, mine,
+## {hex, tag, armies: PackedInt32Array, men, text, figure, marching, waiting, hungry, besieging, shaken, mine,
 ## points_left, points_full}. A foreign token carries its men exact but no army ids, no flags and no points (points_left and
 ## points_full are -1: the orders are not the viewer's to know; moves-build-spec.md R51). Cached in
 ## the view cache by [&"tokens", version, viewer].
@@ -52,7 +52,6 @@ static func _token(game: Game, viewer: StringName, armies: Array) -> Dictionary:
 	var men := 0
 	var ids := PackedInt32Array()
 	var by_kind: Dictionary = {}
-	var mustering := false
 	var marching := false
 	var waiting := false
 	var hungry := false
@@ -65,7 +64,6 @@ static func _token(game: Game, viewer: StringName, armies: Array) -> Dictionary:
 			by_kind[u.kind] = int(by_kind.get(u.kind, 0)) + u.men
 		if own:
 			ids.append(a.id)
-			mustering = mustering or a.mustering(game.turn)
 			marching = marching or a.order == Army.ORDER_MARCH
 			waiting = waiting or a.waiting != &""
 			hungry = hungry or a.supply == Supply.HUNGRY
@@ -83,7 +81,6 @@ static func _token(game: Game, viewer: StringName, armies: Array) -> Dictionary:
 		"men": men,
 		"text": token_text(men),
 		"figure": _figure(game, by_kind),
-		"mustering": mustering and own,
 		"marching": marching and own,
 		"waiting": waiting and own,
 		"hungry": hungry and own,
@@ -136,7 +133,7 @@ static func token_text(men: int) -> String:
 ## The Army panel's model of one army (6.5), {} when the viewer does not see it. Its own army (or any army for the viewer
 ## ""): {mine, id, name, tag, country, hex, place, men, limit, here, units, order, supply, upkeep, mp, points, sight,
 ## others_here}; `points` is {left, full, text} ("8 of 12 left this season", R51).
-## A foreign army seen: {mine: false, country, hex, men_text}. Units: [{id, kind, name, men, full, raised_text, mustering}].
+## A foreign army seen: {mine: false, country, hex, men_text}. Units: [{id, kind, name, men, full, raised_text}].
 static func panel(game: Game, viewer: StringName, army_id: int) -> Dictionary:
 	var a := Armies.by_id(game, army_id)
 	if a == null or not visible(game, viewer, a):
@@ -164,7 +161,6 @@ static func _own_panel(game: Game, a: Army, viewer: StringName) -> Dictionary:
 			"men": u.men,
 			"full": ud.men if ud != null else 0,
 			"raised_text": "Raised " + Calendar.date_text(u.raised_turn, game.start_year),
-			"mustering": u.raised_turn == game.turn,
 			"morale": u.morale,
 			"morale_word": morale_word(game, u.morale),
 			"xp": u.xp,
@@ -280,9 +276,7 @@ static func _order(game: Game, a: Army) -> Dictionary:
 	var text := "Holding"
 	var stops: Array[Dictionary] = []
 	var arrives_text := ""
-	if a.mustering(game.turn):
-		text = "Musters this season"
-	elif a.halt_why != &"":
+	if a.halt_why != &"":
 		text = "Halted: " + a.halt_text
 	elif a.order == Army.ORDER_MARCH:
 		text = "Marching " + Words.at(game, a.goal, "to") + _by(game, a)
@@ -364,8 +358,6 @@ static func hex_text(game: Game, viewer: StringName, hex: Vector2i) -> String:
 
 
 static func _word(game: Game, a: Army) -> String:
-	if a.mustering(game.turn):
-		return "mustering"
 	if a.halt_why != &"":
 		return "halted"
 	if a.waiting != &"":

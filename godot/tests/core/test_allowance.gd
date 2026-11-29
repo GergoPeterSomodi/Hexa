@@ -30,9 +30,9 @@ func _split_off(army: Army, unit_index: int) -> Army:
 func test_full_is_the_slowest_company() -> void:
 	var a := ArmyFixture.army(_g, _tag, _hex, PIKEMEN, 1)
 	assert_eq(Allowance.full(_g, a), 12, "pikemen 12")
-	Armies.add_units(_g, a, KNIGHTS, 1, _g.turn - 1, _hex, 0, {})
+	Armies.add_units(_g, a, KNIGHTS, 1, _g.turn - 1, _hex)
 	assert_eq(Allowance.full(_g, a), 12, "knights (16) do not speed up the pikemen")
-	Armies.add_units(_g, a, BOMBARDS, 1, _g.turn - 1, _hex, 0, {})
+	Armies.add_units(_g, a, BOMBARDS, 1, _g.turn - 1, _hex)
 	assert_eq(Allowance.full(_g, a), 8, "a bombard (8) slows the army")
 	assert_eq(Allowance.full(_g, ArmyFixture.army(_g, _tag, _hex, KNIGHTS, 1)), 16)
 	assert_eq(Allowance.full(_g, Army.new()), 0, "no company, no points")
@@ -99,7 +99,7 @@ func test_set_points_clamps_and_check_names_the_army_that_breaks_the_range() -> 
 
 func test_check_follows_the_slowest_company() -> void:
 	var a := ArmyFixture.army(_g, _tag, _hex, PIKEMEN, 1)
-	Armies.add_units(_g, a, BOMBARDS, 1, _g.turn - 1, _hex, 0, {})  # the full is now 8 but the points are still 12
+	Armies.add_units(_g, a, BOMBARDS, 1, _g.turn - 1, _hex)  # the full is now 8 but the points are still 12
 	assert_eq(Allowance.check(_g).size(), 1, "the army holds more than its slowest company allows")
 	Armies.set_points(_g, a, 12)
 	assert_eq(a.points, 8)
@@ -111,14 +111,14 @@ func test_check_follows_the_slowest_company() -> void:
 
 func test_split_gives_both_armies_the_parents_points_cut_to_their_full() -> void:
 	var a := ArmyFixture.army(_g, _tag, _hex, PIKEMEN, 2)
-	Armies.add_units(_g, a, BOMBARDS, 1, _g.turn - 1, _hex, 0, {})
+	Armies.add_units(_g, a, BOMBARDS, 1, _g.turn - 1, _hex)
 	Armies.set_points(_g, a, 8)
 	var guns := _split_off(a, 2)
 	assert_eq([guns.points, a.points], [8, 8], "a fresh parent: the bombard army keeps 8, the pikemen get no more than 8")
 	assert_true(Allowance.fresh(_g, guns))
 	assert_false(Allowance.fresh(_g, a), "the pikemen (full 12) now hold 8: not fresh")
 	var b := ArmyFixture.army(_g, _tag, _hex, PIKEMEN, 1)
-	Armies.add_units(_g, b, KNIGHTS, 1, _g.turn - 1, _hex, 0, {})
+	Armies.add_units(_g, b, KNIGHTS, 1, _g.turn - 1, _hex)
 	ArmyFixture.spent(_g, b, 5)
 	var horse := _split_off(b, 1)
 	assert_eq([horse.points, b.points], [5, 5], "a spent parent: both have 5, not their full")
@@ -126,7 +126,7 @@ func test_split_gives_both_armies_the_parents_points_cut_to_their_full() -> void
 
 func test_p_split_then_merge_never_gives_more_points() -> void:
 	var a := ArmyFixture.army(_g, _tag, _hex, PIKEMEN, 1)
-	Armies.add_units(_g, a, KNIGHTS, 1, _g.turn - 1, _hex, 0, {})
+	Armies.add_units(_g, a, KNIGHTS, 1, _g.turn - 1, _hex)
 	ArmyFixture.spent(_g, a, 3)
 	var horse := _split_off(a, 1)
 	var verdict := _g.act("merge_armies", {"army": horse.id, "into": a.id, "tag": _tag})
@@ -156,7 +156,7 @@ func test_merge_takes_the_lower_of_the_two_cut_to_the_new_full() -> void:
 
 func test_disband_cuts_the_points_to_the_new_full_and_never_raises_them() -> void:
 	var a := ArmyFixture.army(_g, _tag, _hex, PIKEMEN, 1)
-	Armies.add_units(_g, a, BOMBARDS, 1, _g.turn - 1, _hex, 0, {})
+	Armies.add_units(_g, a, BOMBARDS, 1, _g.turn - 1, _hex)
 	Armies.set_points(_g, a, 8)
 	var pikes := a.units[0].id
 	assert_true(bool(_g.act("disband", {"army": a.id, "unit": a.units[1].id, "tag": _tag})["ok"]))
@@ -164,7 +164,7 @@ func test_disband_cuts_the_points_to_the_new_full_and_never_raises_them() -> voi
 	assert_eq(a.points, 8, "P: dropping the slow company must not raise the points (D3: what is left, not what was spent)")
 	assert_false(Allowance.fresh(_g, a))
 	var b := ArmyFixture.army(_g, _tag, _hex, PIKEMEN, 1)
-	Armies.add_units(_g, b, KNIGHTS, 1, _g.turn - 1, _hex, 0, {})
+	Armies.add_units(_g, b, KNIGHTS, 1, _g.turn - 1, _hex)
 	ArmyFixture.spent(_g, b, 12)
 	assert_true(bool(_g.act("disband", {"army": b.id, "unit": b.units[0].id, "tag": _tag})["ok"]))
 	assert_eq(Allowance.full(_g, b), 16)

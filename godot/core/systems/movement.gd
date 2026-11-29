@@ -482,7 +482,7 @@ static func walk_season(map: MapData, steps: StepCosts, cur: int, route: PackedI
 
 ## The season-by-season walk of a stored route from `from_turn` (4.4): {stops: [{turn, index}] (where the army stands at the
 ## end of each season: its route index), arrives_turn (the season it stands on the goal at the end of, or -1), seasons (from
-## from_turn to the arrival, inclusive)}. A season the army is mustering is skipped (it stands still). This season (from_turn the
+## from_turn to the arrival, inclusive)}. This season (from_turn the
 ## game's turn) walks with the points the army has left (R18), the next ones with its full points. The unexplored hexes of the
 ## army's country are fog steps in every season (R38: a cautious estimate, the explored set as it is now).
 static func walk_plan(game: Game, army: Army, route: PackedInt32Array, from_turn: int) -> Dictionary:
@@ -498,12 +498,11 @@ static func walk_plan(game: Game, army: Army, route: PackedInt32Array, from_turn
 	var limit := from_turn + 4 * game.defs.march_seasons_max + 2 * route.size() + 4
 	var t := from_turn
 	while t <= limit:
-		if not army.mustering(t):
-			var now := t == game.turn
-			var r := walk_season(game.map, steps, cur, route, idx, army.points if now else mp, Calendar.is_winter(t),
-				not now or Allowance.fresh(game, army), fog, game.defs.fog_step_cost)
-			cur = int(r.cur)
-			idx = int(r.idx)
+		var now := t == game.turn
+		var r := walk_season(game.map, steps, cur, route, idx, army.points if now else mp, Calendar.is_winter(t),
+			not now or Allowance.fresh(game, army), fog, game.defs.fog_step_cost)
+		cur = int(r.cur)
+		idx = int(r.idx)
 		stops.append({"turn": t, "index": idx})
 		if idx >= route.size():
 			arrives = t

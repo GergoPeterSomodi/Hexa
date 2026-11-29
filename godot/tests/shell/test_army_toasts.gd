@@ -1,7 +1,9 @@
 ## The toasts of the Raise tab and the army panel's disband (docs/architecture/m6-build-spec.md 6.8 and 6.10; L19 follow-up).
-## A raise click toasts "Raised 1 company of pikemen at Turin (5, 9): −25 ducats, −1 iron." once; a refused raise toasts its reason
-## (warn); a disband that is done toasts "Disbanded 1 company of pikemen: +10 ducats back, 500 men home to Turin (5, 9)." once.
-## Planted faults to catch: a toast twice on one click, a toast before a refused act, wording that drops the refund or the men.
+## A raise click toasts "Raised 1 company of pikemen at Turin (5, 9): −25 ducats, −1 iron." once; a refused raise toasts its
+## reason (warn); a disband that is done (after its second press: no Confirm listener here) toasts "Disbanded 1 company of
+## pikemen: 500 men home to Turin (5, 9)." once.
+## Planted faults to catch: a toast twice on one click, a toast before a refused act, wording that drops the men or tells of
+## money.
 extends GutTest
 
 const WINDOW := "res://shell/panels/tile_window.tscn"
@@ -77,15 +79,17 @@ func test_disband_toasts_its_words_once() -> void:
 	panel.theme = KitTheme.load_for(1.0)
 	add_child_autofree(panel)
 	var army := Armies.create(_g, TAG, _hex, "Army of test")
-	Armies.add_units(_g, army, 0, 1, _g.turn, _hex, 10, {})
+	Armies.add_units(_g, army, 0, 1, _g.turn, _hex)
 	_g.version += 1
 	var men := Words.men(army.units[0].men)
 	_listen(panel.toast_requested)
 	panel.show_army(army.id)
 	await _settle()
 	panel.action_button("disband").pressed.emit()
+	assert_eq(_toasts.size(), 0, "the first press only asks")
+	panel.action_button("disband").pressed.emit()
 	assert_eq(_toasts.size(), 1, "one disband, one toast")
-	assert_eq(_toasts[0][0], "Disbanded 1 company of pikemen: +10 ducats back, %s home to %s." % [
+	assert_eq(_toasts[0][0], "Disbanded 1 company of pikemen: %s home to %s." % [
 		men, Military.hex_text(_g, _hex)], "the disband's words")
 	assert_eq(_toasts[0][1], &"plain")
 	assert_eq(Armies.by_id(_g, army.id), null, "the army is gone with its only company")

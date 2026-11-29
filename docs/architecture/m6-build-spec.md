@@ -8,6 +8,12 @@ exact it wins for M6; section 1.2 lists every place where it refines an earlier 
 This page carries the M6 row of `ui-style-and-feedback-plan.md` S5 (the Military page; "What befell" with real
 witnesses; raised and marched in "Your orders"; `REPLAY` before the report; the Supply mode).
 
+**Amended by the recruitment queue** (`docs/design/recruitment-queue.md`, sections 4 to 6; RQ6 to RQ9): companies are
+queued at the capital or a barracks and are ready a season later. Mustering (`Army.mustering`, the token's muster icon, the
+"Musters" words and preview cases), the refund for disbanding in the raising season (D10), the per-season cap (`raise_cap`,
+`raised_here`, row 8 of the raise check) and what a unit remembered of its cost (`paid`, `paid_goods`) are removed.
+Disbanding sends the men home, nothing else, and always asks first. Read the mentions of them below as history.
+
 **What M6 is.** The map gets armies. A country raises **companies** (pikemen, crossbowmen, knights, bombards) in its
 towns and villages, paying ducats and goods and taking the men from its people through M5's levy. Companies stand together
 as **armies** on the map. During a season the player gives each army an **order** (march to a hex, or hold); every army
@@ -131,10 +137,10 @@ Each is decided. "Reverse" is the cost to change it later (S half a day, M a day
 | D4 | Which kinds | Era 1 only: **pikemen** (infantry), **crossbowmen** (missile), **knights** (cavalry), **bombards** (artillery). No generals (M11: `m7-build-spec.md` D36), no wagons (depots and stores feed armies), no scouts (the map is known), no ships (after M12) | `battle-size-and-frontage.md` 4.4; M11 brings later eras | Data (S) a kind |
 | D5 | Men per company | Pikemen and crossbowmen 500, knights 250, bombards 100 (four guns and their crews) | 28 km districts: a company is a few hundred men, as the condottieri's | Data (S) |
 | D6 | What a company costs | Pikemen 25 ducats + 1 iron, upkeep 6; crossbowmen 30 + 1 iron + 1 timber, upkeep 7; knights 45 + 1 iron + 3 horses, upkeep 10; bombards 60 + 5 iron + 3 copper, upkeep 8 (ducats a season at full strength) | v0.2.2's gold and the mockup's "crossbowmen ▼ −30"; an army of four companies costs Genoa about a third of its net | Data (S) |
-| D7 | Where companies are raised | On a settlement of yours: pikemen and crossbowmen from a hamlet up, knights from a village (2), bombards from a town (3). A settlement raises at most 1, 1, 2, 3, 4 companies a season by level 1 to 5 (`FamilyDef.raise_cap`) | Towns muster men and gear; the cap keeps a city from raising a host in one season | Data (S) |
+| D7 | Where companies are raised | On a settlement of yours: pikemen and crossbowmen from a hamlet up, knights from a village (2), bombards from a town (3). A settlement raises at most 1, 1, 2, 3, 4 companies a season by level 1 to 5 (`FamilyDef.raise_cap`) *Since RQ9 there is no per-season cap (`raise_cap` is gone).* | Towns muster men and gear; the cap keeps a city from raising a host in one season | Data (S) |
 | D8 | Where the men come from | `People.levy` (M5) on the settlement first, then on its own ring in direction order, each hex up to `People.available` | M5's seam; the countryside gives men too | S |
 | D9 | Mustering | Units raised in a season do not walk in that season's movement phase; an army holding any of them waits ("musters") | v0.2.2: a troop raised this season cannot move | Data-free (S) |
-| D10 | Undo | Disbanding a unit in its raising season, on its raising hex, gives back its ducats and goods; men always go home | As works' first-season refund (M3 D14) | S |
+| D10 | Undo | Disbanding a unit in its raising season, on its raising hex, gives back its ducats and goods; men always go home. *Removed by RQ9: disbanding gives back nothing; a queued company is withdrawn instead.* | As works' first-season refund (M3 D14) | S |
 | D11 | Disbanding | The men go back to the unit's home hex if it is still yours, else to the army's hex; disbanding is allowed only in your own land | People never vanish; one door (`People.give_back`) | S |
 | D12 | Stack limit | **8 units of one country on a hex**, checked when raising, when ordering (the goal) and at the end of each movement phase (a march stops short where it fits) | v0.2.2's 6 regiments of 1,000 on 57 km, re-fitted to 500-man companies; M7's 3 lanes and back line hold 6 | Data (S) |
 | D13 | Borders | Armies stand only on **their own land and unowned land**; foreign land opens with war (M7, `Movement.open_to`) | v0.2.2 ("their land is closed to your army"); no war before M7 | S |

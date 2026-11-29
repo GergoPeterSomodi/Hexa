@@ -3,7 +3,7 @@
 class_name Unit
 extends RefCounted
 
-const SCHEMA := "hexa-godot/unit/2"
+const SCHEMA := "hexa-godot/unit/3"
 const MAX_MORALE := 1000
 ## The largest and smallest int32: every count, id and hex coordinate in the saved state fits one (Armies._raw_ok uses it too).
 const INT32_MAX := 2147483647
@@ -16,10 +16,6 @@ var men: int = 0
 ## The hex it was raised on.
 var home: Vector2i = Vector2i(-1, -1)
 var raised_turn: int = 0
-## Ducats paid (its refund in its raising season).
-var paid: int = 0
-## Good key (String) -> loads paid.
-var paid_goods: Dictionary = {}
 ## Morale, 0 to 1000 (a unit raised starts at 1000; 4.12).
 var morale: int = 1000
 ## Experience, 0 and up; rank comes from WarDef.rank_xp (4.6).
@@ -27,22 +23,19 @@ var xp: int = 0
 
 
 func to_dict() -> Dictionary:
-	var goods: Dictionary = {}
-	for key: Variant in paid_goods:
-		goods[String(key)] = int(paid_goods[key])
 	return {
 		"schema": SCHEMA, "id": id, "kind": kind, "men": men, "home": [home.x, home.y], "raised_turn": raised_turn,
-		"paid": paid, "paid_goods": goods, "morale": morale, "xp": xp,
+		"morale": morale, "xp": xp,
 	}
 
 
-## Null on a wrong schema, a missing or mistyped field, a negative number or an unknown good.
+## Null on a wrong schema, a missing or mistyped field or a negative number.
 static func from_dict(d: Dictionary) -> Unit:
 	if str(d.get("schema", "")) != SCHEMA:
 		return null
 	var u := Unit.new()
 	var ints := {}
-	for key: String in ["id", "kind", "men", "raised_turn", "paid", "xp", "morale"]:
+	for key: String in ["id", "kind", "men", "raised_turn", "xp", "morale"]:
 		var value: Variant = int32(d.get(key, null))
 		if value == null or int(value) < 0:
 			return null
@@ -50,35 +43,21 @@ static func from_dict(d: Dictionary) -> Unit:
 	if int(ints["morale"]) > MAX_MORALE:
 		return null
 	var cell: Variant = hex_from(d.get("home", null))
-	var goods: Variant = d.get("paid_goods", null)
-	if cell == null or not (goods is Dictionary):
+	if cell == null:
 		return null
-	for key: Variant in goods as Dictionary:
-		var loads: Variant = int32((goods as Dictionary)[key])
-		if not (key is String or key is StringName) or not GoodDef.KEYS.has(StringName(key)):
-			return null
-		if loads == null or int(loads) < 0:
-			return null
-		u.paid_goods[String(key)] = int(loads)
 	u.id = ints["id"]
 	u.kind = ints["kind"]
 	u.men = ints["men"]
 	u.raised_turn = ints["raised_turn"]
-	u.paid = ints["paid"]
 	u.xp = ints["xp"]
 	u.morale = ints["morale"]
 	u.home = cell
 	return u
 
 
-## "id|kind|men|c,r|raised_turn|paid|good:n,..." with the goods in good id order.
+## "id|kind|men|c,r|raised_turn|morale|xp".
 func digest_text() -> String:
-	var parts := PackedStringArray()
-	for key: StringName in GoodDef.KEYS:
-		if paid_goods.has(String(key)):
-			parts.append("%s:%d" % [String(key), int(paid_goods[String(key)])])
-	return "%d|%d|%d|%d,%d|%d|%d|%s|%d|%d" % [id, kind, men, home.x, home.y, raised_turn, paid, ",".join(parts),
-		morale, xp]
+	return "%d|%d|%d|%d,%d|%d|%d|%d" % [id, kind, men, home.x, home.y, raised_turn, morale, xp]
 
 
 ## A whole number from an int or an exactly whole float (JSON gives floats); null for anything else, a bool and a string too.

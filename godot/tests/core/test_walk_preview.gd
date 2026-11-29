@@ -31,7 +31,7 @@ const SHAKEN_MORALE := 300
 ## The preview's word of each stop of a walk.
 const WHY_OF := {&"": MovePreview.WHY_ARRIVES, &"points": MovePreview.WHY_POINTS, &"battle": MovePreview.WHY_BATTLE,
 	&"zoc": MovePreview.WHY_ZOC, &"winter": MovePreview.WHY_WINTER, &"fog": MovePreview.WHY_FOG,
-	&"no_points": MovePreview.WHY_NO_POINTS, &"mustering": MovePreview.WHY_MUSTERING, &"blocked": MovePreview.WHY_BLOCKED,
+	&"no_points": MovePreview.WHY_NO_POINTS, &"blocked": MovePreview.WHY_BLOCKED,
 	&"no_way": MovePreview.WHY_NO_WAY, &"warned": MovePreview.WHY_WARNED}
 
 

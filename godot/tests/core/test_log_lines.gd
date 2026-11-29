@@ -604,19 +604,20 @@ func test_raised_lines_for_the_player_and_a_witnessed_other() -> void:
 	assert_eq(seen["filters"], [&"all", &"war"] as Array[StringName], "not in Mine, not in Money; in War (M7)")
 
 
-func test_disband_lines_name_the_army_and_give_back_the_refund() -> void:
+## RQ9: a disband tells no money. The first entry carries a refund on purpose: no line reads one.
+func test_disband_lines_name_the_army_and_tell_no_money() -> void:
 	var mine := _army("army_disbanded", {"tag": &"GEN", "hex": SAVONA, "army": 1, "units": [1], "men": 1000,
 		"refund": 25, "name": "Army of Savona", "kind_id": 0, "witnesses": [&"GEN"]})
 	var line := LogLines.line_of(_g, mine, &"GEN")
-	assert_eq(line["text"], "You disbanded 1 company of pikemen of the Army of Savona (+25 ducats back).")
+	assert_eq(line["text"], "You disbanded 1 company of pikemen of the Army of Savona.")
 	assert_eq([line["keyword"], line["tone"], line["notify"]], ["Disbanded", "plain", false])
-	assert_true((line["filters"] as Array).has(&"money"), "a refund is money")
+	assert_false((line["filters"] as Array).has(&"money"), "a disband is no money line")
 	var bare := _army("army_disbanded", {"tag": &"GEN", "hex": SAVONA, "army": 2, "units": [3, 4], "men": 900,
-		"refund": 0, "witnesses": [&"GEN"]})
-	assert_eq(LogLines.line_of(_g, bare, &"GEN")["text"], "You disbanded 2 companies.", "no name, no kind, no refund")
+		"witnesses": [&"GEN"]})
+	assert_eq(LogLines.line_of(_g, bare, &"GEN")["text"], "You disbanded 2 companies.", "no name, no kind")
 	var stranger := _stranger()
 	var other := _army("army_disbanded", {"tag": stranger, "hex": SAVONA, "army": 9, "units": [7], "men": 500,
-		"refund": 0, "witnesses": [&"GEN"]})
+		"witnesses": [&"GEN"]})
 	var seen := LogLines.line_of(_g, other, &"GEN")
 	assert_eq(seen["text"], "An army disbanded 500 men %s." % Words.at(_g, SAVONA))
 	assert_eq([seen["tone"], seen["filters"]], ["muted", [&"all", &"war"]])
@@ -722,8 +723,8 @@ func test_the_live_game_names_the_army_and_the_kind() -> void:
 	var gone := _last_of(g, "army_disbanded")
 	assert_eq(gone["name"], name, "the disband names the army it left")
 	assert_eq(gone["kind_id"], 0, "and its kind")
-	assert_true(str(LogLines.line_of(g, gone, ArmyFixture.TAG)["text"]).begins_with(
-		"You disbanded 1 company of pikemen of the %s (" % name))
+	assert_false(gone.has("refund"), "the event tells no refund")
+	assert_eq(LogLines.line_of(g, gone, ArmyFixture.TAG)["text"], "You disbanded 1 company of pikemen of the %s." % name)
 	var lost_army := ArmyFixture.army(g, ArmyFixture.TAG, town, 0, 2)
 	var lost_name := lost_army.name
 	Armies.lose_men(g, lost_army, lost_army.men(), &"starved")
@@ -772,7 +773,7 @@ func test_a_foreign_army_names_only_a_country_the_viewer_knows() -> void:
 		assert_eq(LogLines.line_of(_g, raised, &"GEN")["text"],
 			"%s raised 2 companies %s: 1,000 men." % [subject, at], "raised: %s" % tag)
 		var disbanded := _army("army_disbanded", {"tag": tag, "hex": SAVONA, "army": 2, "units": [3], "men": 500,
-			"refund": 0, "witnesses": [&"GEN"]})
+			"witnesses": [&"GEN"]})
 		assert_eq(LogLines.line_of(_g, disbanded, &"GEN")["text"],
 			"%s disbanded 500 men %s." % [subject, at], "disbanded: %s" % tag)
 		var starved := _army("army_starved", {"tag": tag, "army": 3, "hex": SAVONA, "lost": 90, "men": 10,

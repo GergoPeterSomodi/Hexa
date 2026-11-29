@@ -392,9 +392,9 @@ static func _prepare_more(tree: SceneTree, session: Node, app: Node, g: Game, hu
 
 
 ## The report and the replay: both need a battle fought in a season of the sample (Savoy's army at Vercelli marches on Milan's
-## at Alessandria once its company has mustered).
+## at Alessandria in the season after the developer's muster).
 static func _prepare_season(tree: SceneTree, session: Node, app: Node, g: Game, scene_name: String, sample: Dictionary) -> bool:
-	_play(session, 1)  # the raised armies muster this season: the next one walks them
+	_play(session, 1)  # the developer's muster left the armies no points: the next season walks them
 	await _frames(tree, 2)
 	var verdict := session.call("act", "march", {"army": int(sample["savoy_army"]), "goal": ALESS}) as Dictionary
 	if not bool(verdict.get("ok", false)):

@@ -189,7 +189,6 @@ func _make_walker(id: int, tag: StringName) -> ArmyToken:
 	if dict.is_empty():
 		dict = {"hex": Vector2i.ZERO, "tag": tag, "figure": &"", "text": ""}
 	dict["armies"] = PackedInt32Array([id])
-	dict["mustering"] = false
 	dict["marching"] = true
 	dict["waiting"] = false
 	dict["hungry"] = false

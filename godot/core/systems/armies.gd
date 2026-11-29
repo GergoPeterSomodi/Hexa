@@ -85,17 +85,12 @@ static func create(game: Game, tag: StringName, hex: Vector2i, name: String) -> 
 
 
 ## Adds `count` companies of kind `kind` (their men at full strength) to `army`. Each gets the next unit id and the same
-## raising facts: its home, its raising turn, the ducats and the goods per unit. Returns the new unit ids (empty for an
-## unknown kind or a count under 1).
-static func add_units(game: Game, army: Army, kind: int, count: int, raised_turn: int, home: Vector2i, paid: int,
-		paid_goods: Dictionary) -> PackedInt32Array:
+## raising facts: its home and its raising turn. Returns the new unit ids (empty for an unknown kind or a count under 1).
+static func add_units(game: Game, army: Army, kind: int, count: int, raised_turn: int, home: Vector2i) -> PackedInt32Array:
 	var ids := PackedInt32Array()
 	var ud := game.defs.unit_def(kind) if game.defs != null else null
 	if ud == null or count < 1:
 		return ids
-	var goods := {}
-	for key: Variant in paid_goods:
-		goods[String(key)] = int(paid_goods[key])
 	for _n: int in count:
 		var u := Unit.new()
 		u.id = game.next_unit_id
@@ -104,8 +99,6 @@ static func add_units(game: Game, army: Army, kind: int, count: int, raised_turn
 		u.men = ud.men
 		u.home = home
 		u.raised_turn = raised_turn
-		u.paid = paid
-		u.paid_goods = goods.duplicate()
 		army.units.append(u)
 		ids.append(u.id)
 	return ids

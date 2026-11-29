@@ -87,16 +87,15 @@ func test_lookups_by_country_hex_and_leaving() -> void:
 
 func test_add_units_gives_full_men_and_the_raising_facts() -> void:
 	var a := Armies.create(_g, ArmyFixture.TAG, _hex, "Army of test")
-	var ids := Armies.add_units(_g, a, 2, 2, 7, _hex, 120, {"iron": 1, "horses": 3})
+	var ids := Armies.add_units(_g, a, 2, 2, 7, _hex)
 	assert_eq(ids.size(), 2)
 	assert_eq(a.units.size(), 2)
 	var u := a.units[0]
-	assert_eq([u.kind, u.men, u.raised_turn, u.paid], [2, 250, 7, 120])
-	assert_eq(u.paid_goods, {"iron": 1, "horses": 3})
+	assert_eq([u.kind, u.men, u.raised_turn], [2, 250, 7])
 	assert_eq(u.home, _hex)
 	assert_true(a.units[1].id > a.units[0].id, "units in id order")
-	assert_eq(Armies.add_units(_g, a, 9, 1, 7, _hex, 0, {}).size(), 0, "an unknown kind adds nothing")
-	assert_eq(Armies.add_units(_g, a, 0, 0, 7, _hex, 0, {}).size(), 0, "a count under 1 adds nothing")
+	assert_eq(Armies.add_units(_g, a, 9, 1, 7, _hex).size(), 0, "an unknown kind adds nothing")
+	assert_eq(Armies.add_units(_g, a, 0, 0, 7, _hex).size(), 0, "a count under 1 adds nothing")
 
 
 func test_move_and_remove_units_keep_both_lists_sorted() -> void:
@@ -129,8 +128,8 @@ func test_add_men_is_capped_at_full_strength() -> void:
 
 func test_losses_split_in_proportion_and_remove_the_empty() -> void:
 	var a := Armies.create(_g, ArmyFixture.TAG, _hex, "Army of test")
-	Armies.add_units(_g, a, 0, 1, 1, _hex, 0, {})
-	Armies.add_units(_g, a, 0, 1, 1, _hex, 0, {})
+	Armies.add_units(_g, a, 0, 1, 1, _hex)
+	Armies.add_units(_g, a, 0, 1, 1, _hex)
 	a.units[1].men = 250
 	var lost := Armies.lose_men(_g, a, 75, &"starved")
 	assert_eq(lost, 75)
@@ -141,7 +140,7 @@ func test_losses_split_in_proportion_and_remove_the_empty() -> void:
 
 func test_the_remainder_goes_one_man_each_in_id_order_and_a_company_at_zero_is_lost() -> void:
 	var a := Armies.create(_g, ArmyFixture.TAG, _hex, "Army of test")
-	Armies.add_units(_g, a, 0, 3, 1, _hex, 0, {})
+	Armies.add_units(_g, a, 0, 3, 1, _hex)
 	for u: Unit in a.units:
 		u.men = 1
 	var lost := Armies.lose_men(_g, a, 2, &"starved")
@@ -346,7 +345,7 @@ func test_p_refuses_points_above_the_full_and_a_season_from_off_the_map() -> voi
 func test_refuses_points_above_the_full_of_a_slow_company() -> void:
 	# the full is the slowest company's: a bombard (8) in the army cuts it
 	var a := ArmyFixture.army(_g, ArmyFixture.TAG, _hex, 0, 1)
-	Armies.add_units(_g, a, 3, 1, _g.turn - 1, _hex, 0, {})
+	Armies.add_units(_g, a, 3, 1, _g.turn - 1, _hex)
 	Armies.set_points(_g, a, Allowance.full(_g, a))
 	var d := Armies.to_dict(_g)
 	d["list"][0]["points"] = 9

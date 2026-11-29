@@ -159,7 +159,7 @@ static func europe_ai(seasons: int) -> Game:
 
 
 ## The armies of the speed rigs (m6-build-spec.md 8, 5.0 R10) a country of 1 to MAX_COMPANIES pikemen on
-## random land of its own, through Armies.create and Armies.add_units with raised_turn = turn - 1 (none musters): the rig, not
+## random land of its own, through Armies.create and Armies.add_units with raised_turn = turn - 1: the rig, not
 ## raise. The movement numbers are copied from the committed definitions first (as probe_movement does), then each army is
 ## ordered out. Returns the armies in id order.
 static func seed_armies(game: Game, luck: Rng, standing: bool = false) -> Array[Army]:
@@ -177,7 +177,7 @@ static func seed_armies(game: Game, luck: Rng, standing: bool = false) -> Array[
 		for _k: int in ARMIES_PER_COUNTRY:
 			var hex := game.map.hex_of(land[luck.randi_range(0, land.size() - 1)])
 			var a := Armies.create(game, c.tag, hex, "Army of perf")
-			Armies.add_units(game, a, 0, luck.randi_range(1, MAX_COMPANIES), game.turn - 1, hex, 0, {})
+			Armies.add_units(game, a, 0, luck.randi_range(1, MAX_COMPANIES), game.turn - 1, hex)
 			if standing:
 				Armies.set_points(game, a, Allowance.full(game, a))
 			out.append(a)
@@ -345,7 +345,7 @@ static func odds_pair(game: Game) -> Dictionary:
 ## An army of `companies` pikemen of `tag` on hex (through the armies' door; the rig of seed_armies).
 static func _rig_army(game: Game, tag: StringName, hex: Vector2i, companies: int) -> Army:
 	var a := Armies.create(game, tag, hex, "Army of perf")
-	Armies.add_units(game, a, 0, companies, game.turn - 1, hex, 0, {})
+	Armies.add_units(game, a, 0, companies, game.turn - 1, hex)
 	return a
 
 
