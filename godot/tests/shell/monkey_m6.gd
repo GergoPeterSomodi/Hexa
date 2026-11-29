@@ -459,7 +459,7 @@ func _m6_sure_raise(app: App) -> Vector2i:
 	for hex: Vector2i in AiKnow.settlements(game, tag):
 		if not Recruiting.holds(game, tag, hex):
 			continue
-		ArmyFixture.barracks(game, hex, Session)
+		_dev_barracks(hex)
 		if bool(game.check("raise", {"hex": hex, "kind": 0, "count": 1, "tag": tag})["ok"]):
 			return hex
 	return MapScene.NO_HEX
@@ -469,7 +469,14 @@ func _m6_sure_raise(app: App) -> Vector2i:
 ## nothing while a season is replayed.
 func _raise_barracks(app: App, hex: Vector2i) -> void:
 	if (hex.x + hex.y) % 4 != 0 and not _m6_replaying(app):
+		_dev_barracks(hex)
+
+
+## The developer's barracks on `hex` when it has none: a developer change of the game, which the digest check is told of.
+func _dev_barracks(hex: Vector2i) -> void:
+	if not Recruiting.has_barracks(Session.game, hex):
 		ArmyFixture.barracks(Session.game, hex, Session)
+		_dev_changed = _dev_changed or Recruiting.has_barracks(Session.game, hex)
 
 
 # ----- the hex menu -------------------------------------------------------------------------------------------------------------------
