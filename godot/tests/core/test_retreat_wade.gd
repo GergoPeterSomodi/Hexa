@@ -89,6 +89,19 @@ func test_no_wade_in_winter_either() -> void:
 	assert_eq(_path(_swiss(LAUSANNE), LAUSANNE), _hexes([]))
 
 
+func test_an_army_trapped_at_home_still_does_not_wade() -> void:
+	_only([LAUSANNE, SION])
+	for hex: Vector2i in [LAUSANNE, SION]:
+		_g.state.owner[_g.map.index_of(hex)] = ArmyFixture.id_of(_g, SWI)
+	var path := _path(_swiss(LAUSANNE), LAUSANNE)
+	var walked: Array[Vector2i] = [LAUSANNE]
+	walked.append_array(path)
+	var wades := 0
+	for k: int in path.size():
+		wades += 1 if _cost(walked[k], walked[k + 1]) == StepCosts.WADE else 0
+	assert_eq([wades, path.size() == 1 and path[0] == SION], [0, false], str(path))
+
+
 func test_no_wade_from_the_other_bank_either() -> void:
 	_only([LAUSANNE, SION])
 	assert_eq(_path(_swiss(SION), SION), _hexes([]))

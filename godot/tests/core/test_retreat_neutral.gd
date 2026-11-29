@@ -1,5 +1,5 @@
-## A beaten army may not retreat through a neutral country's land (issue 498, point 1, owner decision 2026-11-28;
-## docs/architecture/m7-build-spec.md 4.6, the end). North Italy, repainted: every land hex belongs to a neutral country, and
+## A beaten army may not retreat through a neutral country's land (issue 498, point 1, owner decision 2026-11-28), but one
+## trapped on its own country's land may (owner decision 2026-11-29; docs/architecture/m7-build-spec.md 4.6, the end). North Italy, repainted: every land hex belongs to a neutral country, and
 ## the side's way out is planted around the hex H it fights on. T is two steps from H: through M (one short step, then T), or
 ## the long way H, A, B, T. Each case sets the owners of H, M, A, B and T and reads the walk, the battle input and the end.
 extends GutTest
@@ -135,14 +135,39 @@ func test_the_short_way_is_taken_when_it_is_not_neutral() -> void:
 	assert_eq(_path(_beaten()), _hexes([_m, _t]))
 
 
-func test_no_way_but_through_neutral_land_is_no_retreat() -> void:
-	_own(_h, _a)
+func test_away_from_home_no_way_but_through_neutral_land_is_no_retreat() -> void:
+	_own(_h, &"")
 	_own(_t, _a)  # own land two steps away, neutral land all around H
 	var armies := _beaten()
 	assert_eq(_path(armies), _hexes([]), "no walk")
 	assert_eq(Battles.retreat_spot(_g, _a, armies, _h, false), Army.NO_HEX)
 	assert_false(Battles.can_retreat(_g, _a, _h))
 	assert_eq(_path(armies, true), _hexes([]), "a Withdraw neither")
+
+
+func test_an_army_trapped_on_its_own_land_flees_through_neutral_land() -> void:
+	_own(_h, _a)
+	_own(_t, _a)
+	var armies := _beaten()
+	assert_eq(_path(armies), _hexes([_m, _t]), "through the neutral hex to its own land")
+	assert_eq(_path(armies, true), _hexes([_m, _t]), "a Withdraw too")
+	assert_true(Battles.can_retreat(_g, _a, _h))
+
+
+func test_an_army_trapped_at_home_never_stops_on_neutral_land() -> void:
+	_own(_h, _a)  # nothing open anywhere
+	var armies := _beaten()
+	assert_eq(_path(armies), _hexes([]))
+	assert_false(Battles.can_retreat(_g, _a, _h))
+
+
+func test_an_army_at_home_with_an_open_way_out_does_not_cross_neutral_land() -> void:
+	_own(_h, _a)
+	_own(_via, &"")
+	_own(_t, _a)  # its own land lies two steps off through the neutral hex M; open land is one step off
+	var armies := _beaten()
+	assert_eq(_path(armies), _hexes([_via]), "the open hex, not through M to home")
+	assert_eq(_path(armies, true), _hexes([]), "and so it cannot Withdraw home")
 
 
 func test_enemy_and_unowned_land_stay_passable() -> void:
@@ -156,7 +181,7 @@ func test_enemy_and_unowned_land_stay_passable() -> void:
 
 
 func test_the_owner_of_a_hex_decides_not_who_occupies_it() -> void:
-	_own(_h, _a)
+	_own(_h, &"")
 	_own(_t, _a)
 	WarFixture.set_occupier(_g, _m, _b)  # neutral land held by the enemy: closed, as it is to a march
 	assert_false(Movement.open_to(_g, _a, _m))
@@ -164,7 +189,7 @@ func test_the_owner_of_a_hex_decides_not_who_occupies_it() -> void:
 
 
 func test_several_armies_of_a_side_take_the_same_way_around() -> void:
-	_own(_h, _a)
+	_own(_h, &"")
 	_own(_via, &"")
 	_own(_on, &"")
 	_own(_t, _a)
@@ -205,12 +230,21 @@ func _input_of_a_withdrawing_defender() -> Dictionary:
 	return Battles.input_of(_g, _g.battles[0])
 
 
-func test_withdraw_holds_when_its_own_land_lies_only_beyond_neutral_land() -> void:
+func test_withdraw_stands_for_an_army_trapped_at_home() -> void:
 	_own(_h, _a)
 	_own(_t, _a)
 	var input := _input_of_a_withdrawing_defender()
+	assert_eq(str(input["stance"]["def"]), "withdraw")
+	assert_true(bool(input["can_retreat"]["def"]))
+
+
+func test_withdraw_holds_when_its_own_land_lies_only_beyond_neutral_land() -> void:
+	_own(_h, _a)
+	_own(_via, &"")  # an open way out, so it is not trapped
+	_own(_t, _a)
+	var input := _input_of_a_withdrawing_defender()
 	assert_eq(str(input["stance"]["def"]), "hold")
-	assert_false(bool(input["can_retreat"]["def"]))
+	assert_true(bool(input["can_retreat"]["def"]), "it may still flee when beaten")
 
 
 func test_withdraw_stands_when_a_way_around_leads_to_its_own_land() -> void:
@@ -233,8 +267,17 @@ func _fight(defenders: Array[Army]) -> BattleRecord:
 	return _g.battle_records[0]
 
 
-func test_a_beaten_side_with_only_a_neutral_way_out_surrenders() -> void:
+func test_a_beaten_side_trapped_at_home_walks_through_neutral_land() -> void:
 	_own(_h, _a)
+	_own(_t, _a)
+	var defenders := _beaten(2)
+	var rec := _fight(defenders)
+	assert_ne(str(rec.end["how"]), "surrendered")
+	assert_eq((rec.end["retreat"] as Dictionary).values(), [_t, _t])
+
+
+func test_a_beaten_side_away_from_home_with_only_a_neutral_way_out_surrenders() -> void:
+	_own(_h, &"")
 	_own(_t, _a)
 	var defenders := _beaten(2)
 	var ids := [defenders[0].id, defenders[1].id]

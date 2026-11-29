@@ -271,7 +271,7 @@ Each is decided. "Reverse" is the cost to change it later (S half a day, M a day
 | D39 | Marching past a fortress | A route never passes a hostile garrisoned fortress; it may end on one (a siege) | v0.2.2 | S |
 | D40 | Zones of control | Beside a hostile army or a hostile garrisoned fortress a leg ends | M6 D21 | S |
 | D41 | The standing order | Each army has one, **Hold** (default) or **Withdraw**: the stance it takes when attacked; Withdraw leaves from the end of day 2 at a price (5 % of its men, 25 points of morale) and only when a retreat hex exists | The 0.2.1 rule; the player's decision before contact | S |
-| D42 | After a battle | The loser retreats (a Withdraw to its own land; a broken army to any free land, its own first; never through a neutral country's land or by wading a large river, 4.6) within 6 steps, or **surrenders**; half the wounded of each side come back where it ends in supply | Battle slice 1, 0.2.1 | S |
+| D42 | After a battle | The loser retreats (a Withdraw to its own land; a broken army to any free land, its own first; never by wading a large river, and through a neutral country's land only when trapped on its own, 4.6) within 6 steps, or **surrenders**; half the wounded of each side come back where it ends in supply | Battle slice 1, 0.2.1 | S |
 | D43 | Battle records | Every battle leaves a **record** (its input, a frame a day, its end, the luck state before its first day); the newest **60** are kept and saved; `battle_ended` carries the record's id and totals | The dock plays the days back (the standard's read-only battle view); the replay test fights it again | Data (S) |
 | D44 | The war alert | A war declared on the player queues a `Confirm` shown in `DECISIONS` before the report (or at once at idle): "Show the Duchy of Milan" or "To the report" | UI spec 2; style spec 6.7 | S |
 | D45 | The battle dock | An `OVERLAY` on the left, 420 px (design 18 option A), read-only: the face-off, the dice, the front morale, the lanes and reserve of the day shown, the log, the result, and a day stepper that plays the days back | The mockup; the battle is over when the player sees it (D5) | M |
@@ -608,7 +608,9 @@ crossing) is a wall to the retreat at every step, the first too, in either direc
 still wade it; a ford, a bridge, a ferry, a stream and a smaller river are crossed as before; **every step and the
 last hex on land open to its country** (`Movement.open_to`: its own land, unowned land or land of a country at war with it,
 read from the hex's owner and not from who occupies it; a march's rule for the turn a war is declared is not asked), so a
-beaten side never retreats through a neutral country's land (owner decision 2026-11-28, issue 498); a Withdraw ends on land
+beaten side does not retreat through a neutral country's land (owner decision 2026-11-28, issue 498), **unless it is trapped at
+home**: a side whose battle is on its own country's land, with no spot for a broken side by that rule, walks through neutral
+land instead, for a Withdraw too, still ending on open land and still never wading (owner decision 2026-11-29); a Withdraw ends on land
 its country controls; a broken or capped side ends on any open land, its own controlled land first; the nearest by steps, then
 the farthest from the nearest enemy army, then the lowest index; with room for the whole side) as one `unit_moved` per army (`why:
 retreat`, ticks after the movement's last), or **surrenders** (every company lost, `unit_lost {why: surrendered}`, its men

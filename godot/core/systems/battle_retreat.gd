@@ -1,7 +1,7 @@
 ## The retreat walk of a beaten side (docs/architecture/m7-build-spec.md 4.6, the end; M7 plan B8): where its armies go when a
 ## battle ends: the walk over the map within retreat_range (blocked and closed edges and wades, winter), the room of the side
-## and the land rule (Movement.open_to: no neutral country's land, on the way or at the end). Split from battles.gd for size.
-## Reads only. It references no Battles function, so the two files need not parse each other. Integer maths; no engine calls.
+## and the land rule (Movement.open_to: no neutral country's land, but for a side trapped on its own land). Split from
+## battles.gd for size. Reads only. It references no Battles function, so the two files need not parse each other. Integer maths; no engine calls.
 class_name BattleRetreat
 extends RefCounted
 
@@ -12,8 +12,9 @@ extends RefCounted
 ## StepCosts.WADE edge stops a fleeing army at every step, the first too), never through or into a hex of an enemy army or a
 ## hostile garrisoned fortress, and with room for the whole side. Every step and the spot are on land open to the
 ## side's country (Movement.open_to, by the hex's owner): its own, unowned, or of a country at war with it; never a neutral
-## country's. own_only (a Withdraw) ends only on land the side's country controls; else its controlled land first. Nearest by
-## steps, then farthest from the nearest enemy army, then the lowest index.
+## country's. The one exception is a side on its own country's land with no retreat at all by that rule: its walk may pass
+## through neutral land, and still ends on open land (reach_of). own_only (a Withdraw) ends only on land the side's country
+## controls; else its controlled land first. Nearest by steps, then farthest from the nearest enemy army, then the lowest index.
 static func retreat_path(game: Game, tag: StringName, armies: Array[Army], hex: Vector2i, own_only: bool) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	var reach := reach_of(game, tag, armies, hex)
@@ -48,12 +49,17 @@ static func retreat_path(game: Game, tag: StringName, armies: Array[Army], hex: 
 
 
 ## The walk of a side's armies on hex before a spot is chosen (_reach), or {} when there is none to make (no war numbers, no
-## army, off the map). It holds while no army, war, fortress or land changes: the questions of one moment share it (has_spot).
+## army, off the map). A side trapped on its own country's land (no spot for a broken side by the land rule) gets the walk that
+## passes through neutral land, for both kinds of retreat (owner decision 2026-11-29). It holds while no army, war, fortress or
+## land changes: the questions of one moment share it (has_spot).
 static func reach_of(game: Game, tag: StringName, armies: Array[Army], hex: Vector2i) -> Dictionary:
 	var war := _war(game)
 	if war == null or armies.is_empty() or game.map.index_of(hex) < 0:
 		return {}
-	return _reach(game, tag, hex, war.retreat_range)
+	var walk := _reach(game, tag, hex, war.retreat_range, false)
+	if Territory.owner_tag(game, hex) == tag and not has_spot(game, tag, armies, walk, false):
+		walk = _reach(game, tag, hex, war.retreat_range, true)
+	return walk
 
 
 ## True when retreat_path would not be empty, from the side's walk `reach` (reach_of): the first spot found answers, none is
@@ -109,8 +115,9 @@ static func _foe_hexes(game: Game, tag: StringName) -> Dictionary:
 
 
 ## The hexes a side's armies can walk to within retreat_range: {start, steps: {index: steps}, parent: {index: index},
-## foes: the hexes of the armies at war with the side (_foe_hexes)}.
-static func _reach(game: Game, tag: StringName, from: Vector2i, reach: int) -> Dictionary:
+## foes: the hexes of the armies at war with the side (_foe_hexes)}. through_neutral lets the walk pass land closed to the
+## side (it may not stop there: _spot_ok).
+static func _reach(game: Game, tag: StringName, from: Vector2i, reach: int, through_neutral: bool) -> Dictionary:
 	var map := game.map
 	var costs := StepCosts.of(map, game.defs)
 	var foes := _foe_hexes(game, tag)
@@ -129,7 +136,7 @@ static func _reach(game: Game, tag: StringName, from: Vector2i, reach: int) -> D
 					continue
 				var c := costs.cost(i, d, winter)
 				if c == StepCosts.BLOCKED or c == StepCosts.CLOSED or c == StepCosts.WADE or _enemy_held(game, tag, n, foes) \
-						or not Movement.open_to(game, tag, n):
+						or not (through_neutral or Movement.open_to(game, tag, n)):
 					continue
 				steps[j] = k
 				parent[j] = i
