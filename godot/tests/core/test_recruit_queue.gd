@@ -482,7 +482,8 @@ func test_random_queuing_and_withdrawing_keep_every_invariant() -> void:
 	assert_gt(int(seen["lost"]), 1, str(seen))
 
 
-## Queuing and withdrawing tell the owner (the shell refreshes the money and the queue on them) and no one else: no witnesses.
+## Queuing and withdrawing tell the owner (the shell refreshes the money and the queue on them; the log and the report) and
+## no one else: the owner is the only witness.
 func test_queuing_and_withdrawing_send_the_owners_own_events() -> void:
 	var g := _game()
 	var town := _town(g)
@@ -491,9 +492,9 @@ func test_queuing_and_withdrawing_send_the_owners_own_events() -> void:
 	var queued: Dictionary = g.events.back()
 	assert_eq([queued["kind"], queued["tag"], queued["hex"], queued["musters"], queued["count"], queued["men"], queued["ducats"]],
 		["muster_queued", MLO, town, [1, 2], 2, 1000, 50])
-	assert_false(queued.has("witnesses"), "no one else is told")
+	assert_eq(queued.get("witnesses"), PackedStringArray(["MLO"]), "no one else is told")
 	assert_true(bool(g.act("withdraw", {"muster": 2, "tag": MLO})["ok"]))
 	var withdrawn: Dictionary = g.events.back()
 	assert_eq([withdrawn["kind"], withdrawn["muster"], withdrawn["men"], withdrawn["ducats"], withdrawn["goods"]],
 		["muster_withdrawn", 2, 500, 25, {"iron": 1}])
-	assert_false(withdrawn.has("witnesses"))
+	assert_eq(withdrawn.get("witnesses"), PackedStringArray(["MLO"]))

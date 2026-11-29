@@ -262,6 +262,8 @@ static func capture(game: Game, hex: Vector2i, tag: StringName, by: StringName, 
 		"owner": _tag_of_id(game, owner_id), "by": by, "garrison_lost": lost}
 	for key: Variant in info:
 		event[key] = info[key]
+	if i < game.state.barracks.size() and game.state.barracks[i] != 0:
+		event["barracks"] = true  # it stands through the capture: the two countries' lines name it
 	game.emit(event)
 	Recruiting.lose_unheld.call(game, hex)  # called by reference: Recruiting reads this file
 	Wars.note_taken.call(game, hex, tag)  # before the capital moves: was it the owner's capital when taken?

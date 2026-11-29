@@ -110,6 +110,15 @@ func validate(map: MapData, defs: GameDefs, deep: bool) -> Array[String]:
 	return errors
 
 
+## The note of the town seed on `hex`, which is the town's name; "" with no town seed there. A game names by it the
+## settlements its map leaves unnamed (Improve.place_name).
+func town_note(hex: Vector2i) -> String:
+	for s: Dictionary in seeds:
+		if StringName(s.get("kind", &"")) == &"town" and s.get("hex", NO_HEX) == hex:
+			return str(s.get("note", "")).strip_edges()
+	return ""
+
+
 ## SHA-256 (hex text) of every field in a fixed order.
 func digest() -> String:
 	var ctx := HashingContext.new()

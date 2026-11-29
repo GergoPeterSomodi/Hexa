@@ -255,7 +255,7 @@ static func _district(game: Game, entry: Dictionary, viewer: StringName, mine_no
 	if gained:
 		return _gained(game, entry, viewer, by, place, old)
 	if lost:
-		var to := "Lost: %s to %s." % [place, _real(game, tag)]
+		var to := "Lost: %s to %s%s." % [place, _real(game, tag), _barracks(entry)]
 		return _line("Lost", "bad", to, hex, true, "Lost")
 	return {}
 
@@ -267,9 +267,9 @@ static func _fall(game: Game, entry: Dictionary, viewer: StringName, mine_now: b
 	if not mine_now:
 		return _line("Fallen", "muted", fell + ".", hex, false, "")
 	var opened := _count(entry.get("opened", []))
-	var clause := ""
+	var clause := _barracks(entry)
 	if opened > 0:
-		clause = ": its land lies open (%s)" % Words.plural(opened, "district", "districts")
+		clause += ": its land lies open (%s)" % Words.plural(opened, "district", "districts")
 	return _line("Fallen", "good" if gained else "bad", fell + clause + ".", hex, true, "Taken" if gained else "Lost")
 
 
@@ -278,19 +278,24 @@ static func _gained(game: Game, entry: Dictionary, viewer: StringName, by: Strin
 	var text := ""
 	match by:
 		"retaken":
-			text = "Retaken: %s." % place
+			text = "Retaken: %s%s." % [place, _barracks(entry)]
 		"freed":
 			var owner := StringName(str(entry.get("owner", "")))
 			if owner == &"":
 				owner = StringName(str(entry.get("tag", "")))
-			text = "Freed: %s went back to %s." % [place, _real(game, owner)]
+			text = "Freed: %s went back to %s%s." % [place, _real(game, owner), _barracks(entry)]
 		_:
 			var from := (" from %s" % _real(game, old)) if old != &"" else ""
-			text = "Taken: %s%s." % [place, from]
+			text = "Taken: %s%s%s." % [place, from, _barracks(entry)]
 	return _line("Taken", "good", text, hex, true, "Taken")
 
 
 # ----- shared helpers -----------------------------------------------------------------------------------------------
+
+
+## ", with its barracks" for a district_captured whose hex had one: said to the viewer's own lines only.
+static func _barracks(entry: Dictionary) -> String:
+	return ", with its barracks" if bool(entry.get("barracks", false)) else ""
 
 
 static func _line(keyword: String, tone: String, text: String, hex: Vector2i, notify: bool, floating: String) -> Dictionary:

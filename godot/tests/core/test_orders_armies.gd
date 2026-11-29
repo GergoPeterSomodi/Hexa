@@ -34,7 +34,7 @@ func _goal_of(g: Game) -> Vector2i:
 func test_a_season_without_army_orders_has_no_army_line() -> void:
 	var g := ArmyFixture.game()
 	for text: String in _orders_after_season(g):
-		for word: String in ["Raised", "Disbanded", "Ordered to", "Split", "Joined"]:
+		for word: String in ["Queued", "Withdrew", "Disbanded", "Ordered to", "Split", "Joined"]:
 			assert_eq(text.find(word), -1, "no army order in a season without one: %s" % text)
 
 
@@ -42,11 +42,11 @@ func test_raise_wording() -> void:
 	var g := _rich_town_game()
 	var hex := ArmyFixture.find_town(g)
 	assert_true(bool(g.act("raise", {"hex": hex, "kind": 0, "count": 2, "tag": ArmyFixture.TAG})["ok"]))
-	# RQ6: the two are queued; the first is ready at this season's muster step and its army_raised, told with no cost, is the
-	# line (the queue's own report lines are task RQ10's).
-	var want := "Raised %s %s." % [Words.units(1, g.defs.unit_def(0)), Words.at(g, hex)]
+	# RQ10: the order is the queuing, with its cost; the company that is ready is the Armies section's line, not an order.
+	var want := "Queued %s %s (▼ −50)." % [Words.units(2, g.defs.unit_def(0)), Words.at(g, hex)]
 	var texts := _orders_after_season(g)
 	assert_true(texts.has(want), "the raise reads %s in %s" % [want, str(texts)])
+	assert_eq(texts.filter(func(t: String) -> bool: return t.contains("ready") or t.begins_with("Raised")), [] as Array[String])
 
 
 ## RQ9: a disband of companies raised this season tells no money, as any disband.

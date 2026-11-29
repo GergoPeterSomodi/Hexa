@@ -354,6 +354,17 @@ func test_history_after_the_first_year_shows_the_worked_season() -> void:
 	assert_false((tab.find_child("YearNote", true, false) as Label).visible)
 
 
+## A withdrawal is listed in the ledger, so the chart does not mark its season as works that cannot be named.
+func test_history_marks_no_season_that_only_gave_money_back() -> void:
+	var game := InsightsFixture.genoa_first_year()
+	var tab := _tab(_tabbed(game, &"history"), &"history") as EconomyHistoryTab
+	var season := {"spending": -25, "change": 10, "works": [{"amount": 25, "text": "Withdrawn", "hex": Vector2i.ZERO}],
+		"works_missing": false}
+	assert_eq(tab._mark_of(game, season, 0), {})
+	season["works_missing"] = true
+	assert_eq(tab._mark_of(game, season, 0).get("text"), EconomyHistoryTab.MISSING)
+
+
 func test_history_has_no_year_before_the_first_winter_and_no_seasons_at_turn_one() -> void:
 	var game := EconomyFixture.game(GEN)
 	var tab := _tab(_tabbed(game, &"history"), &"history") as EconomyHistoryTab

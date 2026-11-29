@@ -400,7 +400,7 @@ static func _crowd(war: WarDef, men: int, garrison: int) -> int:
 
 ## "Siege of Pavia, 1480", a repeat "Second Siege of Pavia, 1481"; counted in siege_names by place.
 static func _name(game: Game, hex: Vector2i) -> String:
-	var place := str(Improve.place_of(game.map, hex).get("name", ""))
+	var place := Improve.place_name(game, hex)
 	if place == "":
 		place = Military.hex_text(game, hex)
 	var n := int(game.siege_names.get(place, 0)) + 1

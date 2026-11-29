@@ -55,6 +55,28 @@ static func place_of(map: MapData, hex: Vector2i) -> Dictionary:
 	return map.places[p]
 
 
+## The name of the place on `hex` as this game calls it: the map's own name, else, for a settlement the map leaves
+## unnamed (a generated village: level 1 or more), the name the scenario's town seed notes there; "" for none. Everything
+## that names a place of a game asks this, never the map's `name` alone.
+static func place_name(game: Game, hex: Vector2i) -> String:
+	if game == null or game.map == null:
+		return ""
+	return entry_name(game, place_of(game.map, hex))
+
+
+## place_name for an entry of MapData.places ({} gives ""). A scenario note that cannot be a saved name (PlaceNames: a
+## battle or a siege name keeps it) is no name.
+static func entry_name(game: Game, place: Dictionary) -> String:
+	var own := str(place.get("name", ""))
+	if own != "" or game == null or game.scenario == null or int(place.get("level", 0)) < 1:
+		return own
+	var hex: Variant = place.get("hex", null)
+	if not (hex is Vector2i):
+		return ""
+	var noted := game.scenario.town_note(hex as Vector2i)
+	return noted if PlaceNames.key_ok(noted) else ""
+
+
 ## True when the hex is a port as the economy counts it: a place of level 1 or more with a port and a shore. Moved here from
 ## AiKnow (TW1) so that the tile window's view (TileView) may read it; AiKnow.is_port calls this.
 static func is_port(game: Game, hex: Vector2i) -> bool:

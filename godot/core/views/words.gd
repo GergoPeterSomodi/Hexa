@@ -156,12 +156,13 @@ static func _pick(game: Game, hex: Vector2i) -> Array:
 ## hex -> [name, place order] for the named places of the map (the first of two on one hex), made once for a game and
 ## kept in its view cache: the scan of every place per call was the cost of a works line.
 static func _place_names(game: Game) -> Dictionary:
-	var key: Array = [game.map.id, game.map.places.size()]
+	var scenario_id := game.scenario.id if game.scenario != null else ""
+	var key: Array = [game.map.id, game.map.places.size(), scenario_id]
 	return game.view_cache.pinned(&"place_names", key, func() -> Dictionary:
 		var out: Dictionary = {}
 		for order: int in game.map.places.size():
 			var entry: Dictionary = game.map.places[order]
-			var place_name := str(entry.get("name", ""))
+			var place_name := Improve.entry_name(game, entry)
 			var at: Variant = entry.get("hex", null)
 			if place_name != "" and typeof(at) == TYPE_VECTOR2I and not out.has(at):
 				out[at] = [place_name, order]

@@ -34,6 +34,7 @@ var obstacles: Array[Rect2] = []
 var _map: MapData = null
 var _capitals: Array[Vector2i] = []
 var _use_game_capitals := false
+var _names: Dictionary = {}  # hex -> name for the places the map leaves unnamed (names_from)
 var _placed: Array[Dictionary] = []
 var _last_transform := Transform2D()
 var _last_size := Vector2.ZERO
@@ -62,9 +63,11 @@ func _ready() -> void:
 
 
 ## The map whose places are named. When `capitals` is provided, capital styling comes from that list
-## (use MapLabels.capitals_from(game) in M2); otherwise falls back to MapData.places[].capital.
-func setup(map: MapData, capitals_list: Variant = null) -> void:
+## (use MapLabels.capitals_from(game) in M2); otherwise falls back to MapData.places[].capital. `names` (names_from)
+## names the places the map leaves unnamed.
+func setup(map: MapData, capitals_list: Variant = null, names: Dictionary = {}) -> void:
 	_map = map
+	_names = names
 	_capitals.clear()
 	if capitals_list is Array:
 		_use_game_capitals = true
@@ -107,6 +110,19 @@ static func capitals_from(game: Game) -> Array[Vector2i]:
 	for country: Country in game.countries:
 		if country != null and country.alive and country.capital != Country.NO_HEX:
 			out.append(country.capital)
+	return out
+
+
+## hex -> the game's name of each place the map itself leaves unnamed (Improve.entry_name: the scenario's town names).
+static func names_from(game: Game) -> Dictionary:
+	var out: Dictionary = {}
+	if game == null or game.map == null:
+		return out
+	for place: Dictionary in game.map.places:
+		if str(place.get("name", "")) == "":
+			var noted := Improve.entry_name(game, place)
+			if noted != "":
+				out[place["hex"]] = noted
 	return out
 
 
@@ -179,7 +195,7 @@ func _process(_delta: float) -> void:
 		_dirty = false
 		var cap_override: Variant = _capitals if _use_game_capitals else null
 		_placed = layout(_map, xform, Rect2(Vector2.ZERO, screen), ThemeDB.fallback_font, obstacles, cap_override,
-			_levels, _discovered_fn())
+			_levels, _discovered_fn(), _names)
 		queue_redraw()
 
 
@@ -226,9 +242,10 @@ static func font_size(level: int) -> int:
 ## Returns [{name, level, capital, hex, box}] in placing order (rank: level, capital first, then by name).
 ## `levels` (hex to level, see levels_of) replaces the data's level of a place on a settlement hex.
 ## `discovered` (a Callable hex -> bool; empty: every place shows) hides the places the player has not discovered (R37).
+## `names` (hex to name, see names_from) names the places the data leaves unnamed.
 static func layout(map: MapData, to_screen: Transform2D, screen: Rect2, font: Font,
 		blocked: Array[Rect2], capitals_override: Variant = null, levels: Dictionary = {},
-		discovered: Callable = Callable()) -> Array[Dictionary]:
+		discovered: Callable = Callable(), names: Dictionary = {}) -> Array[Dictionary]:
 	var items: Array[Dictionary] = []
 	var taken: Array[Rect2] = blocked.duplicate()
 	var cap_set: Dictionary[Vector2i, bool] = {}
@@ -246,7 +263,7 @@ static func layout(map: MapData, to_screen: Transform2D, screen: Rect2, font: Fo
 		if not reach.has_point(at):
 			continue
 		taken.append(Rect2(at - Vector2(MARKER_HALF, MARKER_HALF), Vector2(MARKER_HALF, MARKER_HALF) * 2.0))
-		var label := str(place.get("name", ""))
+		var label := str(names.get(hex, place.get("name", "")))
 		if label == "":
 			continue
 		var level := int(levels[hex]) if levels.has(hex) else int(place.get("level", 0))

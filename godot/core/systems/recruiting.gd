@@ -257,6 +257,20 @@ static func of_country(game: Game, tag: StringName) -> Array[Muster]:
 	return out
 
 
+## Whether `tag` has a place it can queue companies at now (section 6's reminder): a settlement it holds that raises
+## (its capital or a barracks, raises_here) with no siege and no enemy army on it. Money, men and room in the queue are
+## not asked.
+static func has_usable_place(game: Game, tag: StringName) -> bool:
+	var c := Countries.by_tag(game, tag)
+	if c == null:
+		return false
+	for i: int in Territory.districts(game, c.id):
+		var hex := game.map.hex_of(i)
+		if raises_here(game, hex) and halt_of(game, tag, hex) == WAIT_NONE:
+			return true
+	return false
+
+
 ## The men an entry holds: the sum of its levy.
 static func men_of(m: Muster) -> int:
 	var total := 0
@@ -427,10 +441,10 @@ static func raise(game: Game, args: Dictionary) -> Dictionary:
 		m.levy.assign(_share(sources, ud.men))
 		game.musters.append(m)
 		ids.append(m.id)
-	# The owner's own news (section 6, fog: no witnesses); the shell refreshes what shows the money and the queue. The log,
-	# report and statistics lines of the queue are task RQ10's.
+	# The owner's own news (section 6, fog: its country is the only witness): the log, the report, what shows the money and
+	# the queue.
 	game.emit({"kind": "muster_queued", "tag": tag, "hex": hex, "musters": ids, "kind_id": kind, "count": count,
-		"men": count * ud.men, "ducats": int(cost["ducats"]), "goods": goods})
+		"men": count * ud.men, "ducats": int(cost["ducats"]), "goods": goods, "witnesses": _owner_only(tag)})
 	return {"ok": true, "reason": "", "musters": ids, "ready_turn": ready_turn(game, entry(game, ids[0]))}
 
 
@@ -479,7 +493,7 @@ static func withdraw(game: Game, args: Dictionary) -> Dictionary:
 		assert(placed == int(give[1]), "the people refused men the check found room for")
 	game.musters.erase(m)
 	game.emit({"kind": "muster_withdrawn", "tag": m.tag, "hex": m.hex, "muster": m.id, "kind_id": m.kind, "men": men_of(m),
-		"ducats": m.paid, "goods": m.paid_goods.duplicate()})
+		"ducats": m.paid, "goods": m.paid_goods.duplicate(), "witnesses": _owner_only(m.tag)})
 	return {"ok": true, "reason": "", "men": men_of(m)}
 
 
@@ -600,7 +614,7 @@ static func _lose(game: Game, queue: Array[Muster]) -> void:
 			lost += left
 		game.musters.erase(m)
 	game.emit({"kind": "muster_lost", "tag": tag, "hex": queue[0].hex, "musters": ids, "count": ids.size(), "men": men,
-		"ducats": ducats, "goods": goods, "abroad": abroad, "lost": lost})
+		"ducats": ducats, "goods": goods, "abroad": abroad, "lost": lost, "witnesses": _owner_only(tag)})
 
 
 ## As many of `men` as the hex can take, given to its people (People.give_back, the flow `returned`): the men placed; 0 for
@@ -681,6 +695,11 @@ static func _place(game: Game, m: Muster, now: bool) -> void:
 	game.musters.erase(m)
 	game.emit({"kind": "army_raised", "tag": m.tag, "hex": m.hex, "army": army.id, "units": Array(ids), "kind_id": m.kind,
 		"count": 1, "men": men_of(m), "name": army.name})
+
+
+## The witness list of a queue's events: the country itself (a queue is its owner's information, section 6).
+static func _owner_only(tag: StringName) -> PackedStringArray:
+	return PackedStringArray([String(tag)])
 
 
 static func _refusal(reason: String) -> Dictionary:

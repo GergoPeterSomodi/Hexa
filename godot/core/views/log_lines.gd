@@ -8,9 +8,11 @@ const FILTERS: Array[Dictionary] = [{id = &"all", since = "3"}, {id = &"works", 
 	{id = &"money", since = "4"}, {id = &"war", since = "7"}]
 ## The memo slot of the set of tags the viewer knows.
 const _KNOWN := &"*known"
-## The kinds the War filter shows: the six war kinds (4.14) and M6's army kinds (they join War too).
+## The kinds the War filter shows: the six war kinds (4.14), M6's army kinds (they join War too) and the queue's
+## (recruitment-queue.md, task RQ10).
 const WAR_LINE_KINDS: Array[String] = ["war_declared", "peace_made", "battle_ended", "siege_started", "siege_lifted",
-	"district_captured", "army_raised", "army_disbanded", "march_halted", "army_starved", "unit_lost", "capital_moved"]
+	"district_captured", "army_raised", "army_disbanded", "march_halted", "army_starved", "unit_lost", "capital_moved",
+	"muster_queued", "muster_withdrawn", "muster_lost"]
 const SEASONS_SHOWN := 8
 const PER_SEASON := 60
 ## What others did a season, the newest first (4.14, D39): at most this many lines of others' after the viewer's own; the
@@ -59,6 +61,8 @@ static func line_of(game: Game, entry: Dictionary, viewer: StringName, memo: Dic
 			line = LogLinesWar.line(game, entry, viewer, mine)
 		"capital_moved":
 			line = LogLinesWar.capital_line(game, entry, mine)
+		"muster_queued", "muster_withdrawn", "muster_lost":
+			line = LogLinesQueue.line(game, entry) if mine else {}
 		_:
 			return {}
 	if line.is_empty():
@@ -210,6 +214,8 @@ static func _describable(entry: Dictionary, viewer: StringName) -> bool:
 			return tag != viewer or str(entry.get("kind", "")) == "town_grew" or 				["hunger", "people"].has(str(entry.get("why", "")))
 		"army_raised", "army_disbanded":
 			return entry.get("hex", null) is Vector2i
+		"muster_queued", "muster_withdrawn", "muster_lost":
+			return tag == viewer and entry.get("hex", null) is Vector2i  # a queue is its owner's news alone
 		"march_halted":
 			return tag == viewer and entry.get("hex", null) is Vector2i and HALT_WHYS.has(str(entry.get("why", "")))
 		"army_starved":
@@ -260,7 +266,7 @@ static func _filters_of(entry: Dictionary, mine: bool) -> Array[StringName]:
 		out.append(&"works")
 	if mine:
 		out.append(&"mine")
-	if kind == "goods_short" or kind == "tax_set" or (mine and not _paid_text(entry).is_empty()):
+	if kind == "goods_short" or kind == "tax_set" or (mine and (_queue_money(kind) or not _paid_text(entry).is_empty())):
 		out.append(&"money")
 	if WAR_LINE_KINDS.has(kind):
 		out.append(&"war")
@@ -269,7 +275,12 @@ static func _filters_of(entry: Dictionary, mine: bool) -> Array[StringName]:
 
 ## The kinds that can carry the Money filter (a work does when its ducats moved: checked on the built line).
 static func _money_kind(kind: String) -> bool:
-	return kind == "goods_short" or kind == "tax_set" or kind.begins_with("work_") or kind == "army_raised"
+	return kind == "goods_short" or kind == "tax_set" or kind.begins_with("work_") or _queue_money(kind)
+
+
+## The queue's kinds that move money: queued and withdrawn (a lost queue was paid for when it was queued).
+static func _queue_money(kind: String) -> bool:
+	return kind == LogLinesQueue.QUEUED or kind == LogLinesQueue.WITHDRAWN
 
 
 # ----- who is told -----------------------------------------------------------------------------------------------
@@ -387,10 +398,6 @@ static func _paid_text(entry: Dictionary) -> String:
 			var refund := int(entry.get("refund", 0))
 			if refund > 0:
 				return " (+%s back)" % Words.ducats(refund)
-		"army_raised":
-			var ducats := int(entry.get("ducats", 0))
-			if ducats > 0:
-				return " (%s)" % Words.signed_ducats(-ducats)
 	return ""
 
 
@@ -582,16 +589,16 @@ static func _notifies_raise(game: Game, entry: Dictionary, viewer: StringName) -
 	return false
 
 
-## A raise: the player's own line with its ducats; another's witnessed raise with its men, exact (R31).
+## A company standing in an army (army_raised): the player's own reads as ready, with no cost (the cost was told when
+## it was queued); another's witnessed one with its men, exact (R31).
 static func _raised_line(game: Game, entry: Dictionary, viewer: StringName, mine: bool) -> Dictionary:
 	if not (entry.get("hex", null) is Vector2i):
 		return {}
 	var hex := entry["hex"] as Vector2i
 	var count := int(entry.get("count", 0))
 	if mine:
-		return {"keyword": "Raised", "tone": "plain", "hex": hex, "notify": false, "floating": "Raised",
-			"text": "You raised %s %s%s." % [Words.units(count, _unit_def(game, entry)), Words.at(game, hex),
-				_paid_text(entry)]}
+		return {"keyword": "Ready", "tone": "good", "hex": hex, "notify": false, "floating": "Ready",
+			"text": LogLinesQueue.ready_text(game, entry, count)}
 	var who := _told_name(game, viewer, entry)
 	return {"keyword": "Raised", "tone": "warn", "hex": hex, "notify": _notifies_raise(game, entry, viewer), "floating": "",
 		"text": "%s raised %s %s: %s." % [who, Words.plural(count, "company", "companies"), Words.at(game, hex),
@@ -683,12 +690,16 @@ static func _land_line(game: Game, entry: Dictionary, viewer: StringName, tag: S
 		names.append("another country")
 	var from := Words.list(names)
 	var line := {"hex": hexes[0], "notify": gained or lost, "floating": ""}
+	# Only the taker and a sole loser are told of a barracks (recruitment-queue.md 6: otherwise a fact of sight).
+	var barracks := _barracks_clause(game, entry, hexes) if gained or (lost and others.size() == 1) else ""
 	if gained:
 		var text := "Took %s" % districts + ((" from %s" % from) if not names.is_empty() else "")
-		line.merge({"keyword": "Gained", "tone": "good", "floating": "Gained", "text": "%s: %s." % [text, places]}, true)
+		line.merge({"keyword": "Gained", "tone": "good", "floating": "Gained",
+			"text": "%s: %s%s." % [text, places, barracks]}, true)
 	elif lost:
 		var to := (" to %s" % Words.country_the(game, tag)) if tag != &"" else ""
-		line.merge({"keyword": "Lost", "tone": "bad", "floating": "Lost", "text": "Lost %s%s: %s." % [districts, to, places]}, true)
+		line.merge({"keyword": "Lost", "tone": "bad", "floating": "Lost",
+			"text": "Lost %s%s: %s%s." % [districts, to, places, barracks]}, true)
 	else:
 		var text := ""
 		if tag == &"":
@@ -699,6 +710,21 @@ static func _land_line(game: Game, entry: Dictionary, viewer: StringName, tag: S
 				text += " from %s" % from
 		line.merge({"keyword": "Taken", "tone": "muted", "floating": "Taken", "text": "%s: %s." % [text, places]}, true)
 	return line
+
+
+## The barracks among the entry's hexes: ", with its barracks" for a single district that has one, else "; with the
+## barracks at Asti (8, 10)" naming each district that has one; "" for none.
+static func _barracks_clause(game: Game, entry: Dictionary, hexes: Array[Vector2i]) -> String:
+	var held: Array[Vector2i] = _hexes(entry.get("barracks", []))
+	var items: Array[String] = []
+	for hex: Vector2i in held:
+		if hexes.has(hex):
+			items.append(Words.place(game, hex))
+	if items.is_empty():
+		return ""
+	if hexes.size() == 1:
+		return ", with its barracks"
+	return "; with the barracks at %s" % Words.list(items, items.size())
 
 
 static func _hexes(value: Variant) -> Array[Vector2i]:

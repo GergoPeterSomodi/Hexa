@@ -666,7 +666,7 @@ func test_towns_are_capitals_first_then_by_level_then_name() -> void:
 		assert_true(wanted.has(hex))
 		assert_eq(town["capital"], capitals.has(hex), str(hex))
 		assert_eq(town["capital"], k < capitals.size(), "capitals first")
-		assert_eq(town["name"], str(Improve.place_of(g.map, hex).get("name", "")))
+		assert_eq(town["name"], Improve.place_name(g, hex))
 		assert_eq(town["level"], int(g.state.level[i]))
 		assert_eq(town["at"], MapTiles.cell_centre(hex))
 		if k > 0 and towns[k - 1]["capital"] == town["capital"]:

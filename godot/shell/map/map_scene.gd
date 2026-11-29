@@ -234,7 +234,7 @@ func _on_game_started() -> void:
 	_seasons.game_started()
 	_work_marks.setup(game)
 	_preview.clear_marks()
-	_labels.setup(map, MapLabels.capitals_from(game))
+	_labels.setup(map, MapLabels.capitals_from(game), MapLabels.names_from(game))
 	_view.set_climates(map.cols, map.climate)
 	_view.begin_fill(map.cols, map.rows, func(hex: Vector2i, names: PackedStringArray) -> void: MapCells.fill_hex(map, state, hex, names),
 		_hex_under_camera(), MapCells.LAYERS)

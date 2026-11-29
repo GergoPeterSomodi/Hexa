@@ -40,7 +40,7 @@ func _place_plain(hex: Vector2i) -> String:
 	var best_name := ""
 	var best_distance := Words.NEAR + 1
 	for entry: Dictionary in _g.map.places:
-		var place_name := str(entry.get("name", ""))
+		var place_name := Improve.entry_name(_g, entry)  # the scenario's name for a village the map leaves unnamed
 		var at: Variant = entry.get("hex", null)
 		if place_name == "" or typeof(at) != TYPE_VECTOR2I:
 			continue

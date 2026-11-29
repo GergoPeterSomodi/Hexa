@@ -1,8 +1,9 @@
-## The Armies part of the season report (docs/architecture/m6-build-spec.md 4.14 and 4.11; L12): the men under arms and the
-## armies of the viewer that moved, changed men, gained a ready company or lost men; the army lines of "Your orders" (raised,
-## disbanded, marched, held, split, joined); the foreign armies in sight ("What befell"; the others' army doings are
-## SummaryDoings'). SeasonSummary asks for them and puts them in the report; this file lives apart to keep that one small. Pure
-## core/views/ code: it reads the game and writes nothing.
+## The Armies part of the season report (docs/architecture/m6-build-spec.md 4.14 and 4.11; L12): the men under arms, the
+## companies that are ready and the queues lost (docs/design/recruitment-queue.md 6), and the armies of the viewer that
+## moved or lost men; the army lines of "Your orders" (queued, withdrawn, disbanded, marched, held, split, joined); the
+## foreign armies in sight ("What befell"; the others' army doings are SummaryDoings'). SeasonSummary asks for them and puts
+## them in the report; this file lives apart to keep that one small. Pure core/views/ code: it reads the game and writes
+## nothing.
 class_name SummaryArmies
 extends RefCounted
 
@@ -11,7 +12,8 @@ extends RefCounted
 ## The men under arms changed under this many percent of the season before leave the season quiet (with no army event).
 const QUIET_PERCENT := 2
 ## The chronicle kinds an army event of a season is (its lines are the report's; any of them makes the season not quiet).
-const EVENT_KINDS: Array[String] = ["army_raised", "army_disbanded", "army_starved", "unit_lost", "march_halted"]
+const EVENT_KINDS: Array[String] = ["army_raised", "army_disbanded", "army_starved", "unit_lost", "march_halted",
+	"muster_queued", "muster_withdrawn", "muster_lost"]
 ## The action-log kinds of "Your orders" that the army section words itself (the others come from the chronicle).
 const ORDER_KINDS: Array[String] = ["march", "halt", "continue_march", "split_army", "merge_armies"]
 
@@ -38,10 +40,14 @@ static func of(game: Game, tag: StringName, turn: int) -> Dictionary:
 		var kind := str(entry.get("kind", ""))
 		if EVENT_KINDS.has(kind) and not LogLines.line_of(game, entry, tag).is_empty():
 			eventful = true
-		if kind == "unit_lost" and StringName(str(entry.get("tag", ""))) == tag:
+		if (kind == "unit_lost" or kind == LogLinesQueue.LOST) and StringName(str(entry.get("tag", ""))) == tag:
 			var line := LogLines.line_of(game, entry, tag)
 			if not line.is_empty():
-				lines.append(_line(str(line["text"]), str(line["tone"]), 1))
+				var told := _line(str(line["text"]), str(line["tone"]), 1)
+				if kind == LogLinesQueue.LOST:
+					told["hex"] = line["hex"]
+					told["action"] = [&"look_at", line["hex"]]
+				lines.append(told)
 	if last:
 		for a: Army in Armies.of_country(game, tag):
 			if a.moved_from != Army.NO_HEX:
@@ -58,12 +64,8 @@ static func of(game: Game, tag: StringName, turn: int) -> Dictionary:
 				lost["hex"] = a.hex
 				lost["action"] = [&"select_army", a.id]
 				lines.append(lost)
-			elif _raised_in(a, turn):
-				var ready := _line("%s %s: %s, a company ready." % [a.name, Words.at(game, a.hex), Words.men(a.men())],
-					"plain", 1)
-				ready["hex"] = a.hex
-				ready["action"] = [&"select_army", a.id]
-				lines.append(ready)
+	lines.append_array(_ready(game, tag, turn))  # after the armies: the section's cap cuts good news before losses
+	if last:
 		var upkeep := Military.upkeep_country(game, tag)
 		var sub: Array[Dictionary] = []
 		if upkeep > 0:
@@ -90,21 +92,34 @@ static func of(game: Game, tag: StringName, turn: int) -> Dictionary:
 	return out
 
 
-## The orders of `turn` by `tag` in the army kinds, in the order of the season's log: "Raised 2 companies of pikemen at Turin
-## (5, 9) (▼ −50).", "Ordered to march: the Army of Turin to Vercelli (6, 9).", "Ordered to hold: the Army of Turin.", "Split
-## the Army of Turin.", "Joined ... to ...", "Disbanded 1 company of pikemen of the Army of Turin."
+## The orders of `turn` by `tag` in the army kinds: first, in the order of the season's log, the companies queued and
+## withdrawn (one line a settlement, kind and order: "Queued 2 companies of pikemen at Turin (5, 9) (▼ −50).", "Withdrew 1
+## company of pikemen at Turin (5, 9) (▲ +25).") and the disbands ("Disbanded 1 company of pikemen of the Army of
+## Turin."); then "Ordered to march: the Army of Turin to Vercelli (6, 9).", "Ordered to hold: the Army of Turin.", "Split
+## the Army of Turin.", "Joined ... to ...".
 static func orders(game: Game, tag: StringName, turn: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if game == null or not game.has_countries():
 		return out
+	var queued := {}  # [kind, hex, kind_id] -> {at (its line in out), count, ducats, entry}
 	for entry: Dictionary in game.chronicle.of_turn(turn):
 		var kind := str(entry.get("kind", ""))
 		if StringName(str(entry.get("tag", ""))) != tag:
 			continue
-		if kind == "army_raised":
-			out.append(_order(_raised_text(game, entry), entry.get("hex", WorksView.NO_HEX) as Vector2i))
+		if kind == LogLinesQueue.QUEUED or kind == LogLinesQueue.WITHDRAWN:
+			var hex := entry.get("hex", WorksView.NO_HEX) as Vector2i
+			var key: Array = [kind, hex, int(entry.get("kind_id", -1))]
+			if not queued.has(key):
+				queued[key] = {"at": out.size(), "count": 0, "ducats": 0, "entry": entry}
+				out.append(_order("", hex))
+			var sum: Dictionary = queued[key]
+			sum["count"] = int(sum["count"]) + LogLinesQueue.count_of(entry)
+			sum["ducats"] = int(sum["ducats"]) + int(entry.get("ducats", 0))
 		elif kind == "army_disbanded":
 			out.append(_order(_disbanded_text(game, entry), entry.get("hex", WorksView.NO_HEX) as Vector2i))
+	for key: Array in queued:
+		var sum: Dictionary = queued[key]
+		out[int(sum["at"])]["text"] = _queue_text(game, sum["entry"] as Dictionary, int(sum["count"]), int(sum["ducats"]))
 	for record: Dictionary in game.action_log:
 		if int(record.get("turn", -1)) != turn or not ORDER_KINDS.has(str(record.get("action", ""))):
 			continue
@@ -135,9 +150,30 @@ static func _sight(game: Game, tag: StringName) -> Array[Dictionary]:
 	return out
 
 
-## Whether a company of `a` was made ready in `turn`.
-static func _raised_in(a: Army, turn: int) -> bool:
-	return a.units.any(func(u: Unit) -> bool: return u.raised_turn == turn)
+## The companies of `tag` ready in `turn`, one line a settlement and kind ("2 companies of pikemen ready at Turin
+## (5, 9)."), from the chronicle's army_raised; the link selects the army they stand in while it is still the country's,
+## else looks at the settlement.
+static func _ready(game: Game, tag: StringName, turn: int) -> Array[Dictionary]:
+	var sums := {}  # [hex, kind_id] -> {count, army, entry}
+	for entry: Dictionary in game.chronicle.of_turn(turn):
+		if str(entry.get("kind", "")) != "army_raised" or StringName(str(entry.get("tag", ""))) != tag \
+				or not (entry.get("hex", null) is Vector2i):
+			continue
+		var key: Array = [entry["hex"], int(entry.get("kind_id", -1))]
+		if not sums.has(key):
+			sums[key] = {"count": 0, "army": -1, "entry": entry}
+		var sum: Dictionary = sums[key]
+		sum["count"] = int(sum["count"]) + int(entry.get("count", 0))
+		sum["army"] = int(entry.get("army", -1))
+	var out: Array[Dictionary] = []
+	for key: Array in sums:
+		var sum: Dictionary = sums[key]
+		var line := _line(LogLinesQueue.ready_text(game, sum["entry"] as Dictionary, int(sum["count"])), "good", 1)
+		line["hex"] = key[0]
+		var army := Armies.by_id(game, int(sum["army"]))
+		line["action"] = [&"select_army", army.id] if army != null and army.tag == tag else [&"look_at", key[0]]
+		out.append(line)
+	return out
 
 
 ## The loads the armies ate of each good in the closed goods of `turn` ("1 grain", "1 grain, 2 fish"); "" when none.
@@ -156,15 +192,12 @@ static func _food_eaten(game: Game, tag: StringName, turn: int) -> String:
 	return Words.list(parts, parts.size()) if not parts.is_empty() else ""
 
 
-static func _raised_text(game: Game, entry: Dictionary) -> String:
+## The order line of the companies queued or withdrawn at one settlement, with the ducats paid or given back.
+static func _queue_text(game: Game, entry: Dictionary, count: int, ducats: int) -> String:
+	var queued := str(entry.get("kind", "")) == LogLinesQueue.QUEUED
 	var hex := entry.get("hex", WorksView.NO_HEX) as Vector2i
-	var def := _unit_def(game, entry)
-	var count := int(entry.get("count", 0))
-	var what := Words.units(count, def) if def != null else Words.plural(count, "company", "companies")
-	var ducats := int(entry.get("ducats", 0))
-	if ducats <= 0:
-		return "Raised %s %s." % [what, Words.at(game, hex)]  # a company ready from the queue tells no cost (RQ6)
-	return "Raised %s %s (▼ %s%s)." % [what, Words.at(game, hex), Words.MINUS, Words.number(ducats)]
+	return "%s %s %s (%s %s)." % ["Queued" if queued else "Withdrew", LogLinesQueue.companies(game, entry, count),
+		Words.at(game, hex), "▼" if queued else "▲", Words.signed(-ducats if queued else ducats)]
 
 
 static func _disbanded_text(game: Game, entry: Dictionary) -> String:

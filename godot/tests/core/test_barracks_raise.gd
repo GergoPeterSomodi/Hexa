@@ -114,7 +114,7 @@ func test_a_settlement_with_no_barracks_refuses_and_nothing_changes() -> void:
 	assert_eq(v, {"ok": false, "reason": _none(g, bare[0])})
 	assert_eq([g.digest(), g.action_log.size(), g.next_muster_id], before)
 	assert_eq(Recruiting.queue_size(g, MLO, bare[0]), 0)
-	assert_eq(_why(g, COAST, FRA), "no barracks at (0, 16): companies are raised at your capital or where a barracks stands")
+	assert_eq(_why(g, COAST, FRA), "no barracks at Brignoles (0, 16): companies are raised at your capital or where a barracks stands")
 
 
 ## Each of the 71 settlements of the start: its owner queues there exactly when it is its capital (no barracks stands at the

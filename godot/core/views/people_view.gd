@@ -143,7 +143,7 @@ static func _word(level: int) -> String:
 
 ## The named place of a hex, else "this district".
 static func _name_of(game: Game, hex: Vector2i) -> String:
-	var named := str(Improve.place_of(game.map, hex).get("name", ""))
+	var named := Improve.place_name(game, hex)
 	return named if named != "" else "this district"
 
 

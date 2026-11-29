@@ -179,7 +179,7 @@ static func tip(game: Game, viewer: StringName, hex: Vector2i, mode: int, good_i
 	if game.map.land[i] == 0:
 		return SEA_TEXT
 	var parts := PackedStringArray()
-	var place := str(Improve.place_of(game.map, hex).get("name", ""))
+	var place := Improve.place_name(game, hex)
 	if place != "":
 		parts.append(place)
 	var tag := Territory.owner_tag(game, hex)
@@ -488,7 +488,7 @@ static func _make_towns(game: Game, seen: PackedByteArray, capitals: Dictionary[
 static func _town(game: Game, i: int, capital_of: StringName) -> Dictionary:
 	var hex := game.map.hex_of(i)
 	var place := Improve.place_of(game.map, hex)
-	var name := CapitalView.town_name(game, hex, false) if capital_of != &"" else str(place.get("name", ""))
+	var name := CapitalView.town_name(game, hex, false) if capital_of != &"" else Improve.entry_name(game, place)
 	var settled := i < game.state.main_use.size() and game.state.main_use[i] == ImproveRules.SETTLEMENT
 	var level := int(game.state.level[i]) if settled else int(place.get("level", 0))
 	return {"hex": hex, "name": name, "level": level, "capital": capital_of != &"", "at": MapTiles.cell_centre(hex)}

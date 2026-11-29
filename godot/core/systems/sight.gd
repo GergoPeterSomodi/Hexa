@@ -14,7 +14,8 @@ extends RefCounted
 const OWNS: Array[String] = ["explored"]
 ## The land kinds (fog spec D12, R30): facts of a hex, told to whoever has discovered it. They carry `land: true` and no
 ## witness list. owners_changed is one too (a capture or cession between others): its hexes are the `hexes` list, and a
-## viewer is told when it has discovered one of them (Knowledge.land_hexes).
+## viewer is told when it has discovered one of them (Knowledge.land_hexes). One work is no land fact: a barracks is told
+## of another country only while its tile is in sight (recruitment-queue.md 6), so its events carry witnesses.
 const LAND_KINDS: Array[String] = ["work_started", "work_finished", "work_cancelled", "town_grew", "district_declined",
 	"district_captured", "owners_changed"]
 ## The other event kinds that carry witnesses when they have a hex (4.11).
@@ -135,13 +136,14 @@ static func witnesses_of(game: Game, hex: Vector2i, actor: StringName) -> Packed
 
 ## Called by Game.emit for every event, before it is queued. A land kind is marked `land` and gets no witness list (R30).
 ## district_captured explores the taker's land at once (R9); owners_changed and controllers_changed explore the new holders'
-## land at once and forget the land sight of every country they name (R10, R16, R17). A sighted kind with a hex gets its
-## witnesses unless it has some.
+## land at once and forget the land sight of every country they name (R10, R16, R17). A sighted kind or a barracks
+## work with a hex gets its witnesses unless it has some.
 static func on_emit(game: Game, event: Dictionary) -> void:
 	if not _ready(game):
 		return
 	var kind := str(event.get("kind", ""))
-	if LAND_KINDS.has(kind):
+	var barracks := _barracks_work(event)
+	if LAND_KINDS.has(kind) and not barracks:
 		event["land"] = true
 	if kind == "district_captured":
 		_captured(game, event)
@@ -149,9 +151,15 @@ static func on_emit(game: Game, event: Dictionary) -> void:
 		_owners_changed(game, event)
 	elif kind == "controllers_changed":
 		_controllers_changed(game, event)
-	elif SIGHTED.has(kind) and event.get("hex") is Vector2i and not event.has("witnesses"):
+	elif (barracks or SIGHTED.has(kind)) and event.get("hex") is Vector2i and not event.has("witnesses"):
 		var actor := StringName(str(event.get("tag", "")))
 		event["witnesses"] = _with_others(witnesses_of(game, event["hex"] as Vector2i, actor), event)
+
+
+## Whether `event` is of a barracks work (work_started, work_finished or work_cancelled with the work's action barracks).
+static func _barracks_work(event: Dictionary) -> bool:
+	var work: Variant = event.get("work", null)
+	return work is Dictionary and str((work as Dictionary).get("action", "")) == "barracks"
 
 
 ## The witnesses of a sighted event: those who see its hex, then the event's `others` (M7 4.14: the actor and the others

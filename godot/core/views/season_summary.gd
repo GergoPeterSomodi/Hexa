@@ -82,7 +82,7 @@ static func _build(game: Game, tag: StringName, turn: int) -> Dictionary:
 	var finished := int(counts["work_finished"])
 	var begun := int(counts["work_started"])
 	var stopped := int(counts["work_cancelled"])
-	var money := _money(game, tag, turn, started, cancelled)
+	var money := _money(game, tag, turn, started, cancelled, _withdrawn(game, tag, turn))
 	var people := SummaryPeople.of(game, tag, turn)
 	var quiet := finished + begun + stopped == 0 and order_lines.is_empty() and befell.is_empty() \
 			and int(land["delta"]) == 0 and bool(money.get("quiet", true)) and bool(people["quiet"]) \
@@ -444,9 +444,20 @@ static func _work_of(entry: Dictionary) -> Work:
 # ----- the money (spec 4.19) ---------------------------------------------------------------------------------------
 
 
+## hex -> the companies `tag` withdrew from its queue there in `turn` (their refunds are the ledger's).
+static func _withdrawn(game: Game, tag: StringName, turn: int) -> Dictionary:
+	var out := {}
+	for entry: Dictionary in game.chronicle.of_turn(turn):
+		if str(entry.get("kind", "")) == LogLinesQueue.WITHDRAWN and StringName(str(entry.get("tag", ""))) == tag:
+			var hex: Variant = entry.get("hex", null)
+			out[hex] = int(out.get(hex, 0)) + 1
+	return out
+
+
 ## {} when `tag` has no closed ledger and goods of season `turn`; else {opening, closing, change, lines (the closed
 ## ledger's), treasury (the section), goods (the section), rows (the goods that moved, worst first), quiet}.
-static func _money(game: Game, tag: StringName, turn: int, started: Dictionary, cancelled: Dictionary) -> Dictionary:
+static func _money(game: Game, tag: StringName, turn: int, started: Dictionary, cancelled: Dictionary,
+		withdrawn: Dictionary) -> Dictionary:
 	var c := Countries.by_tag(game, tag)
 	if c == null or game.defs == null or int(c.ledger_closed.get("turn", -1)) != turn \
 			or int(c.goods_closed.get("turn", -1)) != turn:
@@ -454,7 +465,7 @@ static func _money(game: Game, tag: StringName, turn: int, started: Dictionary, 
 	var lines := _lines_of(c.ledger_closed)
 	var opening := int(c.ledger_closed["opening"])
 	var closing := int(c.ledger_closed["closing"])
-	var rows := _goods_rows(game, c.goods_closed)
+	var rows := _goods_rows(game, c.goods_closed, not withdrawn.is_empty())
 	var quiet := absi(closing - opening) * 1000 < QUIET_PERMILLE * maxi(1, absi(opening))
 	var goods_lines: Array[Dictionary] = []
 	var unchanged: Array[String] = []
@@ -472,7 +483,8 @@ static func _money(game: Game, tag: StringName, turn: int, started: Dictionary, 
 		"unchanged": "Unchanged: %s" % ", ".join(PackedStringArray(_in_id_order(rows, unchanged))) if not unchanged.is_empty() else ""}
 	return {
 		"opening": opening, "closing": closing, "change": closing - opening, "lines": lines, "rows": shown,
-		"treasury": _treasury_section(game, lines, opening, closing, started, cancelled), "goods": goods, "quiet": quiet,
+		"treasury": _treasury_section(game, lines, opening, closing, started, cancelled, withdrawn), "goods": goods,
+		"quiet": quiet,
 	}
 
 
@@ -499,7 +511,7 @@ static func _in_id_order(rows: Array[Dictionary], names: Array[String]) -> Array
 ## hex merged, a work or refund for each hex), then the two `sub` lines. No line is left out, so the lines add up to the
 ## total's amount (the subs are not counted).
 static func _treasury_section(game: Game, lines: Array[Dictionary], opening: int, closing: int, started: Dictionary,
-		cancelled: Dictionary) -> Dictionary:
+		cancelled: Dictionary, withdrawn: Dictionary) -> Dictionary:
 	var out: Array[Dictionary] = []
 	var spending := 0
 	for why: StringName in MONEY_ORDER:
@@ -513,7 +525,8 @@ static func _treasury_section(game: Game, lines: Array[Dictionary], opening: int
 				hexes.append(line["hex"] as Vector2i)
 				if Treasury.SPENDING.has(why):
 					var at := line["hex"] as Vector2i
-					out.append(_money_line(_spending_text(game, why, line, started, cancelled), int(line["amount"]), at))
+					var text := _spending_text(game, why, line, started, cancelled, withdrawn)
+					out.append(_money_line(text, int(line["amount"]), at))
 					spending += int(line["amount"])
 		if amount == 0 or Treasury.SPENDING.has(why):
 			continue
@@ -547,12 +560,16 @@ static func _treasury_section(game: Game, lines: Array[Dictionary], opening: int
 
 
 ## The text of one spending line: "Work begun: ..." ("Barracks begun at ...") or "Refund: ..." (several payments on one
-## hex: the place and the count), "Raised: 2 companies at Genoa (8, 13)" for raising.
-static func _spending_text(game: Game, why: StringName, line: Dictionary, started: Dictionary, cancelled: Dictionary) -> String:
+## hex: the place and the count), "Queued: 2 companies at Genoa (8, 13)" for the queue's payments and "Withdrawn: 1
+## company at Genoa (8, 13)" for a refund that is withdrawals alone.
+static func _spending_text(game: Game, why: StringName, line: Dictionary, started: Dictionary, cancelled: Dictionary,
+		withdrawn: Dictionary) -> String:
 	var at := line["hex"] as Vector2i
 	var count := int(line["count"])
 	if why == &"raise":
-		return "Raised: %s at %s" % [Words.plural(count, "company", "companies"), Words.place(game, at)]
+		return "Queued: %s at %s" % [Words.plural(count, "company", "companies"), Words.place(game, at)]
+	if why == &"refund" and int(withdrawn.get(at, 0)) == count:
+		return "Withdrawn: %s at %s" % [Words.plural(count, "company", "companies"), Words.place(game, at)]
 	var works := started if why == &"work" else cancelled
 	if count > 1:  # several payments merged on one hex: the label would name only the last work
 		return "%s: %s (%d)" % ["Works begun" if why == &"work" else "Refunds", Words.place(game, at), count]
@@ -588,7 +605,8 @@ static func _names_at(game: Game, hexes: Array[Vector2i]) -> Array[String]:
 
 ## One row for each good: {good, name, stock (closing), opening, change, parts (flow words), rank_milli, flow_milli,
 ## active (a flow or a change)}, the worthiest first (|change| x price, then the flows' worth, then the later good).
-static func _goods_rows(game: Game, closed: Dictionary) -> Array[Dictionary]:
+## `withdrew`: the season had a withdrawal from the queue, so its refunds read "given back".
+static func _goods_rows(game: Game, closed: Dictionary, withdrew: bool = false) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var opening := closed.get("opening", PackedInt32Array()) as PackedInt32Array
 	var closing := closed.get("closing", PackedInt32Array()) as PackedInt32Array
@@ -603,7 +621,8 @@ static func _goods_rows(game: Game, closed: Dictionary) -> Array[Dictionary]:
 			var amount := flows[at] if at < flows.size() else 0
 			if amount != 0:
 				flow_milli += absi(amount) * def.price_milli
-				parts.append("%s %s" % [_flow_word(def, f), Words.signed(amount) if Stores.FLOWS[f] == &"dev" else Words.number(absi(amount))])
+				var word := "given back" if withdrew and Stores.FLOWS[f] == &"refund" else _flow_word(def, f)
+				parts.append("%s %s" % [word, Words.signed(amount) if Stores.FLOWS[f] == &"dev" else Words.number(absi(amount))])
 		var change := closing[g] - (opening[g] if g < opening.size() else 0)
 		out.append({
 			"good": g, "name": def.name, "stock": closing[g], "opening": opening[g] if g < opening.size() else 0,
@@ -620,7 +639,7 @@ static func _goods_rows(game: Game, closed: Dictionary) -> Array[Dictionary]:
 
 
 ## The word of a flow for a good: made (caught for fish), used (eaten for food, drunk for wine), sold, for works, back
-## from works, by the developer.
+## from works, by the developer, eaten by the army, for raising.
 static func _flow_word(def: GoodDef, flow: int) -> String:
 	match Stores.FLOWS[flow]:
 		&"made":

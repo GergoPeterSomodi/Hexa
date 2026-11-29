@@ -248,7 +248,8 @@ func _update_chart(game: Game) -> void:
 	_chart.set_marks(marks)
 
 
-## A mark on a season with spending: its largest work's words, bad when the treasury fell.
+## A mark on a season with spending: its largest work's words, bad when the treasury fell. None for a season whose listed
+## entries only give money back (a withdrawal, a refund).
 func _mark_of(game: Game, season: Dictionary, index: int) -> Dictionary:
 	if int(season["spending"]) == 0:
 		return {}
@@ -256,6 +257,8 @@ func _mark_of(game: Game, season: Dictionary, index: int) -> Dictionary:
 	for w: Dictionary in (season["works"] as Array):
 		if int(w["amount"]) < 0 and (best.is_empty() or int(w["amount"]) < int(best["amount"])):
 			best = w
+	if best.is_empty() and not bool(season["works_missing"]):
+		return {}
 	var text := MISSING
 	if not best.is_empty():
 		text = _work_words(game, best)

@@ -742,12 +742,12 @@ func test_a_raise_is_a_treasury_line_and_the_lines_sum_to_the_change() -> void:
 			continue
 		main_sum += int(line["amount"])
 		var text := str(line["text"])
-		if text.begins_with("Raised") or text.begins_with("Work") or text.begins_with("Refund"):
+		if text.begins_with("Queued") or text.begins_with("Work") or text.begins_with("Refund"):
 			spending += int(line["amount"])
-		if text.begins_with("Raised"):
+		if text.begins_with("Queued"):
 			raised = text
 	assert_eq(main_sum, int(treasury["total"]["amount"]), "the Treasury lines add up to the ledger's change")
-	assert_eq(raised, "Raised: 2 companies at %s" % Words.place(_g, GENOA))
+	assert_eq(raised, "Queued: 2 companies at %s" % Words.place(_g, GENOA))
 	var subs := {}
 	for line: Dictionary in treasury["lines"]:
 		if bool(line.get("sub", false)):

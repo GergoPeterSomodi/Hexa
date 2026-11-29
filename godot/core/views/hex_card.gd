@@ -202,7 +202,7 @@ static func of(game: Game, hex: Vector2i) -> Dictionary:
 	var relief := word(RELIEF_WORDS, int(map.relief[i])) if is_land else RELIEF_WORDS[0]
 	var climate := word(CLIMATE_WORDS, int(map.climate[i]))
 	var place := Improve.place_of(map, hex) if is_land else {}
-	var place_name := str(place.get("name", ""))
+	var place_name := Improve.entry_name(game, place)
 	var pass_name := pass_of(map, hex) if is_land else ""
 	var owner_text := owner_of(game, hex) if is_land else ""
 	var rivers := edge_summary(map, hex, "river")
@@ -266,7 +266,7 @@ static func of(game: Game, hex: Vector2i) -> Dictionary:
 		lines.append(["Winter", &"plain", climate])
 	return {
 		"hex": hex,
-		"title": title_of(map, hex),
+		"title": place_name if place_name != "" else title_of(map, hex),
 		"subtitle": subtitle_of(map, hex, CapitalView.shows_seat(game, game.player, hex) if game.has_countries() else null),
 		"is_land": is_land,
 		"cover": cover,

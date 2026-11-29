@@ -37,7 +37,7 @@ func test_a_raise_shows_in_orders_and_the_armies_section() -> void:
 	var orders := _texts(_section(summary, &"orders"))
 	var raised := false
 	for text: String in orders:
-		raised = raised or text.begins_with("Raised 1 company of")  # RQ6: one of the two queued is ready this season
+		raised = raised or text.begins_with("Queued 2 companies of")  # RQ10: the order is the queuing
 	assert_true(raised, "the raise is in Your orders: %s" % str(orders))
 	var armies := _section(summary, &"armies")
 	assert_false(armies.is_empty(), "a season with an army has the Armies section")
@@ -65,8 +65,8 @@ func test_each_season_a_ready_company_is_told() -> void:
 	var army := Armies.of_country(g, ArmyFixture.TAG)[0]
 	assert_eq(army.units.size(), 2, "both stand")
 	assert_false((first + second).contains("muster"), "%s // %s" % [first, second])
-	assert_true(first.contains(": 500 men, a company ready.") and second.contains(": 1,000 men, a company ready."),
-		"%s // %s" % [first, second])
+	var ready := "1 company of pikemen ready %s." % Words.at(g, hex)  # RQ10: the design's words
+	assert_true(first.contains(ready) and second.contains(ready), "%s // %s" % [first, second])
 
 
 func test_standing_names_the_men_under_arms() -> void:

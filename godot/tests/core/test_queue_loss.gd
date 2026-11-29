@@ -118,10 +118,10 @@ func _lost_event(g: Game, town: Vector2i, ids: Array[int]) -> Dictionary:
 	var e := found[0]
 	assert_eq([e["tag"], e["hex"], e["musters"], e["count"], e["men"], e["ducats"], e["goods"]],
 		[MLO, town, ids, QUEUED, QUEUED * 500, QUEUED * 25, {"iron": QUEUED}])
-	assert_false(e.has("witnesses"), "no one else is told")
+	assert_eq(e.get("witnesses"), PackedStringArray(["MLO"]), "no one else is told")
 	assert_true(g.musters.filter(func(m: Muster) -> bool: return m.hex == town and m.tag == MLO).is_empty(), "queue gone")
-	assert_false(g.chronicle.entries.any(func(c: Dictionary) -> bool: return str(c.get("kind", "")) == "muster_lost"),
-		"not chronicled")
+	assert_eq(g.chronicle.entries.filter(func(c: Dictionary) -> bool: return str(c.get("kind", "")) == "muster_lost").size(),
+		1, "chronicled once, for its country's log")
 	return e
 
 

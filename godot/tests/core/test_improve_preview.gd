@@ -248,7 +248,7 @@ func test_4_15_c_the_vineyard_card() -> void:
 	assert_eq(pay["text_treasury"], "Autumn 1484, 18 seasons from now.")
 	assert_eq(pay["seasons_treasury"], 18)
 	assert_eq(card["next_stages"], [
-		{"level": 2, "ok": true, "text": "Stage 2 possible (Savona (6, 13) 1 hex away)."},
+		{"level": 2, "ok": true, "text": "Stage 2 possible (Alba (6, 11) 1 hex away)."},
 		{"level": 3, "ok": true, "text": "Stage 3 possible (a town within two hexes, under 1,200 m)."}])
 	assert_false(card["expensive"])
 	var chips: Array = card["chips"]

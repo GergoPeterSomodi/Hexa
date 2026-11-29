@@ -295,8 +295,8 @@ func test_the_pins_of_4_13() -> void:
 	assert_eq(Chronicle.NOTABLE, ["work_started", "work_finished", "work_cancelled", "owners_changed", "country_chosen",
 		"goods_short", "tax_set", "town_grew", "district_declined", "army_raised", "army_disbanded", "march_halted",
 		"army_starved", "unit_lost", "war_declared", "peace_made", "battle_ended", "siege_started", "siege_lifted",
-		"district_captured", "capital_moved"] as Array[String])
-	assert_eq(Chronicle.NOTABLE.size(), 21, "twenty-one notable kinds (M7 adds six, 4.14; RQ8b the capital's move)")
+		"district_captured", "capital_moved", "muster_queued", "muster_withdrawn", "muster_lost"] as Array[String])
+	assert_eq(Chronicle.NOTABLE.size(), 24, "twenty-four notable kinds (M7 adds six; RQ8b the capital's move; RQ10 the queue's)")
 	assert_eq(Chronicle.KEEP, 3000)
 	assert_eq(Stats.RING, 40)
 	assert_eq([Stats.MADE, Stats.USED, Stats.STOCK], [0, 1, 2])

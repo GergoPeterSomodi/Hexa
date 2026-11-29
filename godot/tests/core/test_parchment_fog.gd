@@ -293,7 +293,7 @@ func _tip_wanted(c: Case, view: StateView, i: int, mode: int, chosen: int) -> St
 	if g.map.land[i] == 0:
 		return "Sea"
 	var parts := PackedStringArray()
-	var place := str(Improve.place_of(g.map, g.map.hex_of(i)).get("name", ""))
+	var place := Improve.place_name(g, g.map.hex_of(i))
 	if place != "":
 		parts.append(place)
 	var tag := Territory.owner_tag(g, g.map.hex_of(i))

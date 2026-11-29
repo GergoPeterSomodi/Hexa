@@ -130,7 +130,7 @@ static func _peace_text(game: Game, target: StringName, terms: StringName, moves
 static func _join_names(game: Game, hexes: Array[Vector2i]) -> String:
 	var parts := PackedStringArray()
 	for hex: Vector2i in hexes:
-		var place_name := str(Improve.place_of(game.map, hex).get("name", ""))
+		var place_name := Improve.place_name(game, hex)
 		var label := "(%d, %d)" % [hex.x, hex.y]
 		parts.append(label if place_name.is_empty() else "%s %s" % [place_name, label])
 	if parts.size() <= 1:

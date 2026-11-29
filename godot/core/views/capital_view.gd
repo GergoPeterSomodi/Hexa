@@ -36,13 +36,13 @@ static func start_of(game: Game, tag: StringName) -> Vector2i:
 	return game.scenario.capitals[i]
 
 
-## The name of the town on `hex`: its place's name; for a hex with no place name that is a country's capital in the scenario,
-## the capital's name there (CountryDef.capital_name); else Words.place ("near Bern (3, 1)" or "(1, 0)"), or "" when `coords`
-## is false (a map label shows no coordinates); "" off the map.
+## The name of the town on `hex`: its place's name in this game (Improve.place_name); for a hex with no place name that
+## is a country's capital in the scenario, the capital's name there (CountryDef.capital_name); else Words.place ("near
+## Turin (5, 10)" or "(19, 0)"), or "" when `coords` is false (a map label shows no coordinates); "" off the map.
 static func town_name(game: Game, hex: Vector2i, coords: bool = true) -> String:
 	if game == null or game.map == null or hex == NO_HEX or not game.map.has(hex):
 		return ""
-	var name := str(Improve.place_of(game.map, hex).get("name", ""))
+	var name := Improve.place_name(game, hex)
 	if name != "" or game.scenario == null:
 		return name
 	for i: int in mini(game.scenario.countries.size(), game.scenario.capitals.size()):

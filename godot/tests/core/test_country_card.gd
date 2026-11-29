@@ -89,7 +89,8 @@ func test_genoa_card_before_and_after_choosing_genoa() -> void:
 
 
 ## An outside power (its capital in the scenario is off this map) has its largest settlement for a capital (recruitment-queue.md
-## 4.4): it is playable, still called an outside power, and its card shows and focuses its capital, a nameless village.
+## 4.4): it is playable, still called an outside power, and its card shows and focuses its capital, a village the map
+## leaves unnamed and the scenario names.
 func test_france_outside_power_with_its_capital_on_the_map() -> void:
 	assert_true(bool(_game.act("choose_country", {"tag": &"SAV"})["ok"]))
 	var fra := CountryCard.of(_game, &"FRA")
@@ -99,7 +100,7 @@ func test_france_outside_power_with_its_capital_on_the_map() -> void:
 
 	var cap: Dictionary = fra["capital"]
 	assert_eq([cap["hex"], cap["off_map"]], [Vector2i(1, 0), false])
-	assert_eq(str(cap["name"]), Words.place(_game, Vector2i(1, 0)), "a village with no place name is named by Words.place")
+	assert_eq(str(cap["name"]), "Besançon", "the scenario's name of the village the map leaves unnamed")
 	assert_eq(fra["focus"], Vector2i(1, 0), "the focus is the capital")
 
 	var sum := 0

@@ -61,7 +61,7 @@ static func line_label(game: Game, line: Dictionary) -> String:
 		&"upkeep_army":
 			return "Army upkeep"
 		&"raise":
-			return "Raised, %s" % where if where != "" else "Raised"
+			return "Queued, %s" % where if where != "" else "Queued"
 		&"dev":
 			return "Console"
 	return String(why)
@@ -544,7 +544,8 @@ static func _sum(values: PackedInt32Array) -> int:
 ## The Economy History tab (spec 4.5, D6 to D8; for the PLAYER's tag only, another country's tag gives no seasons and no years): {has_data (a season has ended), span, seasons (the last `span` rows of the
 ## ring, oldest first: {turn, title, opening (D7), closing, change, people, goods, dues, trade, upkeep, walls, army
 ## (the lines, positive), spending (positive when spent), other (the console's money: the change less every line),
-## works ({text, hex, amount}: the works begun, amount negative, and the refunds, positive), works_missing (the season's
+## works ({text, hex, amount}: the works begun and the companies queued, amount negative, and the refunds and
+## withdrawals, positive), works_missing (the season's
 ## spending is not all in the chronicle any more)}), years (every year row: {year, closing, land})}. The rows add up:
 ## people + goods + dues + trade - upkeep - walls - army - spending + other = change. Cached by [&"study_history",
 ## version, tag, span].
@@ -604,8 +605,9 @@ static func _build_history(game: Game, tag: StringName, span: int) -> Dictionary
 	return out
 
 
-## The works the chronicle holds for `tag` from turn `first` on, by turn: {turn -> [{text, hex, amount}]}, in the
-## chronicle's order: "Begun: walled town to city, Genoa (8, 13)" (amount -paid) and "Refund: ..." (+refund).
+## The spending the chronicle holds for `tag` from turn `first` on, by turn: {turn -> [{text, hex, amount}]}, in the
+## chronicle's order: "Begun: walled town to city, Genoa (8, 13)" (amount -paid), "Refund: ..." (+refund), "Queued: 2
+## companies of pikemen, Genoa (8, 13)" (-ducats) and "Withdrawn: ..." (+ducats).
 static func _works_by_turn(game: Game, tag: StringName, first: int) -> Dictionary:
 	var out: Dictionary = {}
 	var entries := game.chronicle.entries
@@ -615,21 +617,33 @@ static func _works_by_turn(game: Game, tag: StringName, first: int) -> Dictionar
 	for n: int in range(start, entries.size()):
 		var entry: Dictionary = entries[n]
 		var kind := str(entry.get("kind", ""))
-		if (kind != "work_started" and kind != "work_cancelled") or str(entry.get("tag", "")) != String(tag):
+		var queue := kind == LogLinesQueue.QUEUED or kind == LogLinesQueue.WITHDRAWN
+		if not (queue or kind == "work_started" or kind == "work_cancelled") or str(entry.get("tag", "")) != String(tag):
 			continue
-		var work := Work.from_dict(entry.get("work", {}) as Dictionary)
 		var at: Variant = entry.get("hex", null)
-		if work == null or typeof(at) != TYPE_VECTOR2I:
+		if typeof(at) != TYPE_VECTOR2I:
 			continue
-		var amount := -work.paid if kind == "work_started" else int(entry.get("refund", 0))
-		if kind == "work_cancelled" and amount <= 0:
-			continue
+		var head := ""
+		var what := ""
+		var amount := 0
+		if queue:
+			var queued := kind == LogLinesQueue.QUEUED
+			head = "Queued" if queued else "Withdrawn"
+			what = LogLinesQueue.companies(game, entry, LogLinesQueue.count_of(entry))
+			amount = int(entry.get("ducats", 0)) * (-1 if queued else 1)
+		else:
+			var work := Work.from_dict(entry.get("work", {}) as Dictionary)
+			if work == null:
+				continue
+			amount = -work.paid if kind == "work_started" else int(entry.get("refund", 0))
+			if kind == "work_cancelled" and amount <= 0:
+				continue
+			head = "Begun" if kind == "work_started" else "Refund"
+			what = WorksView.label(game, work)
 		var turn := int(entry.get("turn", 0))
 		if not out.has(turn):
 			out[turn] = [] as Array[Dictionary]
 		(out[turn] as Array[Dictionary]).append({
-			"text": "%s: %s, %s" % ["Begun" if kind == "work_started" else "Refund", WorksView.label(game, work),
-				Words.place(game, at as Vector2i)],
-			"hex": at as Vector2i, "amount": amount,
+			"text": "%s: %s, %s" % [head, what, Words.place(game, at as Vector2i)], "hex": at as Vector2i, "amount": amount,
 		})
 	return out

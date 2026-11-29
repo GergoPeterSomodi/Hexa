@@ -145,8 +145,7 @@ static func hex_text(game: Game, hex: Vector2i) -> String:
 	var coords := "(%d, %d)" % [hex.x, hex.y]
 	if game == null or game.map == null:
 		return coords
-	var place := Improve.place_of(game.map, hex)
-	var place_name := str(place.get("name", ""))
+	var place_name := Improve.place_name(game, hex)
 	return "%s %s" % [place_name, coords] if place_name != "" else coords
 
 
@@ -193,7 +192,7 @@ static func _place_near(game: Game, hex: Vector2i) -> String:
 	var names := {}
 	for order: int in game.map.places.size():
 		var entry: Dictionary = game.map.places[order]
-		var place_name := str(entry.get("name", ""))
+		var place_name := Improve.entry_name(game, entry)
 		var at: Variant = entry.get("hex", null)
 		if place_name != "" and typeof(at) == TYPE_VECTOR2I and not names.has(at):
 			names[at] = [place_name, order]

@@ -591,9 +591,9 @@ func test_raised_lines_for_the_player_and_a_witnessed_other() -> void:
 	var mine := _army("army_raised", {"tag": &"GEN", "hex": SAVONA, "army": 1, "units": [1, 2], "kind_id": 0,
 		"count": 2, "men": 2000, "ducats": 50, "goods": {}, "witnesses": [&"GEN"]})
 	var line := LogLines.line_of(_g, mine, &"GEN")
-	assert_eq(line["text"], "You raised 2 companies of pikemen %s (−50 ducats)." % at)
-	assert_eq([line["keyword"], line["tone"], line["floating"], line["notify"]], ["Raised", "plain", "Raised", false])
-	assert_eq(line["filters"], [&"all", &"mine", &"money", &"war"] as Array[StringName])  # M7: army lines join War
+	assert_eq(line["text"], "2 companies of pikemen ready %s." % at, "RQ10: ready, and no cost even where one is carried")
+	assert_eq([line["keyword"], line["tone"], line["floating"], line["notify"]], ["Ready", "good", "Ready", false])
+	assert_eq(line["filters"], [&"all", &"mine", &"war"] as Array[StringName])  # M7: army lines join War
 	var stranger := _stranger()
 	var other := _army("army_raised", {"tag": stranger, "hex": SAVONA, "army": 9, "units": [5], "kind_id": 0,
 		"count": 2, "men": 1000, "ducats": 0, "goods": {}, "witnesses": [&"GEN"]})
@@ -691,8 +691,9 @@ func test_army_lines_filters_agree_and_reach_the_log() -> void:
 		"count": 1, "men": 1000, "ducats": 50, "goods": {}, "witnesses": [&"GEN"]})
 	var line := LogLines.line_of(_g, raised, &"GEN")
 	assert_eq(LogLines.filters_of(_g, raised, &"GEN"), line["filters"], "filters_of equals the line's filters")
-	var money := LogLines.entries(_g, &"GEN", &"money")
-	assert_eq(money[0]["lines"][0]["text"], line["text"], "the newest money line is the raise")
+	var war := LogLines.entries(_g, &"GEN", &"war")
+	assert_eq(war[0]["lines"][0]["text"], line["text"], "the newest war line is the company ready")
+	assert_eq(LogLines.entries(_g, &"GEN", &"money"), [] as Array[Dictionary], "a ready company is no money line")
 	var no_hex := _army("army_raised", {"tag": &"GEN", "army": 4, "count": 1, "witnesses": [&"GEN"]})
 	assert_eq(LogLines.line_of(_g, no_hex, &"GEN"), {}, "no hex, no line")
 	assert_eq(LogLines.filters_of(_g, no_hex, &"GEN"), [] as Array[StringName])
@@ -717,7 +718,7 @@ func test_the_live_game_names_the_army_and_the_kind() -> void:
 	var army := Armies.by_id(g, int(raised["army"]))
 	assert_eq(raised["kind_id"], 0, "the raise names its kind")
 	assert_eq(raised["name"], army.name, "and its army")
-	assert_true(str(LogLines.line_of(g, raised, ArmyFixture.TAG)["text"]).begins_with("You raised 1 company of pikemen "))
+	assert_true(str(LogLines.line_of(g, raised, ArmyFixture.TAG)["text"]).begins_with("1 company of pikemen ready "))
 	var name := army.name
 	assert_true(bool(g.act("disband", {"army": army.id, "unit": army.units[0].id, "tag": ArmyFixture.TAG})["ok"]))
 	var gone := _last_of(g, "army_disbanded")

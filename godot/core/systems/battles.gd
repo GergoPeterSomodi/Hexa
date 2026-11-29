@@ -254,7 +254,7 @@ static func place_name(game: Game, hex: Vector2i) -> String:
 	var ring: Array[Vector2i] = [hex]
 	for _k: int in 3:
 		for h: Vector2i in ring:
-			var text := str(Improve.place_of(game.map, h).get("name", ""))
+			var text := Improve.place_name(game, h)
 			if text != "":
 				return text
 		var next: Array[Vector2i] = []
@@ -383,7 +383,7 @@ static func _coords(hex: Vector2i) -> String:
 static func _place_text(game: Game, hex: Vector2i, seen: bool = true) -> String:
 	if not seen:
 		return "a place you cannot see"
-	var text := str(Improve.place_of(game.map, hex).get("name", ""))
+	var text := Improve.place_name(game, hex)
 	return "%s %s" % [text, _coords(hex)] if text != "" else _coords(hex)
 
 

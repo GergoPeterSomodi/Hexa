@@ -42,7 +42,7 @@ func test_plural_and_seasons() -> void:
 func test_place_named_near_and_bare() -> void:
 	assert_eq(Words.place(_game, Vector2i(6, 13)), "Savona (6, 13)")
 	assert_eq(Words.place(_game, Vector2i(7, 12)), "near Savona (7, 12)")
-	assert_eq(Words.place(_game, Vector2i(0, 0)), "(0, 0)")
+	assert_eq(Words.place(_game, Vector2i(19, 0)), "(19, 0)")
 	assert_eq(Words.place(null, Vector2i(3, 4)), "(3, 4)")
 	assert_eq(Words.place(Game.new(), Vector2i(3, 4)), "(3, 4)")
 
@@ -121,7 +121,7 @@ func test_settlement_names_the_place_and_the_level() -> void:
 	assert_eq(Words.settlement(_game, Vector2i(6, 13), 3), "Savona (6, 13)", "a named place: its name")
 	assert_eq(Words.settlement(_game, Vector2i(7, 12), 2), "the village near Savona (7, 12)")
 	assert_eq(Words.settlement(_game, Vector2i(7, 12), 4), "the walled town near Savona (7, 12)")
-	assert_eq(Words.settlement(_game, Vector2i(0, 0), 3), "the town (0, 0)", "no place near: the level and the hex")
+	assert_eq(Words.settlement(_game, Vector2i(19, 0), 3), "the town (19, 0)", "no place near: the level and the hex")
 	assert_eq(Words.settlement(_game, Vector2i(7, 12), 0), "near Savona (7, 12)", "P: no level word")
 	assert_eq(Words.settlement(_game, Vector2i(7, 12), 9), "near Savona (7, 12)", "P: a level past the words")
 	assert_eq(Words.settlement(null, Vector2i(3, 4), 2), "the village (3, 4)")
@@ -139,7 +139,7 @@ func test_people_words() -> void:
 func test_at_names_the_named_hex_and_the_unnamed_ones() -> void:
 	assert_eq(Words.at(_game, Vector2i(6, 13)), "at Savona (6, 13)", "a named place: its name")
 	assert_eq(Words.at(_game, Vector2i(7, 12), "to"), "to (7, 12) near Savona", "beside one: the coordinates first")
-	assert_eq(Words.at(_game, Vector2i(0, 0)), "at (0, 0)", "no place within 2 hexes")
+	assert_eq(Words.at(_game, Vector2i(19, 0)), "at (19, 0)", "no place within 2 hexes")
 	assert_eq(Words.at(null, Vector2i(3, 4)), "at (3, 4)", "no game")
 
 

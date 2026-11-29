@@ -337,6 +337,6 @@ static func peace(game: Game, battle: Battle) -> void:
 
 
 static func _text(game: Game, hex: Vector2i) -> String:
-	var name := str(Improve.place_of(game.map, hex).get("name", ""))
+	var name := Improve.place_name(game, hex)
 	var coords := "(%d, %d)" % [hex.x, hex.y]
 	return "%s %s" % [name, coords] if name != "" else coords

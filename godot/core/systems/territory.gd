@@ -99,7 +99,15 @@ static func transfer(game: Game, hexes: Array[Vector2i], to_id: int) -> int:
 				others.append(old_country.tag)
 		var new_country := Countries.by_id(game, to_id)
 		var new_tag: StringName = new_country.tag if new_country != null else &""
-		game.emit({"kind": "owners_changed", "hexes": changed, "tag": new_tag, "others": others})
+		var event := {"kind": "owners_changed", "hexes": changed, "tag": new_tag, "others": others}
+		var barracks: Array[Vector2i] = []  # a barracks passes with its land: the two countries' lines name it
+		for hex: Vector2i in changed:
+			var at := game.map.index_of(hex)
+			if at < game.state.barracks.size() and game.state.barracks[at] != 0:
+				barracks.append(hex)
+		if not barracks.is_empty():
+			event["barracks"] = barracks
+		game.emit(event)
 		for hex: Vector2i in changed:  # after every owner is written: a queue's men go to whoever holds their sources now
 			Recruiting.lose_unheld.call(game, hex)  # called by reference: Recruiting reads this file
 		Wars.forget_held.call(game, changed)  # by reference, as above

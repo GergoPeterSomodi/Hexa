@@ -1,16 +1,19 @@
 ## What is still to do this season, as lines for the task flag and the report's "Before" section
-## (docs/architecture/m3-build-spec.md 4.8, 5.6; docs/architecture/m4-build-spec.md 4.18). Eleven rules: an empty treasury, hunger
+## (docs/architecture/m3-build-spec.md 4.8, 5.6; docs/architecture/m4-build-spec.md 4.18). The rules: an empty treasury, hunger
 ## and a need that will run out (severity 2 or 1), winter stops works in the snow (2), a treasury that will fall (1), a
 ## full town (1) and a free work slot (1) (docs/architecture/m5-build-spec.md 4.14) and four army rules (docs/architecture/m6-build-spec.md 4.15).
 ## M7 adds three war rules (docs/architecture/m7-build-spec.md 4.18: a besieged fortress, occupied districts, the war timer; RemindersWar).
 ## M8 adds `peace_risk` (docs/architecture/m8-build-spec.md 4.14, D28): an enemy that could make peace and keep the viewer's land.
+## The recruitment queue adds two (docs/design/recruitment-queue.md 6 and 8): a queue that waits, and no place to raise at.
 ## Pure core/views/ code: reads the game (and EconomyPreview, which writes only the view cache), writes nothing.
 class_name Reminders
 extends RefCounted
 
 const RULES: Array[StringName] = [&"treasury_empty", &"hunger", &"army_hungry", &"army_stores", &"besieged",
-	&"goods_running_out", &"winter_halt", &"winter_passes", &"occupied", &"peace_risk", &"war_timer", &"treasury_falling", &"town_full",
-	&"army_idle", &"free_slot"]
+	&"goods_running_out", &"winter_halt", &"winter_passes", &"occupied", &"peace_risk", &"war_timer", &"queue_waits",
+	&"no_raising", &"treasury_falling", &"town_full", &"army_idle", &"free_slot"]
+## The words of `no_raising` (section 6, with the capital of section 4.4).
+const NO_RAISING := "You have no capital or barracks you can use: no company can be raised."
 ## The seasons `goods_running_out` looks ahead (spec 4.18).
 const WINDOW := 8
 ## Food that runs out within this many seasons is serious (severity 2).
@@ -67,6 +70,10 @@ static func _build(game: Game, tag: StringName) -> Array[Dictionary]:
 				lines.append_array(peace_risk(game, tag))
 			&"war_timer":
 				lines.append_array(RemindersWar.war_timer(game, tag))
+			&"queue_waits":
+				lines.append_array(queue_waits(game, tag))
+			&"no_raising":
+				_add(lines, no_raising(game, tag))
 			&"army_idle":
 				_add(lines, army_idle(game, tag))
 			&"free_slot":
@@ -365,6 +372,44 @@ static func army_stores(game: Game, tag: StringName) -> Dictionary:
 		"text": "Your stores cannot feed your armies: %s grain and fish for %s needed. Unfed men starve." % [
 			Words.number(stock), Words.number(need)],
 		"action": MILITARY_ACTION.duplicate(), "action_label": "Open Military",
+	}
+
+
+## One line a settlement of `tag` whose company in training waits (Recruiting.wait_of: a siege, an enemy army, no room on
+## the hex), in the order the queues began (severity 1): "The queue at Turin (5, 9) waits: under siege." The action looks
+## at the settlement.
+static func queue_waits(game: Game, tag: StringName) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if game == null or game.state == null or game.defs == null or tag == &"":
+		return out
+	var seen := {}
+	for m: Muster in Recruiting.of_country(game, tag):
+		if seen.has(m.hex):
+			continue  # the first entry of a queue is the company in training
+		seen[m.hex] = true
+		var why := LogLinesQueue.waiting_words(game, tag, m.hex, Recruiting.wait_of(game, m))
+		if why == "":
+			continue
+		var name := CapitalView.town_name(game, m.hex, false)
+		out.append({
+			"kind": &"queue_waits", "severity": 1, "hint": "", "hex": m.hex,
+			"text": "The queue %s waits: %s." % [Words.at(game, m.hex), why],
+			"action": [&"look_at", m.hex], "action_label": "Go to %s" % (name if name != "" else "(%d, %d)" % [m.hex.x, m.hex.y]),
+		})
+	return out
+
+
+## {} when it does not apply: a living country of `tag` has no place to queue a company at (Recruiting.has_usable_place:
+## its capital and every barracks are occupied, besieged or have an enemy army on them; severity 1). The action looks at
+## the capital.
+static func no_raising(game: Game, tag: StringName) -> Dictionary:
+	var country := _country(game, tag)
+	if country == null or not country.alive or Recruiting.has_usable_place(game, tag):
+		return {}
+	var link := capital_link(game, tag)
+	return {
+		"kind": &"no_raising", "severity": 1, "hint": "", "text": NO_RAISING, "hex": link["hex"],
+		"action": link["action"], "action_label": link["action_label"],
 	}
 
 

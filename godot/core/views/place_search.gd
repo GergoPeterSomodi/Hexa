@@ -90,7 +90,7 @@ static func _collect_countries(game: Game, query: String, hits: Array[Dictionary
 
 static func _collect_places(game: Game, query: String, hits: Array[Dictionary]) -> void:
 	for pl: Dictionary in game.map.places:
-		var pname := str(pl.get("name", ""))
+		var pname := Improve.entry_name(game, pl)
 		if pname.strip_edges().is_empty():
 			continue
 		var hv: Variant = pl.get("hex", Country.NO_HEX)

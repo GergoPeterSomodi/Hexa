@@ -128,7 +128,7 @@ static func held_by(game: Game, hex: Vector2i) -> Dictionary:
 
 ## "the castle of Pavia": the fortress's place name, or the coordinates when it has none.
 static func _castle_name(game: Game, fortress: Vector2i) -> String:
-	var place_name := str(Improve.place_of(game.map, fortress).get("name", ""))
+	var place_name := Improve.place_name(game, fortress)
 	if place_name.is_empty():
 		return "the castle at (%d, %d)" % [fortress.x, fortress.y]
 	return "the castle of " + place_name

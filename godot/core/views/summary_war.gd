@@ -1,5 +1,6 @@
 ## The War part of the season report (docs/architecture/m7-build-spec.md 4.17, 4.14, 4.15; M7 B19): the wars the viewer is in
-## this season (its battles, sieges, captures and losses, peaces and declarations, and a sub line of the war score), the war
+## this season (its battles, sieges, captures and losses, peaces and declarations, its capital moved and a barracks that
+## changed hands with ceded land (recruitment-queue.md 4.4 and 6), and a sub line of the war score), the war
 ## lines of "Your orders" (declared, made peace, storm, standing) and the war events of others that the viewer witnessed
 ## ("What befell"), plus the glance's War chips. SeasonSummary asks for them and puts them in the report; this file lives apart
 ## to keep that one small. The lines about the viewer's own state (sieges, the score, the chips) are read from the state, so
@@ -38,6 +39,14 @@ static func of(game: Game, tag: StringName, turn: int) -> Dictionary:
 		if EVENT_KINDS.has(str(entry.get("kind", ""))) and LogLinesWar.mine(entry, tag):
 			var line := _event_line(game, entry, tag)
 			if not line.is_empty():
+				lines.append(line)
+		elif str(entry.get("kind", "")) == "capital_moved":
+			var line := _own_line(game, entry, tag, RANK_WAR)  # told to its owner only; high, so that it is shown
+			if not line.is_empty():
+				lines.append(line)
+		elif str(entry.get("kind", "")) == "owners_changed" and entry.has("barracks"):
+			var line := _own_line(game, entry, tag, 1)
+			if not line.is_empty() and str(line["text"]).contains("barracks"):
 				lines.append(line)
 	var sieges: Array[Dictionary] = []
 	if last:
@@ -152,6 +161,16 @@ static func _event_line(game: Game, entry: Dictionary, tag: StringName) -> Dicti
 	return line
 
 
+## The log's line of an entry that is the viewer's own, as a report line of rank `rank`; {} for another's or none.
+static func _own_line(game: Game, entry: Dictionary, tag: StringName, rank: int) -> Dictionary:
+	var found := LogLines.line_of(game, entry, tag)
+	if found.is_empty() or not bool(found["mine"]):
+		return {}
+	var line := _line(str(found["text"]), _plain_tone(str(found["tone"])), rank)
+	line["hex"] = found["hex"]
+	return line
+
+
 ## "Battle of Alessandria, 1480: you won in 4 days. You lost 120 men, they 410." The men are booked (men_booked), so the
 ## section's sums are the stats' battle losses; the line opens the battle's record in the dock.
 static func _battle_line(game: Game, entry: Dictionary, tag: StringName) -> Dictionary:
@@ -248,7 +267,7 @@ static func _sieges(game: Game, tag: StringName) -> Array[Dictionary]:
 
 ## The plain name of the place of a hex ("Pavia"), without its coordinates; "(10, 9)" for a hex with no place name.
 static func plain_place(game: Game, hex: Vector2i) -> String:
-	var name := str(Improve.place_of(game.map, hex).get("name", ""))
+	var name := Improve.place_name(game, hex)
 	return name if name != "" else "(%d, %d)" % [hex.x, hex.y]
 
 

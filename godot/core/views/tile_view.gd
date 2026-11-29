@@ -89,7 +89,7 @@ static func _header(game: Game, viewer: StringName, hex: Vector2i, case_id: Stri
 	var piece: Dictionary = {} if is_sea else Improve.piece_at(game, hex)
 	var family_id := int(piece.get("family_id", ImproveRules.NONE))
 	var level := int(piece.get("level", 0))
-	var place_name := "" if is_sea else str(Improve.place_of(map, hex).get("name", ""))
+	var place_name := "" if is_sea else Improve.place_name(game, hex)
 	var owner := Territory.owner_tag(game, hex) if case_id in [&"own", &"foreign", &"unowned"] else &""
 	var title := ""
 	var subtitle := ""

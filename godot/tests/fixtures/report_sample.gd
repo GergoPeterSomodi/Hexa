@@ -88,7 +88,7 @@ static func genoa_spring() -> Dictionary:
 			_section(&"orders", "Your orders", [
 				_line("Ordered to build: vineyard near Savona (7, 12).", "plain", {"hex": Vector2i(7, 12)}),
 				_line("Ordered to march: the Army of Genoa to Savona (6, 13).", "plain", {"hex": Vector2i(6, 13)}),
-				_line("Raised 2 companies of pikemen at Genoa (8, 13) (▼ −50).", "plain", {"hex": Vector2i(8, 13)}),
+				_line("Queued 2 companies of pikemen at Genoa (8, 13) (▼ −50).", "plain", {"hex": Vector2i(8, 13)}),
 			], 3),
 			_section(&"befell", "What befell Genoa", [
 				_line("Milan began 2 works, finished 1 work, raised 1,000 men at Alessandria (7, 9) and set taxes to Low.", "plain", {

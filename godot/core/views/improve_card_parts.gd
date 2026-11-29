@@ -15,7 +15,7 @@ static func _capital(text: String) -> String:
 
 ## The named place on the hex, or "this district".
 static func named(game: Game, hex: Vector2i) -> String:
-	var name := str(Improve.place_of(game.map, hex).get("name", ""))
+	var name := Improve.place_name(game, hex)
 	return name if name != "" else "this district"
 
 
@@ -279,7 +279,8 @@ static func _nearest_place(game: Game, hex: Vector2i) -> String:
 			if distance < 1 or distance >= best_distance or not game.map.has(at):
 				continue
 			var place := Improve.place_of(game.map, at)
-			if str(place.get("name", "")) != "" and int(place.get("level", 0)) >= 1:
-				best = "%s (%d, %d) %d hex%s away" % [str(place["name"]), at.x, at.y, distance, "" if distance == 1 else "es"]
+			var named := Improve.entry_name(game, place)
+			if named != "" and int(place.get("level", 0)) >= 1:
+				best = "%s (%d, %d) %d hex%s away" % [named, at.x, at.y, distance, "" if distance == 1 else "es"]
 				best_distance = distance
 	return best

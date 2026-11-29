@@ -1,7 +1,8 @@
 # Recruitment queue, barracks and unit looks (issues 463 and 433)
 
-**Status: draft, being built. The owner's answers of 2026-11-26 to 2026-11-29 are recorded. Tasks RQ0 to RQ9 are built
-on the `recruitment` branch (sections 4.4 and 5.3 say how RQ8b and RQ9 settled what this page left open); RQ10 to RQ12 and part 2 are not.** Grounded in the Godot code on master.
+**Status: draft, being built. The owner's answers of 2026-11-26 to 2026-11-29 are recorded. Tasks RQ0 to RQ10 are built
+on the `recruitment` branch (sections 4.4, 5.3 and 6 say how RQ8b, RQ9 and RQ10 settled what this page left open); RQ11,
+RQ12 and part 2 are not.** Grounded in the Godot code on master.
 
 The feature has two parts, designed here together:
 
@@ -406,6 +407,36 @@ another country may depend on your queue (a "twin" test: two games differing onl
 - Statistics, no new series: men raised counts in the season a company is ready; spending in the season it is queued;
   refunds on withdrawal; men under arms exclude queued men. The "no men appear or vanish" test counts the queue as a third
   place. The ledger forecast does not count the upkeep of queued companies in this version.
+
+**As built (task RQ10).** Where the lists above left a choice open, the build took these (page's choice):
+
+- **The log** (the owner alone; `LogLinesQueue`): "You queued 2 companies of pikemen at Turin (5, 9): −50 ducats, −2 iron,
+  1,000 men." · "You withdrew 1 company of pikemen at Turin (5, 9): +25 ducats, +1 iron, 500 men go home." · "1 company
+  of pikemen ready at Turin (5, 9)." · "Vercelli's queue was lost: 3 companies, 75 ducats, 3 iron; 1,500 men went home."
+  (men no hex could take: "...; 1,300 men went home, 200 were lost."). Queued and withdrawn are Money lines; a ready
+  company and a lost queue move no money. Only a lost queue puts up a notice card. The three queue events are now in the
+  chronicle, with their country as the only witness.
+- **The report.** Your orders: "Queued 3 companies of pikemen at Turin (5, 9) (▼ −75)." and "Withdrew 1 company of pikemen
+  at Turin (5, 9) (▲ +25).", one line a settlement and kind. Armies: a ready line a settlement and kind, which selects the
+  army (or looks at the settlement when the army is gone), and the lost queue's line. Treasury: "Queued: 3 companies at
+  ..." and "Withdrawn: 1 company at ..."; in a season with a withdrawal the goods' refunds read "given back". War: the
+  owner's "Your capital moved to ..." line, and a ceded barracks. The study's ledger reads "Queued, ...", and its history
+  lists queued and withdrawn companies among the season's spending.
+- **A barracks that changes hands** is named to the taker and the loser only: "..., with its barracks", or "; with the
+  barracks at Asti (8, 10)" where several districts move at once. `district_captured` and `owners_changed` carry it.
+- **Reminders** (severity 1): "The queue at Turin (5, 9) waits: under siege." (or "an enemy army is here", "no room (8 of
+  8)"), one a waiting queue; and "You have no capital or barracks you can use: no company can be raised." (the words of
+  the line above, with the capital of section 4.4), when every raising place is occupied, besieged or has an enemy army on
+  it. Money, men and a full queue do not count.
+- **The fog.** A barracks work of another country is no land fact: its begun, finished and cancelled events carry
+  witnesses, so the log, the report, the History page and the map's ribbons tell it only to a country that saw the tile
+  when it happened. Twin tests cover it and the foreign queue. A known country's income in the report's Standing section
+  is public (an earlier rule), a barracks' upkeep included.
+- **Names.** The 13 villages the map leaves unnamed (Besançon, Brignoles, Fréjus and others) take the name the scenario's
+  town seed notes (`Improve.place_name`, which everything that names a place asks). No data, digest or save format
+  changed; army, battle and siege names of new events use them. A town seed's note is therefore the town's name.
+- **Statistics** needed no change: men raised count when ready, spending when queued, a withdrawal gives it back.
+- **Left as it was.** Another country's work line still reads coordinates ("Milan finished a vineyard at (9, 11).").
 
 ## 7. The computer countries
 

@@ -298,7 +298,7 @@ static func _title(game: Game, hex: Vector2i, action: StringName, target: Dictio
 	if not bool(target["valid"]):
 		return ""
 	var label := _label_of(game, action, target)
-	var name := str(Improve.place_of(game.map, hex).get("name", ""))
+	var name := Improve.place_name(game, hex)
 	if name != "" and action != Works.BUILD:
 		return "%s, %s" % [name, label]
 	return _capital(label)
