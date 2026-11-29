@@ -109,8 +109,9 @@ static func title_of(map: MapData, hex: Vector2i) -> String:
 	return "Hex (%d, %d)" % [hex.x, hex.y]
 
 
-## Subtitle of a hex for its hover card: "(c, r) · Land" (with capital, port, pass tags) or "(c, r) · Sea".
-static func subtitle_of(map: MapData, hex: Vector2i) -> String:
+## Subtitle of a hex for its hover card: "(c, r) · Land" (with capital, port, pass tags) or "(c, r) · Sea". The capital tag
+## is `capital` when given (a game: the current capital as the viewer knows it, CapitalView.shows_seat), else the map's own.
+static func subtitle_of(map: MapData, hex: Vector2i, capital: Variant = null) -> String:
 	if map == null or not map.has(hex):
 		return ""
 	var parts := PackedStringArray(["(%d, %d)" % [hex.x, hex.y]])
@@ -119,7 +120,7 @@ static func subtitle_of(map: MapData, hex: Vector2i) -> String:
 		return " · ".join(parts)
 	parts.append("Land")
 	var place := Improve.place_of(map, hex)
-	if bool(place.get("capital", false)):
+	if bool(capital) if capital is bool else bool(place.get("capital", false)):
 		parts.append("capital")
 	if bool(place.get("port", false)):
 		parts.append("port")
@@ -266,7 +267,7 @@ static func of(game: Game, hex: Vector2i) -> Dictionary:
 	return {
 		"hex": hex,
 		"title": title_of(map, hex),
-		"subtitle": subtitle_of(map, hex),
+		"subtitle": subtitle_of(map, hex, CapitalView.shows_seat(game, game.player, hex) if game.has_countries() else null),
 		"is_land": is_land,
 		"cover": cover,
 		"height_m": height_m,

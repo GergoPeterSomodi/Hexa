@@ -177,7 +177,7 @@ func test_with_no_barracks_the_rows_are_off_and_one_stop_line_says_why() -> void
 	_no_barracks()
 	var tab := _tab(_hex)
 	var rows: Array[CompanyRow] = tab.company_rows()
-	var want := "no barracks at %s: companies are raised where a barracks stands" % Military.hex_text(_g, _hex)
+	var want := "no barracks at %s: companies are raised at your capital or where a barracks stands" % Military.hex_text(_g, _hex)
 	var off := rows.filter(func(r: CompanyRow) -> bool: return r.hammer().disabled and r.hammer().tooltip_text == want)
 	assert_eq([rows.size(), off.size()], [4, 4])
 	assert_eq(_count_text(tab, "No barracks here: build one in the Town tab"), 1)
@@ -215,7 +215,7 @@ func test_your_land_with_no_settlement_dims_the_tab_with_the_barracks_words() ->
 			wild = hex
 			break
 	assert_ne(wild, ArmyFixture.NO_HEX, "precondition")
-	assert_eq(TAB.dimmed(TileView.of(_g, TAG, wild)), "Companies are raised at a barracks")
+	assert_eq(TAB.dimmed(TileView.of(_g, TAG, wild)), "Companies are raised at your capital or a barracks")
 
 
 func test_arms_banner_is_absent_until_the_model_has_arms() -> void:

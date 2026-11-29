@@ -89,7 +89,7 @@ func test_incremental_owners_changed_updates_only_changed_countries() -> void:
 func test_capitals_from_game_in_map_labels_for_1480() -> void:
 	var game := _scenario_game()
 	var caps := MapLabels.capitals_from(game)
-	assert_eq(caps.size(), 10, "north_italy_1480 has 10 playable capitals")
+	assert_eq(caps.size(), 13, "north_italy_1480 has 13 capitals on the map: the outside powers' too (RQ8b)")
 	assert_true(caps.has(Vector2i(8, 13)), "Genoa is a game capital")
 	assert_true(caps.has(Vector2i(18, 7)), "Venice is a game capital")
 	assert_true(caps.has(Vector2i(12, 15)), "Lucca is a game capital")

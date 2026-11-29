@@ -223,13 +223,24 @@ static func usable_barracks(game: Game, tag: StringName) -> Array[Vector2i]:
 	return out
 
 
+## The seat's own unoccupied settlements that raise companies (4.4, decision 26): its current capital and its usable
+## barracks, hex index order; a besieged one counts, as in usable_barracks.
+static func raising_places(game: Game, tag: StringName) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for hex: Vector2i in settlements(game, tag):
+		if owner_of(game, hex) == tag and Recruiting.raises_here(game, hex):
+			out.append(hex)
+	return out
+
+
 ## The barracks the seat is building on its own unoccupied land, one halted by a siege or the winter too. A work on
-## occupied land counts no more than a finished barracks there does: it must not hold back a new one.
+## occupied land counts no more than a finished barracks there does: it must not hold back a new one. A work on a hex that
+## raises already (the capital moved onto it, 4.4) is not counted again: raising_places counts that hex once.
 static func barracks_under_way(game: Game, tag: StringName) -> int:
 	var n := 0
 	for w: Work in game.state.works:
 		var held := owner_of(game, w.hex) == tag and controller_of(game, w.hex) == tag
-		if held and w.tag == tag and w.action == Works.BARRACKS:
+		if held and w.tag == tag and w.action == Works.BARRACKS and not Recruiting.raises_here(game, w.hex):
 			n += 1
 	return n
 
@@ -272,12 +283,13 @@ static func queued(game: Game, tag: StringName) -> Dictionary:
 	return out
 
 
-## Whether the seat queues at its settlement `hex` now (section 7, "Using the queue"): a barracks there, fewer than `depth`
+## Whether the seat queues at its settlement `hex` now (section 7, "Using the queue"): a raising place (its capital or a
+## barracks, 4.4), fewer than `depth`
 ## of its companies queued, the queue not waiting (a siege, an enemy army, the settlement not its own: usable_barracks counts
 ## a besieged barracks, this does not), and fewer than the stack limit of its companies on the hex (a ready company would
 ## wait there).
 static func may_queue(game: Game, tag: StringName, hex: Vector2i, depth: int) -> bool:
-	if not Recruiting.has_barracks(game, hex) or Recruiting.queue_at(game, tag, hex).size() >= depth:
+	if owner_of(game, hex) != tag or not Recruiting.raises_here(game, hex) or Recruiting.queue_at(game, tag, hex).size() >= depth:
 		return false
 	if Recruiting.halt_of(game, tag, hex) != Recruiting.WAIT_NONE:
 		return false
@@ -400,12 +412,18 @@ static func fortress_level(game: Game, hex: Vector2i) -> int:
 	return Occupation.fortress_level(game, hex)
 
 
-## The capital's hex, Army.NO_HEX when the country's capital is off the map.
+## The seat's own current capital (recruitment-queue.md 4.4: it moves when taken), Army.NO_HEX when it has none.
 static func capital_of(game: Game, tag: StringName) -> Vector2i:
 	var c := Countries.by_tag(game, tag)
 	if c == null or c.capital == Country.NO_HEX or not game.map.is_land(c.capital):
 		return Army.NO_HEX
 	return c.capital
+
+
+## Another country's capital as the seat knows it (CapitalView.known, the fog of 4.4): the current one on land the seat has
+## discovered, else the scenario's where the seat has not discovered that, else Army.NO_HEX.
+static func known_capital(game: Game, tag: StringName, other: StringName) -> Vector2i:
+	return CapitalView.known(game, tag, other)
 
 
 ## The hex indices the country owns, ascending.

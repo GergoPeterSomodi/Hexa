@@ -185,7 +185,11 @@ func test_row_the_place_a_settlement_none_there_a_town_or_larger() -> void:
 			wild = g.map.hex_of(i)
 			break
 	assert_eq(_why(g, wild), "no settlement here: a barracks is built in one")
-	assert_eq(_why(g, Countries.by_tag(g, MLO).capital), "a barracks stands here already")
+	assert_true(g.dev_barracks(_town))
+	assert_eq(_why(g, _town), "a barracks stands here already")
+	assert_eq(_why(g, Countries.by_tag(g, MLO).capital),
+		"Milan (9, 9) is your capital: companies are raised there without a barracks", "the capital raises already (4.4)")
+	g.state.barracks[g.map.index_of(_town)] = 0  # a test's state: the town bare again
 	var i := g.map.index_of(_town)
 	var got: Array[String] = []
 	for level: int in [1, 2]:
@@ -194,8 +198,8 @@ func test_row_the_place_a_settlement_none_there_a_town_or_larger() -> void:
 	assert_eq(got, ["a barracks is built in a town or larger", "a barracks is built in a town or larger"] as Array[String],
 		"a hamlet and a village")
 	var swiss := EconomyFixture.game(&"SWI")
-	assert_eq(_why(swiss, Vector2i(5, 0), &"SWI"), "a barracks stands here already",
-		"Bern, a village, has one: that comes before the level")
+	assert_eq(_why(swiss, Vector2i(5, 0), &"SWI"), "Bern (5, 0) is your capital: companies are raised there without a barracks",
+		"Bern, a village, is the capital: that comes before the level")
 
 
 func test_row_a_free_work_slot() -> void:
@@ -422,7 +426,8 @@ func test_the_pair_rules_do_not_read_a_barracks_work() -> void:
 
 func test_a_barracks_stands_through_capture_and_release() -> void:
 	var g := _game()
-	var capital := Countries.by_tag(g, MLO).capital
+	var capital := _town  # a town with a barracks (none stands at the start, decision 30)
+	assert_true(g.dev_barracks(capital))
 	var town_upkeep := _upkeep_at(g, capital)
 	Occupation.capture(g, capital, SAV, &"walk", {})
 	assert_true(Recruiting.has_barracks(g, capital), "taken by force: it stands")
@@ -492,11 +497,17 @@ func test_a_barracks_adds_one_ducat_to_the_settlements_upkeep() -> void:
 	assert_eq(_land_upkeep(g, MLO), [land[0] + 1, land[1] + 1] as Array[int], "and the season's profile")
 
 
-func test_the_thirteen_start_barracks_cost_thirteen_ducats_a_season() -> void:
+## No barracks stands at the start (decision 30); one put on a settlement of every country costs its country 1 ducat a season.
+func test_a_barracks_a_country_costs_one_ducat_a_season_each() -> void:
 	var with := EconomyFixture.game(MLO)
 	var without := EconomyFixture.game(MLO)
-	without.state.barracks.fill(0)
-	without.districts.clear()
+	for c: Country in with.countries:
+		for i: int in Territory.districts(with, c.id):
+			var hex := with.map.hex_of(i)
+			if int(with.state.main_use[i]) == ImproveRules.SETTLEMENT:
+				Recruiting.put(with, hex)  # a test's state, like the start barracks the scenario no longer lists
+				break
+	with.districts.clear()
 	var got: Array = []
 	var want: Array = []
 	for c: Country in with.countries:
@@ -514,11 +525,11 @@ func test_the_thirteen_start_barracks_cost_thirteen_ducats_a_season() -> void:
 func test_occupied_and_besieged_land_pays_no_barracks_upkeep() -> void:
 	var g := _game()
 	var capital := Countries.by_tag(g, MLO).capital
+	assert_true(g.dev_barracks(capital))  # the developer's door puts one even on the capital
 	for war_kind: String in ["occupied", "besieged"]:
 		var with := _game()
 		var without := _game()
-		without.state.barracks[without.map.index_of(capital)] = 0
-		without.districts.clear()
+		assert_true(with.dev_barracks(capital))
 		for game: Game in [with, without]:
 			if war_kind == "occupied":
 				Occupation.capture(game, capital, SAV, &"walk", {})

@@ -363,7 +363,7 @@ static func _attack(game: Game, brief: AiBrief, army: Army, seen: Array[Dictiona
 
 ## besiege: an enemy-held fortress within `target_range` with a garrison to take, laid siege by no other army of the seat, that
 ## the forecast (against the garrison it may take it to be) says falls in 1 to `siege_max` seasons (2 more with guns) and
-## before the war's timer less 2; the enemy's capital 100 better.
+## before the war's timer less 2; the enemy's capital (as the seat knows it: AiKnow.known_capital) 100 better.
 static func _besiege(game: Game, brief: AiBrief, army: Army, enemies: Array[StringName], seen: Array[Dictionary],
 		out: Array[Dictionary]) -> void:
 	var guns := AiKnow.guns_of(game, army)
@@ -383,7 +383,7 @@ static func _besiege(game: Game, brief: AiBrief, army: Army, enemies: Array[Stri
 			if seasons < 1 or seasons > longest or age + seasons >= game.defs.war.war_timer_seasons - 2:
 				continue
 			var score := 650 - 25 * seasons - 10 * d
-			if AiKnow.capital_of(game, enemy) == hex:
+			if AiKnow.known_capital(game, brief.tag, enemy) == hex:
 				score += 100
 			_aim(out, BESIEGE, hex, score)
 

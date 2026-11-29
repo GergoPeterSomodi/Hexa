@@ -102,6 +102,14 @@ func _add_at_war() -> void:
 	add_child(chip)
 	chip.set_delta(int(_card.get("score", 0)), "", "score")
 	add_child(PanelKit.label(_held_text(), &"TableRow"))
+	var note := str(_card.get("capital_note", ""))
+	if note != "":
+		# The capital term (recruitment-queue.md 4.4) on its own line, wrapped: it never widens the dock.
+		var line := PanelKit.label("%s." % LogLines.capital(note), &"TableRow")
+		line.name = &"CapitalNote"
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.custom_minimum_size = Vector2.ZERO
+		add_child(line)
 	var row := _button_row()
 	for item: Variant in _card.get("peace", []) as Array:
 		var option := item as Dictionary
@@ -138,6 +146,11 @@ func _add_own() -> void:
 func _held_text() -> String:
 	return "You hold %s of their districts; they hold %s of yours." % [_count_words(int(_card.get("held_theirs", 0))),
 		_count_words(int(_card.get("held_yours", 0)))]
+
+
+## The capital term's line under the held line, or null when the term does not count (for tests).
+func capital_note_label() -> Label:
+	return find_child("CapitalNote", false, false) as Label
 
 
 func _count_words(n: int) -> String:

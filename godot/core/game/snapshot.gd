@@ -273,6 +273,9 @@ static func _build(body: Dictionary, meta: Dictionary, map: MapData, defs: GameD
 	# M7 (4.3, 4.4): the occupation and the garrisons are checked against the countries and the wars just restored.
 	if not _occupation_ok(game):
 		return {"problem": "body"}
+	# RQ8b (recruitment-queue.md 4.4): every capital where the rules leave it, once the owners and the occupiers are in.
+	if not bool(Capitals.load_ok.call(game)):
+		return {"problem": "body"}
 	Sight.refresh.call(game)  # the army part of the sight; explored is never written on a load (5.0 R4)
 	return {"game": game}
 

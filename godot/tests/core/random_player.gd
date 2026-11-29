@@ -192,8 +192,9 @@ static func _raise_args(game: Game, tag: StringName, luck: Rng) -> Dictionary:
 	return {"hex": hex, "kind": luck.randi_range(0, kinds - 1), "count": luck.randi_range(1, 4), "tag": tag}
 
 
-## Four drawn hexes in five become one of the country's barracks (RQ8: nothing is raised elsewhere), chosen by the drawn hex
-## itself, so no more luck is drawn than before; the fifth, and every hex of a country with none, stays as drawn.
+## Four drawn hexes in five become one of the country's raising places, its capital or a barracks (RQ8, RQ8b: nothing is
+## raised elsewhere), chosen by the drawn hex itself, so no more luck is drawn than before; the fifth, and every hex of a
+## country with none, stays as drawn.
 static func _mostly_a_barracks(game: Game, tag: StringName, drawn: Vector2i) -> Vector2i:
 	var c := Countries.by_tag(game, tag)
 	var index := game.map.index_of(drawn)
@@ -201,7 +202,7 @@ static func _mostly_a_barracks(game: Game, tag: StringName, drawn: Vector2i) -> 
 		return drawn
 	var held: Array[Vector2i] = []
 	for i: int in Territory.districts(game, c.id):
-		if game.state.barracks[i] != 0:
+		if Recruiting.raises_here(game, game.map.hex_of(i)):
 			held.append(game.map.hex_of(i))
 	return drawn if held.is_empty() else held[posmod(index, held.size())]
 

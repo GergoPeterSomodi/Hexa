@@ -27,8 +27,8 @@ const NO_HEX := Vector2i(-1, -1)
 @export var tempers: Array[StringName] = []
 ## Companies the scenario starts with: {tag: StringName, hex: Vector2i, kind: int, count: int} (M8 spec 5.1). 1480: none.
 @export var start_armies: Array[Dictionary] = []
-## The settlements that start with a barracks, whatever their size (recruitment-queue.md 4.1, decisions 17 and 18). Kept by
-## hand; build_scenario.gd leaves it. None listed: every capital on the map has one (Recruiting.setup).
+## The settlements that start with a barracks, whatever their size: for made-up test scenarios only. Kept by hand;
+## build_scenario.gd leaves it. 1480 lists none (recruitment-queue.md 4.4, decision 30: the capital raises without one).
 @export var barracks: Array[Vector2i] = []
 ## Regions of the discovery set (fog spec R5): index 0 is the first region; byte value k + 1 in `region` means regions[k].
 @export var regions: Array[StringName] = []

@@ -1,24 +1,8 @@
-## The barracks as data and state (docs/design/recruitment-queue.md sections 3, 4.1, 5.2 and 6; task RQ1): the numbers of
-## decision 20, the 13 barracks of 1480, a scenario that lists none, the developer's barracks, its replay, save and load
-## byte-equal and damaged bodies refused.
+## The barracks as data and state (docs/design/recruitment-queue.md sections 3, 4.1, 4.4, 5.2 and 6; tasks RQ1, RQ8b): the
+## numbers of decision 20, no barracks in 1480 (decision 30), a test scenario's listed ones, the developer's barracks, its
+## replay, save and load byte-equal and damaged bodies refused.
 extends GutTest
 
-## Section 3, in the countries' order: [tag, settlement, hex, the settlement's level at the start].
-const START: Array = [
-	[&"FRA", "Fréjus", Vector2i(1, 17), 2],
-	[&"AUS", "Bolzano", Vector2i(15, 3), 3],
-	[&"SWI", "Bern", Vector2i(5, 0), 2],
-	[&"SAV", "Turin", Vector2i(5, 9), 3],
-	[&"MLO", "Milan", Vector2i(9, 9), 5],
-	[&"VEN", "Venice", Vector2i(18, 7), 5],
-	[&"GEN", "Genoa", Vector2i(8, 13), 4],
-	[&"TUS", "Florence", Vector2i(15, 15), 4],
-	[&"PAP", "Bologna", Vector2i(16, 12), 4],
-	[&"MAN", "Mantua", Vector2i(14, 10), 3],
-	[&"FER", "Ferrara", Vector2i(16, 10), 4],
-	[&"SIE", "Siena", Vector2i(16, 16), 2],
-	[&"LUC", "Lucca", Vector2i(12, 15), 2],
-]
 const INFO := {"build": "0.3.0", "name": "Barracks", "saved_unix": 1700000000, "play_seconds": 5}
 
 var _dirs: Array[String] = []
@@ -70,11 +54,6 @@ func _in_index_order(game: Game, hexes: Array[Vector2i]) -> Array[Vector2i]:
 	return out
 
 
-func _start_hexes() -> Array[Vector2i]:
-	var out: Array[Vector2i] = []
-	for row: Array in START:
-		out.append(row[2] as Vector2i)
-	return out
 
 
 # ----- the numbers ----------------------------------------------------------------------------------------------------
@@ -115,33 +94,24 @@ func test_p_a_missing_or_damaged_barracks_def_is_refused() -> void:
 # ----- the start ------------------------------------------------------------------------------------------------------
 
 
-func test_a_new_1480_game_has_13_barracks_at_the_hexes_of_section_3() -> void:
+## Decision 30: no free starting barracks; the capitals raise without one (4.4).
+func test_a_new_1480_game_has_no_barracks() -> void:
 	var g := EconomyFixture.game()
-	assert_eq(g.scenario.barracks, _start_hexes(), "the scenario lists them, in the countries' order")
+	assert_eq(g.scenario.barracks, [] as Array[Vector2i], "the scenario lists none")
 	assert_eq(g.scenario.validate(g.map, g.defs, false), [] as Array[String])
-	assert_eq(_held(g), _in_index_order(g, _start_hexes()), "13 barracks and no other")
-	var got: Array = []
-	var want: Array = []
-	for row: Array in START:
-		var hex: Vector2i = row[2]
-		var i := g.map.index_of(hex)
-		got.append([Territory.owner_tag(g, hex), int(g.state.main_use[i]), int(g.state.level[i]),
-			Recruiting.has_barracks(g, hex)])
-		want.append([row[0], ImproveRules.SETTLEMENT, row[3], true])
-	assert_eq(got, want, "one a country, on its own settlement; villages too (decisions 17 and 18)")
-	assert_eq(_free_settlements(g).size(), 71 - 13, "the other settlements have none")
+	assert_eq(_held(g), [] as Array[Vector2i])
+	assert_eq(_free_settlements(g).size(), 71, "no settlement has one")
 
 
-func test_another_seed_has_the_same_barracks() -> void:
+func test_another_seed_has_none_either() -> void:
 	var g := EconomyFixture.game(&"", false, true, 7)
-	assert_eq(_held(g), _in_index_order(g, _start_hexes()))
+	assert_eq(_held(g), [] as Array[Vector2i])
 
 
-func test_a_scenario_that_lists_none_gives_each_capital_on_the_map_one() -> void:
+func test_a_scenario_that_lists_none_gives_none() -> void:
 	var g := ScenarioFixture.game()
 	assert_true(g.scenario.barracks.is_empty())
-	assert_eq(_held(g), [ScenarioFixture.ALPHA_CAPITAL, ScenarioFixture.BETA_CAPITAL] as Array[Vector2i],
-		"the third country's capital is off the map")
+	assert_eq(_held(g), [] as Array[Vector2i], "no capital gets one")
 
 
 func test_a_listed_barracks_replaces_the_capitals() -> void:
@@ -195,6 +165,7 @@ func test_the_scenario_builder_keeps_the_barracks_list() -> void:
 
 func test_the_map_state_copies_digests_and_reads_the_barracks() -> void:
 	var g := ScenarioFixture.game()
+	assert_true(g.dev_barracks(ScenarioFixture.ALPHA_CAPITAL))
 	var s := g.state
 	var d := s.to_dict()
 	assert_eq(d["schema"], "hexa-godot/map-state/6")
@@ -251,7 +222,7 @@ func test_dev_barracks_puts_one_logs_it_and_moves_the_digest() -> void:
 	var version := g.version
 	assert_true(g.dev_barracks(village))
 	assert_true(Recruiting.has_barracks(g, village))
-	assert_eq(_held(g).size(), 14)
+	assert_eq(_held(g).size(), 1)
 	assert_eq(g.action_log.back(), {"turn": g.turn, "action": "dev_barracks", "args": {"hex": village}})
 	assert_eq(g.version, version + 1)
 	assert_ne(g.digest(), before)
@@ -259,11 +230,13 @@ func test_dev_barracks_puts_one_logs_it_and_moves_the_digest() -> void:
 
 func test_dev_barracks_changes_nothing_when_refused() -> void:
 	var g := EconomyFixture.game(&"GEN")
+	var standing := _free_settlements(g)[0]
+	assert_true(g.dev_barracks(standing))
 	var before := g.digest()
 	var records := g.action_log.size()
 	var version := g.version
 	var accepted: Array[Vector2i] = []
-	for hex: Vector2i in [_start_hexes()[0], _bare_hex(g, true), _bare_hex(g, false), ScenarioDef.NO_HEX,
+	for hex: Vector2i in [standing, _bare_hex(g, true), _bare_hex(g, false), ScenarioDef.NO_HEX,
 			Vector2i(999, 999)]:
 		if g.dev_barracks(hex):
 			accepted.append(hex)
@@ -325,7 +298,7 @@ func test_save_load_save_is_byte_equal_with_barracks() -> void:
 	assert_eq(r["problem"], "")
 	var back := r["game"] as Game
 	assert_eq(_held(back), _held(g))
-	assert_eq(_held(back).size(), 15)
+	assert_eq(_held(back).size(), 2)
 	assert_eq(back.digest(), g.digest())
 	var dir_b := _dir()
 	assert_eq(SaveFile.write(back, "2", INFO, {}, dir_b), "")
@@ -340,7 +313,7 @@ func test_p_a_damaged_barracks_body_is_refused_and_the_game_in_hand_is_untouched
 	assert_eq(Snapshot.restore(bytes_to_var(bytes) as Dictionary, g.map, g.defs)["problem"], "", "the sound body loads")
 	var cases := {"missing": null, "a number": 3, "not base64": "!!!!", "empty": "",
 		"the wrong size": Marshalls.raw_to_base64(PackedByteArray([1, 0, 1])),
-		"a 2": _with_byte(g, _start_hexes()[0], 2), "at sea": _with_byte(g, _bare_hex(g, false), 1),
+		"a 2": _with_byte(g, Vector2i(9, 9), 2), "at sea": _with_byte(g, _bare_hex(g, false), 1),
 		"on land with no settlement": _with_byte(g, _bare_hex(g, true), 1)}
 	var wrong: Array[String] = []
 	for label: String in cases:

@@ -63,10 +63,11 @@ func test_choose_check_every_table_row_and_choose_action() -> void:
 	assert_false(bool(empty_tag["ok"]))
 	assert_eq(str(empty_tag["reason"]), "no country ")
 
-	# 4. Capital off the map -> "%s cannot be played here: its capital, %s, is off this map".
+	# 4. No capital (its capital off the map and no settlement here to take its place, recruitment-queue.md 4.4) ->
+	# "%s cannot be played here: it holds no settlement on this map".
 	var off_map := g.check("choose_country", {"tag": &"OUT"})
 	assert_false(bool(off_map["ok"]))
-	assert_eq(str(off_map["reason"]), "Outland cannot be played here: its capital, Farburg, is off this map")
+	assert_eq(str(off_map["reason"]), "Outland cannot be played here: it holds no settlement on this map")
 
 	# 5. Not alive -> "%s is no more".
 	g.countries[1].alive = false

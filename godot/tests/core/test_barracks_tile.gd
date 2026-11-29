@@ -181,6 +181,7 @@ func test_under_way_it_is_the_barracks_tile_with_its_seasons() -> void:
 
 func test_standing_it_works_on_a_town_and_on_a_village() -> void:
 	var g := _game()
+	assert_true(g.dev_barracks(MILAN))  # none stands at the start (decision 30): the developer's
 	var row := _row(g, MILAN)
 	assert_eq([row["id"], row["name"], row["option"], row["level"]], ["built:barracks", "Barracks", {}, 0])
 	assert_eq(_facts(row), [&"built", "working", &"good", false])
@@ -273,6 +274,7 @@ func test_the_hover_card_of_an_offer_has_the_price_the_upkeep_and_no_gain() -> v
 
 func test_the_hover_card_of_a_standing_and_of_a_building_one() -> void:
 	var g := _game()
+	assert_true(g.dev_barracks(MILAN))  # none stands at the start (decision 30): the developer's
 	var standing := BuildingCard.of(g, MLO, MILAN, BarracksView.option())
 	assert_eq([standing["heading"], standing["title"]], ["Barracks", "Barracks in Milan"])
 	assert_eq(_texts(standing), [BarracksView.about(g), "Upkeep a year: −4 ducats"] as Array[String])

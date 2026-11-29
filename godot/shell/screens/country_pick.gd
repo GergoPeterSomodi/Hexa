@@ -238,10 +238,9 @@ func _fill_outside(outside: Array[Dictionary]) -> void:
 		_outside_box.add_child(line)
 
 
+## Why a country cannot be chosen (CountryCard's play_reason: it holds no settlement here, or it is no more). Every country
+## with a settlement has a capital on the map and can be chosen (recruitment-queue.md 4.4, decision 27).
 func _outside_line(card: Dictionary) -> String:
-	var capital: Dictionary = card["capital"]
-	if bool(capital["off_map"]):
-		return "%s: %s is off this map" % [str(card["name"]), str(capital["name"])]
 	return str(card["play_reason"])
 
 

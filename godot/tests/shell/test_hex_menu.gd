@@ -243,3 +243,12 @@ func test_key_o_with_no_army_opens_the_menu_at_the_selected_hex() -> void:
 	_scene.map_input().command_key_requested.emit()
 	assert_true(_menu().visible, "O opens the menu at the selected hex")
 	assert_ne(_label_of(&"raise_tab"), "")
+
+
+## RQ8b: the capital raises without a barracks, so its "Raise companies..." item is enabled with none there (4.4).
+func test_the_capital_offers_raise_with_no_barracks() -> void:
+	var capital := Countries.by_tag(_g, TAG).capital
+	assert_false(Recruiting.has_barracks(_g, capital), "precondition: no barracks on the capital")
+	assert_true(_menu().open_for(capital, Vector2(10, 10)))
+	var raise := _menu().entries().filter(func(e: Dictionary) -> bool: return StringName(e["action"][0]) == &"raise_tab")
+	assert_eq(raise.map(func(e: Dictionary) -> bool: return bool(e["enabled"])), [true])

@@ -295,8 +295,8 @@ func test_the_pins_of_4_13() -> void:
 	assert_eq(Chronicle.NOTABLE, ["work_started", "work_finished", "work_cancelled", "owners_changed", "country_chosen",
 		"goods_short", "tax_set", "town_grew", "district_declined", "army_raised", "army_disbanded", "march_halted",
 		"army_starved", "unit_lost", "war_declared", "peace_made", "battle_ended", "siege_started", "siege_lifted",
-		"district_captured"] as Array[String])
-	assert_eq(Chronicle.NOTABLE.size(), 20, "twenty notable kinds (M7 adds six, 4.14)")
+		"district_captured", "capital_moved"] as Array[String])
+	assert_eq(Chronicle.NOTABLE.size(), 21, "twenty-one notable kinds (M7 adds six, 4.14; RQ8b the capital's move)")
 	assert_eq(Chronicle.KEEP, 3000)
 	assert_eq(Stats.RING, 40)
 	assert_eq([Stats.MADE, Stats.USED, Stats.STOCK], [0, 1, 2])
@@ -309,13 +309,14 @@ func test_events_gain_the_army_signals_of_m6() -> void:
 		names.append(str(sig["name"]))
 	names.sort()
 	var want: Array[String] = ["army_changed", "army_cleared", "army_disbanded", "army_raised", "army_selected", "army_starved",
-		"battle_ended", "battle_fought", "battle_joined", "battle_mark_clicked", "battle_started", "chronicled", "controllers_changed",
+		"battle_ended", "battle_fought", "battle_joined", "battle_mark_clicked", "battle_started", "capital_moved", "chronicled",
+		"controllers_changed",
 		"country_chosen", "district_captured", "district_declined", "game_ended", "game_started", "goods_short", "hex_changed",
 		"map_parchment", "march_halted", "owners_changed", "peace_made", "queue_changed", "season_ended", "siege_lifted", "siege_progress",
 		"siege_started",
 		"tax_set", "town_grew", "unit_lost", "unit_moved", "war_declared", "work_cancelled", "work_finished", "work_started"]
 	assert_eq(names, want)
-	assert_eq(want.size(), 37, "the M6 list, the eleven war signals of 5.5, battle_mark_clicked, map_parchment and the queue's (RQ6)")
+	assert_eq(want.size(), 38, "the M6 list, the eleven war signals of 5.5, battle_mark_clicked, map_parchment, the queue's (RQ6) and the capital's (RQ8b)")
 
 
 func test_the_save_body_and_the_digest_are_unchanged() -> void:

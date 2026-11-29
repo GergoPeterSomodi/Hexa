@@ -4,7 +4,6 @@ extends GutTest
 const PANEL := "res://shell/panels/country_panel.tscn"
 const SCENARIO := "north_italy_1480"
 const GENOA_FOCUS := Vector2i(8, 13)
-const FRANCE_REASON := "France cannot be played here: its capital, Paris, is off this map"
 
 var _panel: CountryPanel = null
 
@@ -83,17 +82,16 @@ func test_milan_has_twenty_towns_and_the_relation_follows_the_player() -> void:
 	assert_eq(_panel.relation_text(), "your country")
 
 
-func test_france_is_an_outside_power_and_its_play_button_shows_the_reason() -> void:
+## France, an outside power, has its largest settlement for a capital (recruitment-queue.md 4.4): a link to it, and it plays.
+func test_france_is_an_outside_power_with_a_capital_link_and_plays() -> void:
 	_panel.show_country(&"FRA", true)
 	assert_eq(_panel.relation_text(), "outside power")
-	assert_eq(_value_of("Capital"), "Paris, off this map")
-	assert_null(_panel.capital_button(), "no capital link off the map")
+	assert_not_null(_panel.capital_button(), "a link to its capital at (1, 0)")
 	assert_false(_panel.show_button().disabled, "the footer shows France's land on the map")
 	assert_true(_panel.play_button().visible)
-	assert_true(_panel.play_button().disabled, "France cannot be played")
+	assert_false(_panel.play_button().disabled, "France can be played")
 	assert_eq(_panel.play_button().text, "Play as France")
-	assert_eq(_panel.play_reason_text(), FRANCE_REASON)
-	assert_eq(_panel.play_button().reason_text(), FRANCE_REASON)
+	assert_eq(_panel.play_reason_text(), "")
 
 
 func test_lucca_in_the_pick_shows_the_tip_and_plays_as_lucca() -> void:
@@ -296,3 +294,30 @@ func test_leaving_the_tree_disconnects_the_people_signals() -> void:
 	assert_false(_listens(Events.town_grew, extra), "no town_grew listener after exit")
 	assert_false(_listens(Events.district_declined, extra), "no district_declined listener after exit")
 	extra.free()
+
+
+## RQ8b review: the capital term's line wraps under the held line and never widens the panel: at war, holding their capital,
+## and both ways, the panel's least width stays the plain war's.
+func test_the_capital_note_wraps_and_never_widens_the_panel() -> void:
+	assert_true(bool(Session.act("choose_country", {"tag": &"GEN"})["ok"]))
+	assert_true(bool(Session.act("declare_war", {"target": &"MLO"})["ok"]))
+	var g := Session.game
+	var widths: Array[float] = []
+	var notes: Array[String] = []
+	for step: int in 3:
+		if step == 1:
+			Occupation.capture(g, Countries.by_tag(g, &"MLO").capital, &"GEN", &"storm", {})
+		if step == 2:
+			Occupation.capture(g, Countries.by_tag(g, &"GEN").capital, &"MLO", &"storm", {})
+		g.version += 1
+		_panel.show_country(&"MLO", false)
+		await wait_process_frames(3)
+		widths.append(_panel.get_combined_minimum_size().x)
+		var line := _panel.war_section().capital_note_label()
+		notes.append(line.text if line != null else "")
+	assert_eq(notes[0], "", "no term: no line")
+	assert_true(notes[2].contains("You hold a town that was their capital") and notes[2].contains("they hold a town that was your capital"),
+		notes[2])
+	assert_eq(_panel.war_section().capital_note_label().autowrap_mode, TextServer.AUTOWRAP_WORD_SMART)
+	assert_lte(widths[1], widths[0] + 0.5, "holding their capital widens nothing")
+	assert_lte(widths[2], widths[0] + 0.5, "both ways widens nothing")

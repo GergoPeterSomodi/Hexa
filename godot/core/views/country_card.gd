@@ -67,7 +67,7 @@ static func of(game: Game, tag: StringName) -> Dictionary:
 ## (at war; take, white, yield), wars: [{tag, name}] and truces: [{tag, name, text}] (your own card only)}. Wars are public
 ## (4.15): the viewer sees every country's wars.
 static func _war(game: Game, country: Country) -> Dictionary:
-	var out := {"state": &"none", "since_text": "", "score": 0, "held_theirs": 0, "held_yours": 0, "truce_text": "",
+	var out := {"state": &"none", "since_text": "", "score": 0, "held_theirs": 0, "held_yours": 0, "capital_note": "", "truce_text": "",
 		"declare": {}, "peace": [], "wars": [], "truces": []}
 	var viewer := game.player
 	if viewer == &"":
@@ -84,6 +84,7 @@ static func _war(game: Game, country: Country) -> Dictionary:
 		out["score"] = Wars.score(game, viewer, country.tag)
 		out["held_theirs"] = Wars.occupied_count(game, viewer, country.tag)
 		out["held_yours"] = Wars.occupied_count(game, country.tag, viewer)
+		out["capital_note"] = CapitalView.score_note(game, viewer, country.tag)
 		out["peace"] = _peace_options(game, viewer, war, country.tag)
 		return out
 	out["declare"] = {"verdict": Wars.declare_war_check(game, {"target": country.tag, "tag": viewer})}
@@ -190,12 +191,14 @@ static func _army(game: Game, country: Country) -> Dictionary:
 	return out
 
 
-## Focus hex for `country`: its on-map capital, or the label hex of its largest connected region.
+## Focus hex for `country`: its capital as the player knows it (CapitalView.known: a moved capital only on discovered land),
+## or the label hex of its largest connected region.
 static func focus_hex(game: Game, country: Country) -> Vector2i:
 	if game == null or game.map == null or game.state == null or country == null:
 		return Country.NO_HEX
-	if country.capital != Country.NO_HEX:
-		return country.capital
+	var capital := CapitalView.known(game, game.player, country.tag)
+	if capital != Country.NO_HEX:
+		return capital
 	var regs := ScenarioGrowth.regions(game.map, game.state.owner, country.id)
 	if regs.is_empty():
 		return Country.NO_HEX
@@ -230,8 +233,8 @@ static func _tincture_color(game: Game, key: StringName) -> Color:
 static func _relation_of(game: Game, country: Country) -> StringName:
 	if game.player != &"" and country.tag == game.player:
 		return &"you"
-	if country.capital == Country.NO_HEX:
-		return &"outside"
+	if game.scenario != null and CapitalView.start_of(game, country.tag) == Country.NO_HEX:
+		return &"outside"  # an outside power: its capital in the scenario is off this map (its seat here is a town of its)
 	if game.player != &"":
 		var player_c := Countries.by_tag(game, game.player)
 		if player_c != null and Territory.neighbours(game, player_c.id).has(country.id):
@@ -239,15 +242,19 @@ static func _relation_of(game: Game, country: Country) -> StringName:
 	return &"other"
 
 
-static func _capital_dict(game: Game, country: Country, cdef: CountryDef, short_name: String) -> Dictionary:
-	if country.capital == Country.NO_HEX:
-		var cap_name := cdef.capital_name if cdef != null and not cdef.capital_name.is_empty() else "off-map"
-		return {"name": cap_name, "hex": Country.NO_HEX, "off_map": true}
-	var place := Improve.place_of(game.map, country.capital)
-	var cap_name := str(place.get("name", ""))
+## {name, hex, off_map, text}: the capital as the player knows it (CapitalView.known), named by the town it is in now. With
+## none to show (`off_map` true, hex NO_HEX): the country holds no settlement ("none: it holds no settlement"), or the player
+## does not know where it is ("not known"); `text` is what the card says then.
+static func _capital_dict(game: Game, country: Country, _cdef: CountryDef, short_name: String) -> Dictionary:
+	var hex := CapitalView.known(game, game.player, country.tag)
+	if hex == Country.NO_HEX:
+		var none := country.capital == Country.NO_HEX and (game.player == &"" or game.player == country.tag)
+		var text := "none: it holds no settlement" if none else "not known"
+		return {"name": text, "hex": Country.NO_HEX, "off_map": true, "text": text}
+	var cap_name := CapitalView.town_name(game, hex)
 	if cap_name.is_empty():
-		cap_name = cdef.capital_name if cdef != null and not cdef.capital_name.is_empty() else short_name
-	return {"name": cap_name, "hex": country.capital, "off_map": false}
+		cap_name = short_name
+	return {"name": cap_name, "hex": hex, "off_map": false, "text": cap_name}
 
 
 static func _sorted_land(cover_counts: Dictionary[String, int]) -> Array[Dictionary]:
@@ -295,10 +302,9 @@ static func _passes_list(game: Game, cid: int) -> Array[String]:
 	return out
 
 
-static func _play_reason(country: Country, short_name: String, cdef: CountryDef) -> String:
+static func _play_reason(country: Country, short_name: String, _cdef: CountryDef) -> String:
 	if country.capital == Country.NO_HEX:
-		var cap_name := cdef.capital_name if cdef != null and not cdef.capital_name.is_empty() else "off-map"
-		return "%s cannot be played here: its capital, %s, is off this map" % [short_name, cap_name]
+		return "%s cannot be played here: it holds no settlement on this map" % short_name
 	if not country.alive:
 		return "%s is no more" % short_name
 	return ""

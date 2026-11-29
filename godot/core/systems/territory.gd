@@ -69,7 +69,9 @@ static func at_home_check(game: Game, tag: StringName, hex: Vector2i) -> Diction
 
 ## Transfers `hexes` to `to_id` (0 frees land), skipping sea, off-map, and already-owned hexes.
 ## Emits one `{kind: "owners_changed", hexes, tag, others}` event when any hex changes, then ends the queues on the
-## changed hexes that their countries no longer hold (Recruiting.lose_unheld); returns the count changed.
+## changed hexes that their countries no longer hold (Recruiting.lose_unheld), forgets the capital towns held through them
+## (Wars.forget_held) and moves a capital that changed owner (Capitals.follow, recruitment-queue.md 4.4); returns the count
+## changed.
 static func transfer(game: Game, hexes: Array[Vector2i], to_id: int) -> int:
 	if game == null or game.map == null or game.state == null:
 		return 0
@@ -100,6 +102,8 @@ static func transfer(game: Game, hexes: Array[Vector2i], to_id: int) -> int:
 		game.emit({"kind": "owners_changed", "hexes": changed, "tag": new_tag, "others": others})
 		for hex: Vector2i in changed:  # after every owner is written: a queue's men go to whoever holds their sources now
 			Recruiting.lose_unheld.call(game, hex)  # called by reference: Recruiting reads this file
+		Wars.forget_held.call(game, changed)  # by reference, as above
+		Capitals.follow.call(game)
 	return changed.size()
 
 

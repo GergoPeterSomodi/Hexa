@@ -13,8 +13,6 @@ const KIND := &"barracks"
 ## The hover card's sentence (section 8), with the queue limit of decision 15 from the data (GameDefs.recruit_queue_size).
 const ABOUT_WORDS := "Companies are raised here: up to %d queued, one ready a season."
 const SEASONS_A_YEAR := 4
-## The works card's first need on a village or hamlet of a country with no town and no barracks (decision 25).
-const SMALL_NEED := "any settlement: you have no town and no barracks"
 
 
 ## The hover card's sentence with the game's queue limit (a game without definitions: the limit 0).
@@ -28,7 +26,7 @@ static func option() -> Dictionary:
 
 
 ## Whether a barracks may be offered on `hex`: a settlement with none, none being built, in a game that has its numbers.
-## Whether it may be built now is the check's (Works.barracks_check).
+## Whether it may be built now is the check's (Works.barracks_check: on the owner's capital it says why not, 4.4).
 static func offered(game: Game, hex: Vector2i) -> bool:
 	var i := game.map.index_of(hex)
 	if Recruiting.def_of(game) == null or i < 0 or int(game.state.main_use[i]) != ImproveRules.SETTLEMENT:
@@ -45,13 +43,8 @@ static func needs_words(game: Game) -> String:
 	return "needs %s" % Words.with_article(str(words[clampi(level, 0, words.size() - 1)]))
 
 
-## The works card's first need: "a town or larger"; on a smaller settlement that the size rule lets through (decision
-## 25), why it may be built there.
-static func size_need(game: Game, hex: Vector2i) -> String:
-	var def := Recruiting.def_of(game)
-	var i := game.map.index_of(hex)
-	if def != null and i >= 0 and int(game.state.level[i]) < def.min_level and Recruiting.size_reason(game, hex) == "":
-		return SMALL_NEED
+## The works card's first need: "a town or larger" (decision 30: no village exception).
+static func size_need(game: Game, _hex: Vector2i) -> String:
 	return needs_words(game).trim_prefix("needs ") + " or larger"
 
 

@@ -10,7 +10,7 @@ const FILTERS: Array[Dictionary] = [{id = &"all", since = "3"}, {id = &"works", 
 const _KNOWN := &"*known"
 ## The kinds the War filter shows: the six war kinds (4.14) and M6's army kinds (they join War too).
 const WAR_LINE_KINDS: Array[String] = ["war_declared", "peace_made", "battle_ended", "siege_started", "siege_lifted",
-	"district_captured", "army_raised", "army_disbanded", "march_halted", "army_starved", "unit_lost"]
+	"district_captured", "army_raised", "army_disbanded", "march_halted", "army_starved", "unit_lost", "capital_moved"]
 const SEASONS_SHOWN := 8
 const PER_SEASON := 60
 ## What others did a season, the newest first (4.14, D39): at most this many lines of others' after the viewer's own; the
@@ -37,11 +37,11 @@ static func line_of(game: Game, entry: Dictionary, viewer: StringName, memo: Dic
 			mine = mine or others.has(viewer)
 			line = _land_line(game, entry, viewer, tag, others)
 		"country_chosen":
-			line = _rule_line(game, entry, mine)
+			line = _rule_line(game, entry, viewer, mine)
 		"goods_short":
 			line = _short_line(game, entry, mine)
 		"tax_set":
-			line = _tax_line(game, entry, mine)
+			line = _tax_line(game, entry, viewer, mine)
 		"town_grew", "district_declined":
 			line = _settle_line(game, entry, mine)
 		"army_raised":
@@ -57,6 +57,8 @@ static func line_of(game: Game, entry: Dictionary, viewer: StringName, memo: Dic
 		"war_declared", "peace_made", "battle_ended", "siege_started", "siege_lifted", "district_captured":
 			mine = LogLinesWar.mine(entry, viewer)
 			line = LogLinesWar.line(game, entry, viewer, mine)
+		"capital_moved":
+			line = LogLinesWar.capital_line(game, entry, mine)
 		_:
 			return {}
 	if line.is_empty():
@@ -197,7 +199,7 @@ static func _describable(entry: Dictionary, viewer: StringName) -> bool:
 			return not _hexes(entry.get("hexes", [])).is_empty() and not (tag == &"" and _tags(entry.get("others", [])).is_empty())
 		"country_chosen":
 			return tag != &""
-		"goods_short":
+		"goods_short", "capital_moved":
 			return tag == viewer  # only the owner is told
 		"tax_set":
 			return not Words.tax_name(int(entry.get("level", -1))).is_empty()
@@ -463,13 +465,12 @@ static func _short_line(game: Game, entry: Dictionary, mine: bool) -> Dictionary
 
 
 ## "You set taxes to High." or, for a known other, "Milan set taxes to High." (muted).
-static func _tax_line(game: Game, entry: Dictionary, mine: bool) -> Dictionary:
+static func _tax_line(game: Game, entry: Dictionary, viewer: StringName, mine: bool) -> Dictionary:
 	var tag := StringName(str(entry.get("tag", "")))
 	var level := Words.tax_name(int(entry.get("level", -1)))
 	if level.is_empty():
 		return {}
-	var c := Countries.by_tag(game, tag)
-	var hex: Vector2i = c.capital if c != null else WorksView.NO_HEX
+	var hex := CapitalView.known(game, viewer, tag)  # another's capital only as the viewer knows it (4.4)
 	if mine:
 		return {"keyword": "Taxes", "tone": "plain", "hex": hex, "notify": false, "floating": "",
 			"text": "You set taxes to %s." % level}
@@ -722,10 +723,9 @@ static func _places(game: Game, hexes: Array[Vector2i]) -> String:
 	return Words.list(items, 1)
 
 
-static func _rule_line(game: Game, entry: Dictionary, mine: bool) -> Dictionary:
+static func _rule_line(game: Game, entry: Dictionary, viewer: StringName, mine: bool) -> Dictionary:
 	var tag := StringName(str(entry.get("tag", "")))
-	var c := Countries.by_tag(game, tag)
-	var hex: Vector2i = c.capital if c != null else WorksView.NO_HEX
+	var hex := CapitalView.known(game, viewer, tag)  # another's capital only as the viewer knows it (4.4)
 	var the := Words.country_the(game, tag)
 	var text := "Took the rule of %s." % the if mine else "%s passed to a new ruler." % capital(the)
 	if the == "":

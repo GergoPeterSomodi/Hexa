@@ -185,9 +185,12 @@ func test_confirm_always_cards_it_and_begin_builds_it() -> void:
 	assert_eq(Session.game.state.work_at(town).action, Works.BARRACKS)
 
 
-func test_the_capital_shows_its_standing_barracks_with_no_level() -> void:
+## No barracks stands at the start (decision 30): one the developer puts on a town shows standing, with no level.
+func test_a_standing_barracks_shows_with_no_level() -> void:
 	var app := await _app()
-	await _select(app, MILAN)
+	var town := _town()
+	assert_true(Session.game.dev_barracks(town))
+	await _select(app, town)
 	var tile := _tile(app)
 	assert_eq([tile.name_text(), tile.shows_check(), tile.level_text(), tile.hammer().visible], ["Barracks", true, "", false])
 	var tab := app.hud().tile_window().tab_node() as TownTab
@@ -198,7 +201,19 @@ func test_the_capital_shows_its_standing_barracks_with_no_level() -> void:
 	var cards: Array = []
 	tab.row_hovered.connect(func(card: Dictionary, _anchor: Rect2) -> void: cards.append(card))
 	tile.mouse_entered.emit()
-	assert_eq(cards, [BuildingCard.of(Session.game, MLO, MILAN, BarracksView.option())])
+	assert_eq(cards, [BuildingCard.of(Session.game, MLO, town, BarracksView.option())])
+
+
+## The capital raises without a barracks (4.4): its barracks tile is refused with the capital's words and builds nothing.
+func test_the_capital_refuses_a_barracks_in_plain_words() -> void:
+	var app := await _app()
+	await _select(app, MILAN)
+	var tile := _tile(app)
+	var reason := str(tile.data().get("reason", ""))
+	assert_true(reason.contains("is your capital: companies are raised there without a barracks"), reason)
+	tile.press_hammer()
+	await _wait_frames()
+	assert_null(Session.game.state.work_at(MILAN), "nothing is begun on the capital")
 
 
 ## A barracks has no year: pinned beside another work, the compare column shows no gain chip for it.
@@ -237,7 +252,7 @@ func _villages() -> Array[Vector2i]:
 	return out
 
 
-## Gives every town of Milan to Savoy, its capital and the barracks there with them (decision 25's country).
+## Gives every town of Milan to Savoy, its capital with them: the capital moves to a village (4.4).
 func _lose_every_town() -> void:
 	var g := Session.game
 	var towns: Array[Vector2i] = []
@@ -247,15 +262,13 @@ func _lose_every_town() -> void:
 	g.dev_transfer(towns, Countries.by_tag(g, &"SAV").id)
 
 
-## Decision 25: while Milan has a town its villages need one; with no town and no barracks a village offers it and begins
-## it, another village is locked while it is built, and a cancel opens it again.
-func test_a_village_needs_a_town_until_there_is_neither_town_nor_barracks() -> void:
+## Decision 30 (no village exception): a village needs a town, and still does once Milan has no town and no barracks (its
+## capital moved to a village, which raises without one).
+func test_a_village_needs_a_town_even_with_no_town_and_no_barracks() -> void:
 	var app := await _app()
-	app.settings().set_value("game/confirm_works", "always")
 	var villages := _villages()
 	assert_gt(villages.size(), 1, "precondition: Milan has two villages")
 	var first := villages[0]
-	var second := villages[1]
 	await _select(app, first)
 	var tile := _tile(app)
 	assert_eq([tile.data()["state"], tile.state_text(), tile.shows_lock(), tile.hammer().disabled],
@@ -264,36 +277,12 @@ func test_a_village_needs_a_town_until_there_is_neither_town_nor_barracks() -> v
 	await _wait_frames()
 	assert_eq(app.stack().count(), 0, "a locked tile opens nothing")
 	_lose_every_town()
-	await _select(app, second)
-	await _select(app, first)
+	var seat := Countries.by_tag(Session.game, MLO).capital
+	var other := villages[1] if villages[0] == seat else villages[0]
+	await _select(app, other)
 	tile = _tile(app)
-	(app.hud().tile_window().tab_node() as TownTab).finish_now()
-	assert_eq([tile.data()["state"], tile.state_text(), tile.shows_lock(), tile.hammer().disabled],
-		[&"ready", "cost 150 · 10 timber · 10 stone · upkeep 4", false, false])
-	assert_eq(tile.hammer().tooltip_text, "Build a barracks")
-	tile.press_hammer()
-	await _wait_frames()
-	var screen := app.stack().top() as WorksPreview
-	assert_not_null(screen, "the works card opens")
-	if screen == null:
-		return
-	var card := screen.card()
-	var needs := AppFlowHelpers.labels_under(card.requirements_container())
-	assert_true(needs.any(func(text: String) -> bool: return text.contains(BarracksView.SMALL_NEED)), str(needs))
-	card.begin_pressed.emit()
-	await _wait_frames()
-	assert_not_null(Session.game.state.work_at(first), "Begin builds it on the village")
-	await _select(app, second)
-	tile = _tile(app)
-	assert_eq([tile.data()["state"], tile.state_text(), tile.hammer().disabled], [&"locked", "needs a town", true])
-	await _select(app, first)
-	var cancel := AppFlowHelpers.row_button(app, "Cancel the work")
-	assert_not_null(cancel)
-	cancel.pressed.emit()
-	await _wait_frames()
-	assert_null(Session.game.state.work_at(first))
-	await _select(app, second)
-	assert_eq(_tile(app).data()["state"], &"ready", "cancelled: on offer again")
+	assert_eq([tile.data()["state"], tile.state_text(), tile.shows_lock()], [&"locked", "needs a town", true])
+	assert_true(Recruiting.raises_here(Session.game, seat), "the village capital raises")
 
 
 ## A foreign barracks being built is marked on the map only while an army sees its hex (RQ3).

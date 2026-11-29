@@ -117,7 +117,7 @@ func test_raise_check_refuses_in_the_table_order() -> void:
 		"companies are raised in towns and villages: no settlement here")
 	_g.state.barracks[_g.map.index_of(_hex)] = 0  # a test's state: the barracks row stands before the kind's (RQ8)
 	assert_eq(Recruiting.raise_check(_g, _args(9))["reason"],
-		"no barracks at %s: companies are raised where a barracks stands" % Military.hex_text(_g, _hex))
+		"no barracks at %s: companies are raised at your capital or where a barracks stands" % Military.hex_text(_g, _hex))
 	assert_true(_g.dev_barracks(_hex))
 	assert_eq(Recruiting.raise_check(_g, _args(9))["reason"], "no such kind of company")
 	ArmyFixture.town(_g, _hex, 1)

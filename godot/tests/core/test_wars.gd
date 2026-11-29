@@ -175,9 +175,12 @@ func test_score_counts_occupied_districts_and_is_antisymmetric() -> void:
 	assert_eq(Wars.score(g, ArmyFixture.TAG, ArmyFixture.TAG), 0, "a country against itself scores nothing")
 
 
+## The term counts in a live war only (recruitment-queue.md 4.4): the current capital held (here set by hand, so no war memory).
 func test_score_takes_the_capital_term() -> void:
 	var capital := Countries.by_tag(g, nb).capital
 	WarFixture.set_occupier(g, capital, ArmyFixture.TAG)
+	assert_eq(Wars.score(g, ArmyFixture.TAG, nb), 1, "no war: the district alone")
+	WarFixture.declared_now(g, ArmyFixture.TAG, nb)
 	var cs := g.defs.war.capital_score
 	assert_eq(Wars.score(g, ArmyFixture.TAG, nb), 1 + cs, "the capital is a district too, and the term adds")
 	assert_eq(Wars.score(g, nb, ArmyFixture.TAG), -(1 + cs))

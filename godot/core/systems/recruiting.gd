@@ -5,10 +5,12 @@
 ## army; the developer's muster finishes entries now. The loss (task RQ7): a settlement's queue ends the moment its country
 ## no longer holds it (lose_unheld, called by every writer of a hex's owner, occupier or settlement), so no entry stands on
 ## land its country does not hold. Every ducat goes through Treasury.move (raise, refund), every good through Stores.move,
-## every man through People (levy, give_back). Companies are queued only where a barracks stands (task RQ8, decision 11): the
-## raise check and a saved entry both ask for one. Writes `state.barracks`, `musters` and `next_muster_id` (and, through the
-## Armies door, the armies a ready company joins) and nothing else. No change of owner writes the barracks: it stands through
-## capture and passes with ceded land (section 13, question 4). It goes only with its settlement (drop_without_settlement).
+## every man through People (levy, give_back). Companies are queued at a raising place (task RQ8b, decision 26): the owner's
+## current capital (Capitals) or a settlement with a barracks; the raise check, the queue's size and a saved entry all ask
+## raises_here. No barracks is built on the current capital, and none stands at the start (decision 30). Writes
+## `state.barracks`, `musters` and `next_muster_id` (and, through the Armies door, the armies a ready company joins) and
+## nothing else. No change of owner writes the barracks: it stands through capture and passes with ceded land (section 13,
+## question 4). It goes only with its settlement (drop_without_settlement).
 class_name Recruiting
 extends RefCounted
 
@@ -29,14 +31,13 @@ const WAIT_TURN := &"turn"
 const WAIT_ROOM := &"room"
 
 
-## The barracks of a new scenario game (4.1): the settlements the scenario lists, or every capital on the map when it
-## lists none; whatever their size (decision 17).
+## The barracks of a new scenario game: the settlements the scenario lists, whatever their size (a made-up test scenario's).
+## The 1480 scenario lists none (decision 30: the capital raises without one, 4.4).
 static func setup(game: Game, scenario: ScenarioDef) -> void:
 	game.state.barracks.resize(game.map.hex_count())
 	game.state.barracks.fill(0)
-	var hexes := scenario.barracks if not scenario.barracks.is_empty() else scenario.capitals
-	for hex: Vector2i in hexes:
-		put(game, hex)  # a capital off the map is no settlement
+	for hex: Vector2i in scenario.barracks:
+		put(game, hex)
 	if game.districts != null:
 		game.districts.clear()  # a hex read before its barracks stood would keep the old upkeep
 
@@ -60,9 +61,10 @@ static func upkeep_at(defs: GameDefs, view: StateView, i: int) -> int:
 	return defs.barracks.upkeep
 
 
-## The place's rows of the build check (4.2), the first refusal as the verdict {ok, reason}: a settlement, no barracks
-## there yet, a town or larger (any settlement for a country with no town and no barracks: decision 25). The owner, the
-## work under way, war, the slot and the payment are Works.barracks_check's.
+## The place's rows of the build check (4.2, 4.4), the first refusal as the verdict {ok, reason}: a settlement, no barracks
+## there yet, not the owner's current capital (it raises already), a town or larger (decision 30: no village exception). The
+## owner, the work under way, war, the slot and the payment are Works.barracks_check's: the owner row comes first, so the
+## capital row speaks only of the asker's own capital.
 static func site_check(game: Game, hex: Vector2i) -> Dictionary:
 	var def := def_of(game)
 	if def == null:
@@ -72,6 +74,8 @@ static func site_check(game: Game, hex: Vector2i) -> Dictionary:
 		return _refusal(NO_SETTLEMENT)
 	if has_barracks(game, hex):
 		return _refusal(ALREADY)
+	if Capitals.is_seat(game, hex):
+		return _refusal(capital_reason(game, hex))
 	var small := size_reason(game, hex)
 	if small != "":
 		return _refusal(small)
@@ -79,38 +83,26 @@ static func site_check(game: Game, hex: Vector2i) -> Dictionary:
 
 
 ## "" when the size rule lets a barracks be built on the settlement of `hex` (or there are no numbers or no hex to ask
-## about), else the town rule's words: the tile window locks the tile by them. The rule passes a town or larger, and any
-## settlement of an owner with no town and no barracks (decision 25). The answer tells of the owner's whole land, so it
-## is asked for the owner's own screens and orders only: every caller has passed the owner row first.
+## about), else the town rule's words: the tile window locks the tile by them. The rule passes a town or larger and nothing
+## smaller (decision 30). It reads the hex alone.
 static func size_reason(game: Game, hex: Vector2i) -> String:
 	var def := def_of(game)
 	var i := game.map.index_of(hex)
-	if def == null or i < 0 or int(game.state.level[i]) >= def.min_level \
-			or lacks_town_and_barracks(game, int(game.state.owner[i])):
+	if def == null or i < 0 or int(game.state.level[i]) >= def.min_level:
 		return ""
 	var words: Array = FamilyIds.LEVEL_WORDS["settlements"]
 	return "a barracks is built in a %s or larger" % str(words[clampi(def.min_level, 0, words.size() - 1)])
 
 
-## Decision 25: whether country `id` has no town and no barracks on the land it owns, occupied or not: no settlement of
-## the barracks' level or larger, no barracks standing and none being built (its own work: one that a former owner left
-## there is lost in the next works step). False for no country and without the barracks' numbers. Read from the state
-## each time (nothing is kept); it stops at the first town or barracks.
-static func lacks_town_and_barracks(game: Game, id: int) -> bool:
-	var def := def_of(game)
-	var country := Countries.by_id(game, id)
-	if def == null or country == null:
-		return false
-	for i: int in Territory.districts(game, id):
-		if game.state.barracks[i] != 0:
-			return false
-		if int(game.state.main_use[i]) == ImproveRules.SETTLEMENT and int(game.state.level[i]) >= def.min_level:
-			return false
-	for work: Work in game.state.works:
-		if work.action == Works.BARRACKS and work.tag == country.tag \
-				and int(game.state.owner[game.map.index_of(work.hex)]) == id:
-			return false
-	return true
+## The build check's refusal on the owner's current capital (4.4): it raises companies already.
+static func capital_reason(game: Game, hex: Vector2i) -> String:
+	return "%s is your capital: companies are raised there without a barracks" % Military.hex_text(game, hex)
+
+
+## Whether companies are raised at the settlement of `hex` (4.4, decision 26): it is its owner's current capital or a barracks
+## stands there. Asked of the owner's own land: the raise check's owner row comes first.
+static func raises_here(game: Game, hex: Vector2i) -> bool:
+	return has_barracks(game, hex) or Capitals.is_seat(game, hex)
 
 
 ## A barracks stands from now (a finished work, or the developer's): put, then a hex_changed, so that the district's
@@ -125,9 +117,9 @@ static func finish(game: Game, hex: Vector2i) -> Dictionary:
 	return {"ok": true, "reason": ""}
 
 
-## The raise check's refusal on a settlement with no barracks (5.5 row 2).
+## The raise check's refusal on a settlement that is neither the capital nor a barracks (5.5 row 2, 4.4).
 static func no_barracks_reason(game: Game, hex: Vector2i) -> String:
-	return "no barracks at %s: companies are raised where a barracks stands" % Military.hex_text(game, hex)
+	return "no barracks at %s: companies are raised at your capital or where a barracks stands" % Military.hex_text(game, hex)
 
 
 ## A barracks is a building of a settlement (4.1): where the settlement of `hex` is gone, its barracks goes with it (a save
@@ -197,11 +189,11 @@ static func digest(game: Game) -> String:
 	return "%d\n%s" % [game.next_muster_id, "\n".join(lines)]
 
 
-## One saved entry against the game: its tag, its settlement held by the tag and with a barracks, its kind, its turn and its
-## levy.
+## One saved entry against the game: its tag, its settlement held by the tag and a raising place (its capital or a barracks:
+## the capitals are restored with the countries, before the queue), its kind, its turn and its levy.
 static func _muster_ok(game: Game, m: Muster) -> bool:
 	var ud := game.defs.unit_def(m.kind)
-	if Countries.by_tag(game, m.tag) == null or not holds(game, m.tag, m.hex) or not has_barracks(game, m.hex) or ud == null:
+	if Countries.by_tag(game, m.tag) == null or not holds(game, m.tag, m.hex) or not raises_here(game, m.hex) or ud == null:
 		return false
 	if m.queued_turn < Calendar.FIRST_TURN or m.queued_turn > game.turn:
 		return false
@@ -226,10 +218,10 @@ static func _levy_ok(game: Game, m: Muster, men: int) -> bool:
 # --- the queue: queries ------------------------------------------------------------------------------------------------
 
 
-## Companies `tag` may hold queued at the settlement of `hex` (5.2): GameDefs.recruit_queue_size where a barracks stands, else
-## 0. The size is the one place a later modifier of it goes.
+## Companies `tag` may hold queued at the settlement of `hex` (5.2, 4.4): GameDefs.recruit_queue_size at a raising place (the
+## current capital or a barracks), else 0. The size is the one place a later modifier of it goes.
 static func queue_size(game: Game, _tag: StringName, hex: Vector2i) -> int:
-	return game.defs.recruit_queue_size if game != null and game.defs != null and has_barracks(game, hex) else 0
+	return game.defs.recruit_queue_size if game != null and game.defs != null and raises_here(game, hex) else 0
 
 
 ## The seasons a company of `kind` queued by `tag` at `hex` trains (5.2: UnitDef.raise_seasons): the one place a later
@@ -332,7 +324,7 @@ static func ready_turn(game: Game, m: Muster) -> int:
 
 
 ## Whether `tag` may queue `count` companies of `kind` at `hex` now (5.5), the first refusal in the table's order: its own
-## settlement, not occupied; a barracks there; the kind and its level; room in the queue (the limit replaces the old
+## settlement, not occupied; its capital or a barracks there (4.4); the kind and its level; room in the queue (the limit replaces the old
 ## per-season cap); no siege and no enemy army; then men, ducats, goods and the books' limits. Room on the hex is not asked
 ## here (5.5: it is asked when a company is ready).
 static func raise_check(game: Game, args: Dictionary) -> Dictionary:
@@ -356,7 +348,7 @@ static func raise_check(game: Game, args: Dictionary) -> Dictionary:
 	var i := game.map.index_of(hex)
 	if i < 0 or int(game.state.main_use[i]) != ImproveRules.SETTLEMENT:
 		return _refusal("companies are raised in towns and villages: no settlement here")
-	if not has_barracks(game, hex):
+	if not raises_here(game, hex):
 		return _refusal(no_barracks_reason(game, hex))
 	var ud := game.defs.unit_def(int(kind))
 	if ud == null:

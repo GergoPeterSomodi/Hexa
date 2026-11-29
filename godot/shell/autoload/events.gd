@@ -69,6 +69,10 @@ signal siege_progress(hex: Vector2i, tag: StringName, progress: int, need: int)
 signal siege_lifted(hex: Vector2i, tag: StringName, why: StringName)
 ## The district at `hex` changed hands; `by` is walk, siege, storm, retaken or freed.
 signal district_captured(hex: Vector2i, tag: StringName, by: StringName)
+## A country's capital moved from `from` to `to` (Capitals.follow, recruitment-queue.md 4.4; NO_HEX for none): the pennants,
+## the name labels and the parchment are laid out again (each shows a capital only on land the player has discovered). Only
+## the owner is told in words (the log line and its notice).
+signal capital_moved(tag: StringName, from: Vector2i, to: Vector2i)
 ## Control of `hexes` changed (the occupier overlay, the area lines, the hex panels).
 signal controllers_changed(hexes: Array[Vector2i])
 ## Every notable event, as the chronicle stores it (plain values): the log, notifications and ribbons.

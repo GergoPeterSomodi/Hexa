@@ -187,7 +187,7 @@ func _overlaps_of_north_italy(labels: ParchmentLabels, g: Game) -> Array[String]
 			if zoom <= 0.65:  # closer in, part of the map is off the screen
 				assert_eq(_of(items, ParchmentLabels.KIND_COUNTRY).size(), 13, "all 13 named at zoom %s" % zoom)
 			assert_eq(_named(items, ParchmentLabels.KIND_CAPITAL).size(),
-				_of(items, ParchmentLabels.KIND_CAPITAL).size(), "every capital named at zoom %s" % zoom)
+				_nameable(items, ParchmentLabels.KIND_CAPITAL).size(), "every capital with a name named at zoom %s" % zoom)
 			for line: String in _name_overlaps(items):
 				out.append("text %d zoom %s: %s" % [text_size, zoom, line])
 	return out

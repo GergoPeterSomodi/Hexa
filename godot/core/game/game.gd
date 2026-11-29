@@ -110,9 +110,10 @@ static func new_scenario(p_map: MapData, p_defs: GameDefs, p_scenario: ScenarioD
 	out.districts.clear()
 	# Called by reference (A14): nobody occupies anything and every fortress holds its full garrison (M7 4.3, B13).
 	Occupation.setup.call(out)
-	Recruiting.setup.call(out, p_scenario)  # the scenario's barracks, or the capitals' (recruitment-queue.md 4.1)
+	Recruiting.setup.call(out, p_scenario)  # the barracks the scenario lists: none in 1480 (recruitment-queue.md 4.4)
 	# Called by reference (the layer rule: a typed call from game into systems makes the files need each other to parse).
 	People.setup.call(out)  # before the purse: the start treasury counts the people (M5 spec 5.4)
+	Capitals.setup.call(out)  # after the people: a capital off the map goes to the settlement with the most (4.4)
 	Treasury.setup.call(out)
 	Stores.setup.call(out)
 	# The scenario's starting armies (none in 1480): after the purse and the people, so their men are levied from the final table.
@@ -188,10 +189,11 @@ func dev_transfer(hexes: Array[Vector2i], to_id: int) -> int:
 	# or no-op transfer releases nothing.
 	var moving: Array[Vector2i] = Occupation.changing_hexes.call(self, hexes, to_id)
 	if not moving.is_empty():
-		Occupation.release.call(self, moving)
+		Occupation.release.call(self, moving)  # the capitals follow once, after the transfer (below)
 		Occupation.flush.call(self)
 	# Called by reference: a typed call would make Game and Territory need each other to parse.
-	var changed: int = Territory.transfer.call(self, hexes, to_id)
+	var changed: int = Territory.transfer.call(self, hexes, to_id)  # a capital it takes moves at once (Capitals.follow)
+	Capitals.follow.call(self)  # a capital the release freed moves now too, once
 	action_log.append({"turn": turn, "action": "dev_transfer", "args": Chronicle.plain({"hexes": hexes, "to_id": to_id})})
 	Sight.refresh.call(self)
 	if changed > 0:

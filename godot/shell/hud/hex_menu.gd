@@ -58,7 +58,7 @@ func open_for(hex: Vector2i, at: Vector2) -> bool:
 	if not ImprovePreview.options_of(game, tag, hex).is_empty():
 		_add_item("Build here...", [&"build_tab", hex], true, "")
 	if Military.raise_offered(game, tag, hex):
-		var barracks := Recruiting.has_barracks(game, hex)
+		var barracks := Recruiting.raises_here(game, hex)  # the capital raises without a barracks (4.4)
 		_add_item("Raise companies...", [&"raise_tab", hex], barracks,
 			"" if barracks else BarracksView.no_barracks_words(game, hex))
 	_section()

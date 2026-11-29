@@ -26,7 +26,7 @@ func test_the_far_view_shows_countries_and_capital_dots_only() -> void:
 		named.append(item["text"])
 	assert_eq(named, fit, "every country whose room holds its name clear of the capitals is named")
 	var capitals := _of(items, ParchmentLabels.KIND_CAPITAL)
-	assert_eq(capitals.size(), 10, "every capital has its dot")
+	assert_eq(capitals.size(), 13, "every capital has its dot (every country has one on the map, RQ8b)")
 	assert_true(_named(items, ParchmentLabels.KIND_CAPITAL).is_empty(), "no capital name far off")
 	assert_true(_of(items, ParchmentLabels.KIND_TOWN).is_empty(), "no town far off")
 	assert_true(_of(items, ParchmentLabels.KIND_ICON).is_empty(), "no icon in Terrain")
@@ -37,8 +37,8 @@ func test_the_town_view_adds_town_dots_and_names() -> void:
 	var labels := _labels(g)
 	var items := _show(labels, g, 50.0)
 	assert_gt(_of(items, ParchmentLabels.KIND_COUNTRY).size(), 0)
-	assert_eq(_named(items, ParchmentLabels.KIND_CAPITAL).size(), _of(items, ParchmentLabels.KIND_CAPITAL).size(),
-		"every capital in view is named")
+	assert_eq(_named(items, ParchmentLabels.KIND_CAPITAL).size(), _nameable(items, ParchmentLabels.KIND_CAPITAL).size(),
+		"every capital in view with a name is named")
 	var listed: Dictionary[Vector2i, Dictionary] = {}
 	for town: Dictionary in ParchmentView.towns(g, GEN):
 		listed[town["hex"]] = town
@@ -163,7 +163,8 @@ func test_a_country_name_costs_no_district_its_icon() -> void:
 	var whole := _icons_of_all_goods(labels, g, 68.0, [])
 	assert_gt(int(whole["districts"]), 40)
 	assert_eq(int(whole["icons"]), int(whole["districts"]), "every district has its icon at 68 px")
-	assert_between(int(whole["over_names"]), 1, 3, "an icon lies over a country name only where the name has no room")
+	# RQ8b: three more capitals on the map (the outside powers'), so one more name has no room: 4 at most.
+	assert_between(int(whole["over_names"]), 1, 4, "an icon lies over a country name only where the name has no room")
 	assert_eq(whole["problems"], [] as Array[String])
 	# Farther out capitals and dots take some spots, but the names still take none: as many icons as with no names.
 	var far := _icons_of_all_goods(labels, g, 36.0, [])
@@ -267,8 +268,10 @@ func test_capitals_are_placed_before_every_town() -> void:
 		assert_gte(last_capital, 0)
 		assert_lt(last_capital, first_town, "capitals first in placing order")
 		# No town took a capital's place: every capital name is shown, whatever towns lie beside it.
+		# RQ8b: at 28 px Florence's name finds no room beside Bologna's, now the Papal States' capital (Bologna is placed
+		# first: the same level, its name first); a capital name, not a town's, took its place.
 		assert_eq(_named(items, ParchmentLabels.KIND_CAPITAL).size(),
-			_of(items, ParchmentLabels.KIND_CAPITAL).size())
+			_nameable(items, ParchmentLabels.KIND_CAPITAL).size() - (1 if hex_px < 30.0 else 0))
 		var names := _named(items, ParchmentLabels.KIND_CAPITAL)
 		for a: int in names.size():
 			for b: int in a:

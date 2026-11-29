@@ -110,6 +110,7 @@ func _ready() -> void:
 	Events.hex_changed.connect(_on_hex_changed)
 	Events.game_started.connect(_on_game_started)
 	Events.owners_changed.connect(_on_owners_changed)
+	Events.capital_moved.connect(_on_capital_moved)
 	Events.country_chosen.connect(_on_country_chosen)
 	Events.season_ended.connect(_on_season_ended)
 	for sig: Signal in [Events.work_started, Events.work_finished, Events.work_cancelled, Events.tax_set]:
@@ -127,7 +128,8 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	for pair: Array in [[Events.hex_changed, _on_hex_changed], [Events.game_started, _on_game_started],
-			[Events.owners_changed, _on_owners_changed], [Events.country_chosen, _on_country_chosen],
+			[Events.owners_changed, _on_owners_changed], [Events.capital_moved, _on_capital_moved],
+			[Events.country_chosen, _on_country_chosen],
 			[Events.season_ended, _on_season_ended]]:
 		if (pair[0] as Signal).is_connected(pair[1] as Callable):
 			(pair[0] as Signal).disconnect(pair[1] as Callable)
@@ -387,6 +389,16 @@ func _on_hex_changed(hex: Vector2i) -> void:
 
 
 ## Land changed owner: updates touched overlay texels, touched border chunks, country labels, and pennants.
+## A capital moved (recruitment-queue.md 4.4): pennants, name plates and parchment towns again (each fogged by discovery).
+func _on_capital_moved(_tag: StringName, _from: Vector2i, _to: Vector2i) -> void:
+	var game := Session.game
+	if game == null or not game.has_countries():
+		return
+	_labels.set_capitals(MapLabels.capitals_from(game))
+	_capitals.refresh()
+	_parchment.state_changed()
+
+
 func _on_owners_changed(hexes: Array[Vector2i]) -> void:
 	if Session.game == null or Session.game.map == null or Session.game.state == null:
 		return

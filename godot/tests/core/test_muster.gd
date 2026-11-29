@@ -439,6 +439,7 @@ func test_p_an_entry_on_an_occupied_settlement_is_refused() -> void:
 	assert_true(bool(g.act("declare_war", {"target": &"SAV", "tag": &"GEN"})["ok"]), "Genoa declares war on Savoy")
 	assert_eq(_restore(g, _body(g))["problem"], "", "held: it loads")
 	WarFixture.set_occupier(g, TURIN, &"GEN")
+	Capitals.follow(g)  # Turin is Savoy's capital: it moves, as a capture moves it (recruitment-queue.md 4.4)
 	assert_eq(_restore(g, _body(g))["problem"], Snapshot.PROBLEM_UNREADABLE, "occupied: refused")
 	g.musters.assign([g.musters[2]])
 	assert_eq(_restore(g, _body(g))["problem"], "", "the occupied town with no entry loads")

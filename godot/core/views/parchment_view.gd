@@ -488,10 +488,7 @@ static func _make_towns(game: Game, seen: PackedByteArray, capitals: Dictionary[
 static func _town(game: Game, i: int, capital_of: StringName) -> Dictionary:
 	var hex := game.map.hex_of(i)
 	var place := Improve.place_of(game.map, hex)
-	var name := str(place.get("name", ""))
-	if name == "" and capital_of != &"":
-		var cdef := Countries.def_of(game, capital_of)
-		name = cdef.capital_name if cdef != null else ""
+	var name := CapitalView.town_name(game, hex, false) if capital_of != &"" else str(place.get("name", ""))
 	var settled := i < game.state.main_use.size() and game.state.main_use[i] == ImproveRules.SETTLEMENT
 	var level := int(game.state.level[i]) if settled else int(place.get("level", 0))
 	return {"hex": hex, "name": name, "level": level, "capital": capital_of != &"", "at": MapTiles.cell_centre(hex)}

@@ -596,7 +596,7 @@ func test_scenario_game_borders_modes_labels_pennants_and_settings() -> void:
 	assert_true(_scene.picking(), "scenario without player opens in picking state")
 	assert_eq(_scene.mode(), int(MapModes.Mode.OWNER), "picking opens in Owner mode")
 	assert_gt(_scene.view().border_chunks().size(), 0, "scenario game builds border chunks")
-	assert_eq(_scene.capital_marks().pennant_count(), 10, "10 playable capital pennants")
+	assert_eq(_scene.capital_marks().pennant_count(), 13, "13 capital pennants: the outside powers' too (RQ8b)")
 	assert_true(_scene.capital_marks().visible, "pennants visible while picking")
 	assert_gt(_scene.country_labels().placed().size(), 0, "country names shown while picking")
 

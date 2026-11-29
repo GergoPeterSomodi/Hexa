@@ -278,8 +278,10 @@ static func _ranked(lines: Array[Dictionary]) -> Array[Dictionary]:
 static func _score_text(game: Game, tag: StringName, enemy: StringName, score: int) -> String:
 	var held := Wars.occupied_count(game, tag, enemy)
 	var lost := Wars.occupied_count(game, enemy, tag)
-	return "War score with %s %s: you hold %s of their districts, they hold %s of yours." % [LogLines.short_name(game, enemy),
-		Words.signed(score), "none" if held == 0 else Words.number(held), "none" if lost == 0 else Words.number(lost)]
+	var note := CapitalView.score_note(game, tag, enemy)
+	return "War score with %s %s: you hold %s of their districts, they hold %s of yours%s." % [LogLines.short_name(game, enemy),
+		Words.signed(score), "none" if held == 0 else Words.number(held), "none" if lost == 0 else Words.number(lost),
+		"" if note == "" else "; " + note]
 
 
 ## The glance's chip of one live war: "At war with Milan: +2".

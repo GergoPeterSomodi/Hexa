@@ -1,10 +1,11 @@
 ## The AI's barracks step (docs/design/recruitment-queue.md section 7; task RQ4). It stands before the works steps, so a
 ## barracks gets the first claim on a free work slot and on the money. The seat wants one barracks for every
-## `companies_per_barracks` companies of its war goal of men (in peace too), rounded up, at least 1. It counts its usable
-## barracks and those under way. With none it builds as soon as it can pay, its reserve waived; with fewer than wanted it
-## builds one at a time and keeps its reserve. The place is a settlement the barracks' check allows (a town or larger;
-## with no town and no barracks, a village or hamlet too: decision 25): off the front, nearest the front first; on the
-## front only when no other will do, farthest from the enemy first. The step reads only AiKnow and AiBrief (never another
+## `companies_per_barracks` companies of its war goal of men (in peace too), rounded up, at least 1. It counts its raising
+## places (its current capital, which raises without a barracks, and its usable barracks: recruitment-queue.md 4.4) and the
+## barracks under way. With none it builds as soon as it can pay, its reserve waived; with fewer than wanted it builds one at
+## a time and keeps its reserve. The place is a settlement the barracks' check allows (a town or larger that is not the
+## capital: decision 30): off the front, nearest the front first; on the front only when no other will do, farthest from
+## the enemy first. The step reads only AiKnow and AiBrief (never another
 ## step module) and acts only through AiKnow.act.
 @warning_ignore_start("integer_division")
 class_name AiBarracks
@@ -14,10 +15,10 @@ extends RefCounted
 static func barracks(turn: AiTurn, game: Game, brief: AiBrief, _arg: int) -> void:
 	var tag := brief.tag
 	var want := wanted(game, brief)
-	var usable := AiKnow.usable_barracks(game, tag).size()
+	var usable := AiKnow.raising_places(game, tag).size()
 	var under_way := AiKnow.barracks_under_way(game, tag)
 	var have := usable + under_way
-	var head := "barracks: wanted %d, usable %d, under way %d" % [want, usable, under_way]
+	var head := "barracks: wanted %d, raising places %d, under way %d" % [want, usable, under_way]
 	if have >= want:
 		turn.note(tag, head + ": enough")
 		return

@@ -78,11 +78,11 @@ static func _war_declared(game: Game, entry: Dictionary, viewer: StringName, min
 	var target := StringName(str(entry.get("target", "")))
 	if not mine_now:
 		var among := "%s declared war on %s." % [_capital_the(game, tag), Words.country_the(game, target)]
-		return _line("War", "muted", among, _capital(game, tag), false, "")
+		return _line("War", "muted", among, _capital(game, tag, viewer), false, "")
 	if tag == viewer:
-		return _line("War", "bad", "You declared war on %s." % Words.country_the(game, target), _capital(game, tag),
+		return _line("War", "bad", "You declared war on %s." % Words.country_the(game, target), _capital(game, tag, viewer),
 			false, "War!")
-	return _line("War", "bad", "%s declared war on you!" % _capital_the(game, tag), _capital(game, target),
+	return _line("War", "bad", "%s declared war on you!" % _capital_the(game, tag), _capital(game, target, viewer),
 		true, "War!")
 
 
@@ -92,7 +92,7 @@ static func _peace(game: Game, entry: Dictionary, viewer: StringName, mine_now: 
 	var terms := str(entry.get("terms", ""))
 	if not mine_now:
 		var among := "Peace between %s and %s." % [Words.country_the(game, tag), Words.country_the(game, target)]
-		return _line("Peace", "muted", among, _capital(game, tag), false, "")
+		return _line("Peace", "muted", among, _capital(game, tag, viewer), false, "")
 	var other := target if tag == viewer else tag
 	var what := ""
 	match terms:
@@ -106,7 +106,7 @@ static func _peace(game: Game, entry: Dictionary, viewer: StringName, mine_now: 
 			var districts := Words.plural(_count(entry.get("moved", [])), "district", "districts")
 			what = ("you took %s" % districts) if takes else ("you gave up %s" % districts)
 	var text := "Peace with %s: %s." % [Words.country_the(game, other), what]
-	return _line("Peace", "plain", text, _capital(game, viewer), true, "Peace")
+	return _line("Peace", "plain", text, _capital(game, viewer, viewer), true, "Peace")
 
 
 ## "the war ended after 40 seasons": the seasons between the war's declaration and this peace, read from the chronicle's
@@ -297,6 +297,27 @@ static func _line(keyword: String, tone: String, text: String, hex: Vector2i, no
 	return {"keyword": keyword, "tone": tone, "text": text, "hex": hex, "notify": notify, "floating": floating, "record": -1}
 
 
+## The owner's line of a moved capital (capital_moved, recruitment-queue.md 4.4; nobody else is told): "Your capital moved to
+## Asti (8, 10): Turin (5, 9) is held by the Duchy of Milan."; a country that had none: "Your capital is now Asti (8, 10).";
+## one left with no settlement: "You hold no settlement: you have no capital." It links to the new capital and notifies.
+static func capital_line(game: Game, entry: Dictionary, mine: bool) -> Dictionary:
+	if not mine:
+		return {}
+	var to: Vector2i = entry.get("hex", WorksView.NO_HEX) if entry.get("hex") is Vector2i else WorksView.NO_HEX
+	var from: Vector2i = entry.get("from", WorksView.NO_HEX) if entry.get("from") is Vector2i else WorksView.NO_HEX
+	var by := StringName(str(entry.get("by", "")))
+	var text := ""
+	if to == WorksView.NO_HEX:
+		text = "You hold no settlement: you have no capital."
+	elif from == WorksView.NO_HEX:
+		text = "Your capital is now %s." % Words.place(game, to)
+	elif by != &"":
+		text = "Your capital moved to %s: %s is held by %s." % [Words.place(game, to), Words.place(game, from), _real(game, by)]
+	else:
+		text = "Your capital moved to %s: %s is no longer yours." % [Words.place(game, to), Words.place(game, from)]
+	return _line("Capital", "bad", text, to, true, "Capital moved")
+
+
 ## A country's real name ("the Duchy of Milan") in a line about the player's own affairs: a country at war with the player
 ## is named even when the viewer does not know it (it declared war by name, 4.15). Others' affairs use _the.
 static func _real(game: Game, tag: StringName) -> String:
@@ -315,9 +336,10 @@ static func _capital_the(game: Game, tag: StringName) -> String:
 	return LogLines.capital(Words.country_the(game, tag))
 
 
-static func _capital(game: Game, tag: StringName) -> Vector2i:
-	var c := Countries.by_tag(game, tag)
-	return c.capital if c != null else WorksView.NO_HEX
+## The link of a line to a country's capital as the viewer knows it (CapitalView.known: another country's moved capital only
+## on land the viewer has discovered), read when the line is made: after a move it leads to the town the capital is in now.
+static func _capital(game: Game, tag: StringName, viewer: StringName) -> Vector2i:
+	return CapitalView.known(game, viewer, tag)
 
 
 ## "Pavia (10, 9)" for a named fortress; the coordinates alone when the entry names none.

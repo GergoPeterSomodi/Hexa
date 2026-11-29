@@ -1,5 +1,6 @@
 ## Countries system (docs/architecture/m2-build-spec.md section 5.3):
-## owns Game.countries and Game.player, handles country lookup, playability, and choose_country.
+## owns Game.countries and Game.player, handles country lookup, playability, and choose_country. The capital a country
+## starts with is the scenario's here; Capitals places the outside powers' and moves every capital later (4.4).
 class_name Countries
 extends RefCounted
 
@@ -44,7 +45,8 @@ static func def_of(game: Game, tag: StringName) -> CountryDef:
 	return game.defs.country(tag)
 
 
-## True when `tag` exists, is alive, and has an on-map capital.
+## True when `tag` exists, is alive, and has a capital on the map (every country holding a settlement: recruitment-queue.md
+## 4.4, decision 27).
 static func playable(game: Game, tag: StringName) -> bool:
 	var c := by_tag(game, tag)
 	if c == null or not c.alive:
@@ -65,10 +67,7 @@ static func choose_check(game: Game, args: Dictionary) -> Dictionary:
 	if c == null:
 		return _refusal("no country %s" % String(tag))
 	if c.capital == Country.NO_HEX:
-		var cdef := def_of(game, tag)
-		var cname := _country_name(game, tag)
-		var cap_name := cdef.capital_name if cdef != null and not cdef.capital_name.is_empty() else "off-map"
-		return _refusal("%s cannot be played here: its capital, %s, is off this map" % [cname, cap_name])
+		return _refusal(no_capital_reason(game, tag))
 	if not c.alive:
 		return _refusal("%s is no more" % _country_name(game, tag))
 	return {"ok": true, "reason": ""}
@@ -82,6 +81,11 @@ static func choose(game: Game, args: Dictionary) -> Dictionary:
 		game.player = tag
 		game.emit({"kind": "country_chosen", "tag": tag})
 	return verdict
+
+
+## Why a country with no capital cannot be chosen: it holds no settlement on this map (4.4).
+static func no_capital_reason(game: Game, tag: StringName) -> String:
+	return "%s cannot be played here: it holds no settlement on this map" % _country_name(game, tag)
 
 
 static func _refusal(reason: String) -> Dictionary:

@@ -1,7 +1,7 @@
 # Recruitment queue, barracks and unit looks (issues 463 and 433)
 
-**Status: draft. The owner's answers of 2026-11-26 to 2026-11-28 are recorded. Nothing of the design is built; only the
-test helpers (task RQ0) are done.** Grounded in the Godot code on master.
+**Status: draft, being built. The owner's answers of 2026-11-26 to 2026-11-29 are recorded. Tasks RQ0 to RQ8b are built
+on the `recruitment` branch (section 4.4 says how RQ8b settled what this page left open); RQ9 to RQ12 and part 2 are not.** Grounded in the Godot code on master.
 
 The feature has two parts, designed here together:
 
@@ -46,11 +46,13 @@ about; the build takes it unless the owner says otherwise.
 | 29 | The extra war score and "never ceded" belong to the **current capital**; a conquered old capital is an ordinary town. | 11-29 |
 | 30 | **No free starting barracks and no village exception** (replaces decisions 13, 17, 18 and 25): a barracks is built in a town or bigger. | 11-29 |
 | 31 | **Capturing a capital still adds war score, while the captor holds it.** | 11-29 |
+| 32 | A moved capital goes to the **unoccupied settlement with the most people**, even one that is besieged or has an enemy army on it (kept as built in RQ8b). | 11-29 |
+| 33 | A barracks on the town that becomes the capital **keeps charging its upkeep** (kept as built in RQ8b). | 11-29 |
 
 How decisions 26 to 31 are read (page's choice) is in section 4.4. Where an older section speaks of a start barracks or of
 the village exception, section 4.4 replaces it.
 
-How decision 25 is read (page's choice): "no town" is no settlement of town size or bigger on land the country owns; "no
+*Decision 25 is replaced by 30; kept for the record.* How decision 25 was read (page's choice): "no town" is no settlement of town size or bigger on land the country owns; "no
 barracks" is none standing and none being built on that land; an occupied town or barracks still counts. A hamlet (a
 settlement that shrank) is allowed like a village.
 
@@ -153,15 +155,16 @@ picture on the map in this version (page's choice); the Town tab shows it.
 | `min_level` | the same | 3 (town), decision 14 |
 | `barracks` | `ScenarioDef`, a list of hexes kept by hand | the 13 hexes of section 3 |
 
-A scenario that lists none gives each capital on the map a barracks (page's choice, for made-up test scenarios).
+The scenario lists none (decision 30); the field stays for made-up test scenarios, whose listed barracks stand at the start.
 
 ### 4.2 Building one
 
 A **work**, like every other building: action `build_barracks {hex, tag}`, a `Work` with the new action `barracks`.
 
 - Checks, in order: your land; no work under way on the hex; not occupied or besieged; a settlement; no barracks there yet;
-  a **town or bigger** ("a barracks is built in a town or larger"), or any settlement while you have no town and no
-  barracks (decision 25); a free work slot (question 5); ducats; goods.
+  not your current capital ("Turin (5, 9) is your capital: companies are raised there without a barracks", 4.4); a **town
+  or bigger** ("a barracks is built in a town or larger", decision 30: no village exception); a free work slot
+  (question 5); ducats; goods.
 - It behaves as other works do: it counts down in the works step, halts under occupation, siege and in a snow winter, is
   refunded when cancelled in the season it began, and is lost with nothing back when the land is lost.
 - One work a hex: while a barracks is built, that settlement cannot be upgraded, and its people neither raise nor lower its
@@ -180,11 +183,10 @@ A **work**, like every other building: action `build_barracks {hex, tag}`, a `Wo
 | Ceded in a peace | **passes to the new owner**, working | lost (decision 7) | lost, nothing back |
 | The town shrinks to a village or hamlet | stays and works (page's choice, question 4) | stays | goes on |
 
-- **Loss of the capital.** A capital can be taken by force but is never ceded (a peace moves no capital), and it does not
-  move. While it is occupied you raise only at other barracks, or build one in another town. At the peace or the retaking it
-  comes back with its barracks. Countries are not eliminated in today's rules.
-- The seats of France, Austria and the Papal States are not capitals in the rules, so they **can** be ceded. A country that
-  loses its last barracks this way builds a new one in a town, or in a village if it has no town (decision 25).
+- **Loss of the capital** (section 4.4, decisions 28 and 29): when taken it moves at once to the largest free settlement,
+  which raises from then on; the old one is an ordinary town (it raises only with a barracks, and a peace may cede it). A
+  peace never cedes the current capital. Every country, the outside powers too, has its capital on the map, and no
+  barracks is built in a village. Countries are not eliminated in today's rules.
 - In today's rules a peace moves only land the winner already occupies, so a ceded settlement has usually lost its queue at
   the capture. Decision 7 still applies to every change of owner (developer transfer, later diplomacy).
 
@@ -209,6 +211,41 @@ A **work**, like every other building: action `build_barracks {hex, tag}`, a `Wo
   war (or the enemy's current capital, where that had nowhere to move). It counts **once** a side, however many capitals
   were taken, and ends with the war.
 - **Told.** The owner is told its capital moved. Another country sees the new pennant only on land it has discovered.
+
+**As built (task RQ8b).** Where the bullets above left a choice open, the build took these (page's choice unless marked):
+
+- **One rule, run after every change.** `Capitals.follow` runs after each capture (`Occupation.capture`: storm, siege,
+  walk-in, retake, freed land), each release (a peace, a developer transfer) and each change of owner (`Territory.transfer`).
+  In a capture the order is: the occupier is written, `district_captured`, the queue there is lost (decision 5), the war
+  notes the capital town (below), then the capital moves; a storm's sack and battle record come after. A capital taken in
+  the player's turn moves in that turn.
+- **The largest** is read from the people on the hex at that moment (equal: the lowest hex index). At the start France's
+  three villages are equal (3,000 each), so its capital is its first in map order, (1, 0), not Fréjus; Austria's is
+  Bolzano, the Papal States' Bologna.
+- **A capital whose owner changed** with every other settlement occupied goes to the country's largest settlement, occupied
+  or not (it cannot stay on land no longer its own). A country that owns no settlement has no capital (`NO_HEX`) and cannot
+  be chosen; it gets one the moment it owns a settlement.
+- **The war's memory.** Each live `War` keeps, per side, the towns it holds that were the enemy's current capital when it
+  took them (`capitals_a`, `capitals_b`). A town leaves the list the moment its holder loses control of it (a retake, another
+  country's capture, a release, a change of owner): a break is never mended, and retaking it later counts only if it is the
+  current capital again (nowhere to go). The lists empty when the war ends. They are saved with the war, in the digest, and
+  checked on load (each town is the other side's land, occupied by this side; none in an ended war). No save format change:
+  the keys are new in format 9, and a body without them reads as empty lists (no build was handed out since format 9).
+- **The words.** The war score's explanations name the term ("you hold a town that was their capital (+3)"). The owner's
+  log line and notice: "Your capital moved to Asti (8, 10): Turin (5, 9) is held by the Duchy of Milan." (War and Mine
+  filters). The build check on the capital: "Turin (5, 9) is your capital: companies are raised there without a
+  barracks". The raise check elsewhere: "no barracks at Asti (8, 10): companies are raised at your capital or where a
+  barracks stands".
+- **The fog.** Of another country a viewer knows the current capital on land it has discovered; elsewhere it keeps taking
+  the scenario's capital for it while it has not discovered that one either, and knows none once it has (no pennant there).
+  The country card, its focus, the links of log lines, the hex card's "capital" tag, the parchment's towns and the
+  computer's war aims all read this (`CapitalView.known`); a capital move has no witnesses but its owner. A twin test
+  checks it.
+- **The computer** counts its current capital among its raising places when it decides whether to build a barracks
+  (section 7's "it has"), so a small state does not build one only because the start barracks is gone. A barracks work under
+  way where the capital moves to is finished and stands (like a barracks standing there).
+- **Outside powers** keep the relation "outside power" on the country card (their capital in the scenario is off this map)
+  but are listed and chosen as any other country.
 
 ## 5. The queue
 
@@ -356,7 +393,8 @@ Same checks and actions, no shortcut. Without the two changes below its wars sta
   keeping its reserve;
 - where: a town or bigger that passes the check, not on the front, nearest the front first; if all are on the front, the
   farthest from the enemy;
-- with no town and no barracks (decision 25) the same choice is made among its villages and hamlets.
+- *(replaced by decision 30: no village is a place.)* It counts its current capital among what it has (4.4), so a
+  country whose capital is free wants a barracks only above one raising place.
 
 **Using the queue:**
 
@@ -375,8 +413,9 @@ comes with part 2.
 
 **Army tab, head:** "Men to levy 6,300 · queue 2 of 5".
 
-**No barracks** (your settlement): one stop line under the head, "No barracks here: build one in the Town tab" (a village:
-"No barracks here: a barracks is built in a town or larger"), and the company rows greyed. The line opens the Town tab.
+**No barracks** (your settlement that is not your capital: the capital raises without one, 4.4): one stop line under the
+head, "No barracks here: build one in the Town tab" (a village: "No barracks here: a barracks is built in a town or larger"),
+and the company rows greyed. The line opens the Town tab.
 
 **Company row:** figure, name, age badge, "500 men · 25 ducats + 1 iron", then `[-] 1 [+]`: the companies of that kind
 queued here. The stepper replaces the Raise button.
@@ -408,8 +447,8 @@ company.
 | building | "building · 1 of 4 seasons" |
 | can build | "cost 150 · 10 loads of timber · 10 loads of stone · upkeep 1" |
 | short | "cost 150 · you have 120", or the goods reason |
-| locked (village or hamlet, while you have a town or a barracks) | "needs a town" |
-| refused | occupied, siege, no free work slot, one job at a time |
+| locked (village or hamlet, always: decision 30) | "needs a town" |
+| refused | your capital (it raises already), occupied, siege, no free work slot, one job at a time |
 
 Hover card: "Companies are raised here: up to 5 queued, one ready a season." It has no yearly gain. A built barracks on a
 village reads "working". Foreign tile in sight: "Barracks" among the buildings in the land facts. The icon is the art
@@ -417,7 +456,7 @@ director's (a stand-in until approved).
 
 **Elsewhere:** the Raise companies window uses the same stepper and head. The company card gains "Ready: Summer 1481" and
 "Upkeep starts when ready". On your other land the dimmed Army tab reads "Companies are
-raised at a barracks" in place of "Raising needs a village or larger". Toasts: "Queued ... ready Summer 1481.",
+raised at your capital or a barracks" in place of "Raising needs a village or larger". Toasts: "Queued ... ready Summer 1481.",
 "Withdrawn: ...", "Barracks begun at ...". Developer console: `barracks c r` and `muster`. Plus and minus work from the
 keyboard.
 
@@ -512,12 +551,12 @@ Paths are under `godot/` unless they start with `tools/ui_bake`. Every task leav
 | RQ2 | M | Building a barracks: action, work, checks, capture and cession, upkeep (economy pins updated); fixed list in `RandomPlayer` | `core/systems/{works,recruiting,economy_season}.gd`, `core/state/work.gd`, `core/game/actions.gd`, `core/views/works_view.gd` | each check row; village refused; halt, cancel refund, lost on cession; barracks survives capture and passes on cession; old random streams unchanged |
 | RQ3 | S/M | Town tab tile, hover card, work words and marks, foreign land facts | `core/views/{tile_buildings,building_card,tile_view,log_lines}.gd`, `shell/panels/tile_tabs/building_strips.gd`, `shell/map/work_marks.gd` | each row state; no gain figure; foreign tile only in sight |
 | RQ4 | S/M | The computer builds barracks | `core/ai/{ai_turn,ai_know}.gd`, a new AI step file, `core/defs/ai_def.gd`, `data/defs/ai.tres` | wanted number per country; none: reserve waived; place choice; slot respected |
-| RQ4b | S | A village barracks for a country with no town and no barracks (decision 25): the rule, its words in the Town tab, the computer's choice | `core/systems/recruiting.gd`, `core/ai/ai_barracks.gd`, `core/views/barracks_view.gd` | allowed only then; refused with a town or a barracks, standing or being built; the computer builds it |
+| RQ4b | S | *Undone by RQ8b (decision 30).* A village barracks for a country with no town and no barracks (decision 25): the rule, its words in the Town tab, the computer's choice | `core/systems/recruiting.gd`, `core/ai/ai_barracks.gd`, `core/views/barracks_view.gd` | allowed only then; refused with a town or a barracks, standing or being built; the computer builds it |
 | RQ5 | S | The muster entry: state, save, digest, load checks. No rule yet | new `core/state/muster.gd`, `core/game/{game,snapshot}.gd` | round trip; each planted fault refused |
 | RQ6 | M | `raise` queues (limit 5 replaces the season cap; until RQ8 at any settlement), `withdraw`, `muster` step with all the waiting rules, `dev_muster`, men and refunds; computer counts and uses the queue; helpers and UI tools; minimal toast | `core/systems/{recruiting,military}.gd`, `core/game/{actions,season,replay}.gd`, `core/ai/{ai_forces,ai_know}.gd`, `core/views/{tile_army,company_card}.gd`, `shell/hud/dev_commands.gd`, `tests/core/army_fixture.gd`, `tests/shell/app_flow_helpers.gd`, `tools/ui/{shot_ui_m6,perf_ui_m6,shot_ui_tile}.gd` | queue then withdraw restores money, goods and people; ready exactly one season later and able to march; never two a settlement a season; 6th refused; waits for siege, enemy, occupation and no room, blocking those behind; non-enemy changes nothing; computer within goal and depth; replay equal |
 | RQ7 | S | Loss of the queue: capture, cession, transfer; the load check refuses an entry on land its tag does not hold unoccupied | `core/systems/{recruiting,occupation,wars}.gd`, `core/game/game.gd` | each way of losing it (storm, siege, walk-in, peace, transfer); men return; save and load after each |
 | RQ8 | S | **The requirement:** `raise` needs a barracks, and so does a saved entry; helper and fixtures give one | `core/systems/military.gd`, `core/ai/ai_forces.gd`, `core/views/tile_view.gd`, `tests/core/{army_fixture,random_player}.gd`, tests that act `raise` | refused without; occupied only barracks: none raised; rebuilt barracks raises; every country raises at the start |
-| RQ8b | M | **Capitals** (decisions 26 to 30, section 4.4): a capital raises; every country has one; it moves when conquered; start barracks and village exception removed; war score (decision 31), peace, computer, labels and words follow the current capital | `core/systems/{recruiting,countries,occupation,territory,wars}.gd`, `core/ai/`, `core/views/`, `shell/map/{capital_marks,map_armies}.gd`, `data/scenarios/` | each way of losing a capital; nowhere free; load of a moved capital; twin fog test; every country can raise at the start; all-computer runs |
+| RQ8b | M | **Capitals** (decisions 26 to 30, section 4.4; built, see "As built"): a capital raises; every country has one; it moves when conquered; start barracks and village exception removed; war score (decision 31), peace, computer, labels and words follow the current capital | `core/systems/{recruiting,countries,occupation,territory,wars}.gd`, `core/ai/`, `core/views/`, `shell/map/{capital_marks,map_armies}.gd`, `data/scenarios/` | each way of losing a capital; nowhere free; load of a moved capital; twin fog test; every country can raise at the start; all-computer runs |
 | RQ9 | M | Remove mustering, the disband refund and `raise_cap` | `core/state/army.gd`, `core/systems/{movement,movement_phase,walk_now,military}.gd`, `core/defs/family_def.gd`, `data/defs/families/settlements.tres`, `core/views/{move_preview,move_words,army_view,summary_armies,reminders,company_card}.gd`, `shell/map/{army_token,army_tokens,move_orders}.gd`, `shell/panels/army_panel.gd`, `tools/{army_report.gd,probes/probe_movement.gd}` | a new company marches at once; disband returns men only and asks; report shows barracks |
 | RQ10 | M | Events, log, season report, reminder, statistics, notices | `core/views/{log_lines,season_summary,summary_doings,summary_armies,reminders}.gd`, `core/state/chronicle.gd`, `shell/autoload/{events,session}.gd`, `shell/hud/{notifications,chips,task_flag}.gd` | each line; cost shown at queuing only; foreign queues invisible (twin test); stats rules |
 | RQ11 | M | Stepper, queue list, footer row, no-barracks line, Raise window, tooltips, toasts, player docs | `shell/ui/company_row.gd`, `shell/panels/tile_tabs/army_tab.gd`, `shell/screens/raise_screen.gd`, `shell/panels/{tile_window.gd,tile_tabs/job_line.gd}`, `core/views/tile_army.gd`, `README.md` | every state of section 8; keyboard; fit at the smallest window; monkey |

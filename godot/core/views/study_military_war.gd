@@ -67,6 +67,9 @@ static func _row(game: Game, viewer: StringName, w: War) -> Dictionary:
 		"won": w.won_a if mine_a else w.won_b, "lost": w.won_b if mine_a else w.won_a,
 		"yours_lost": w.lost_a if mine_a else w.lost_b, "theirs_lost": w.lost_b if mine_a else w.lost_a,
 		"held_theirs": Wars.occupied_count(game, viewer, enemy), "held_yours": Wars.occupied_count(game, enemy, viewer),
+		"capital_note": CapitalView.score_note(game, viewer, enemy) if w.live() else "",
+		"capital_for": w.live() and Wars.holds_capital(game, viewer, enemy),
+		"capital_against": w.live() and Wars.holds_capital(game, enemy, viewer),
 		"tone": tone if w.live() else "plain",
 	}
 

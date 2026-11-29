@@ -104,7 +104,7 @@ func test_with_no_barracks_every_row_is_off_with_the_rules_words() -> void:
 	_g.version += 1
 	var screen := await _open(_hex)
 	var rows := screen.company_rows()
-	var want := "no barracks at %s: companies are raised where a barracks stands" % Military.hex_text(_g, _hex)
+	var want := "no barracks at %s: companies are raised at your capital or where a barracks stands" % Military.hex_text(_g, _hex)
 	var off := rows.filter(func(r: CompanyRow) -> bool: return r.hammer().disabled and r.hammer().tooltip_text == want)
 	assert_eq([rows.size(), off.size()], [4, 4])
 	assert_false(screen.head_label().text.contains("queue "), screen.head_label().text)

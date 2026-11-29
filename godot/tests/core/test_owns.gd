@@ -26,7 +26,7 @@ const PHASE_OWNERS := {
 	&"movement": ["armies", "countries", "battles"],  # the walks; explored along them (Vision.see_path, 5.0 R4); engage (M7)
 	# musters (RQ7, here and in march_on): a capture ends the queue of the settlement taken (Recruiting.lose_unheld).
 	&"battles": ["armies", "battles", "wars", "occupier", "garrison", "unsupported", "people", "people_flows", "luck", "countries", "musters"],  # countries: a capture explores its taker's land (FG4, fog R9)
-	&"sieges": ["sieges", "occupier", "garrison", "unsupported", "people", "people_flows", "countries", "musters"],  # countries: a capture explores (FG4, R9)
+	&"sieges": ["sieges", "occupier", "garrison", "unsupported", "people", "people_flows", "countries", "musters", "wars"],  # countries: a capture explores (FG4, R9), a taken capital moves (RQ8b); wars: the capital town taken (4.4)
 	&"war": ["wars", "occupier", "garrison", "unsupported", "owner", "armies", "countries"],  # a timer peace moves no owner (4.9); a peace explores the land it moves (FG4, R10, R17)
 	&"supply": ["armies", "stores", "people", "people_flows"],  # hunger through Armies, food through Stores, foraging through People
 	&"production": ["stores", "countries"],
@@ -161,10 +161,13 @@ func test_every_action_changes_only_its_owners_and_the_door() -> void:
 func test_building_a_barracks_writes_only_the_owners_fields() -> void:
 	var g := _game()
 	g.act("choose_country", {"tag": &"AAA"})
-	var hex := ScenarioFixture.ALPHA_CAPITAL
+	# A town of Alpha's beside its capital (none is built on the capital, recruitment-queue.md 4.4): a test's state.
+	var hex := ScenarioFixture.ALPHA_CAPITAL + Vector2i(1, 0)
 	var i := g.map.index_of(hex)
-	g.state.barracks[i] = 0  # the capital's own, taken off to build one
+	assert_eq(Territory.owner_tag(g, hex), &"AAA", "precondition: Alpha's land")
+	g.state.main_use[i] = ImproveRules.SETTLEMENT
 	g.state.level[i] = g.defs.barracks.min_level
+	g.districts.clear()
 	g.dev_money(&"AAA", 1000)
 	for key: String in g.defs.barracks.cost_goods:
 		g.dev_goods(&"AAA", g.defs.good_id(StringName(key)), 100)

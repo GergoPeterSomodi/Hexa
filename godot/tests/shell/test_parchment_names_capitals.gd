@@ -99,8 +99,9 @@ func _lost(labels: ParchmentLabels, g: Game) -> Array[String]:
 
 func test_only_small_countries_with_no_room_lose_their_names() -> void:
 	var g := _full()
+	# RQ8b: with Bologna a capital (the Papal States' seat on the map) Ferrara has no room at 34 px and text 150 either.
 	var allowed: Array[String] = ["29 100: Mantua", "29 150: Ferrara", "29 150: Mantua", "29 150: Siena",
-		"34 100: Mantua", "34 150: Mantua"]
+		"34 100: Mantua", "34 150: Ferrara", "34 150: Mantua"]
 	assert_eq(_lost(_labels(g), g), allowed)
 	var short := _lost(_labels(g, NoLast.new()), g)
 	assert_gt(short.size(), allowed.size(), "(P) a search without its last step loses more names, and it is reported")

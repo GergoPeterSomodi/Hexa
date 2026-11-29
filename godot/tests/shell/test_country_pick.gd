@@ -44,16 +44,17 @@ func _tap(keycode: Key) -> void:
 	_harness.send_key(keycode, false)
 
 
-func test_list_is_the_playable_countries_largest_first_and_france_is_outside() -> void:
+## Every country has a capital on the map now (recruitment-queue.md 4.4): France, Austria and the Papal States are listed too.
+func test_list_is_every_country_largest_first() -> void:
 	var pick := await _open()
 	var tags := pick.row_tags()
 	assert_true(tags.has(&"GEN"))
-	assert_false(tags.has(&"FRA"), "an outside power is not in the list")
+	assert_eq(tags.size(), 13, "the outside powers are in the list")
 	for i: int in range(1, tags.size()):
 		var before := CountryCard.of(Session.game, tags[i - 1])["districts"] as int
 		var after := CountryCard.of(Session.game, tags[i])["districts"] as int
 		assert_true(before >= after, "largest first")
-	assert_true(pick.outside_lines().has("France: Paris is off this map"))
+	assert_eq(pick.outside_lines(), [] as Array[String], "no country is left out")
 
 
 func test_pick_is_an_overlay_with_focus_on_the_first_row() -> void:
@@ -89,15 +90,11 @@ func test_enter_shows_the_country_then_enter_again_chooses_it() -> void:
 	assert_eq(_harness.stack.count(), 0, "the pick ends on country_chosen")
 
 
-func test_play_as_refuses_an_outside_power_with_a_toast_and_changes_nothing() -> void:
+func test_play_as_an_outside_power_chooses_it() -> void:
 	await _open()
 	var pick := _harness.stack.top() as CountryPick
-	var tones: Array = []
-	_harness.ctx.toast_requested.connect(func(text: String, tone: StringName) -> void: tones.append(tone))
-	assert_false(pick.play(&"FRA"))
-	assert_eq(tones, [&"bad"])
-	assert_eq(Session.player_tag(), &"", "no player is chosen")
-	assert_eq(_harness.stack.count(), 1)
+	assert_true(pick.play(&"FRA"))
+	assert_eq(Session.player_tag(), &"FRA", "France is chosen")
 
 
 func test_a_map_click_shows_the_clicked_country() -> void:

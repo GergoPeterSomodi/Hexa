@@ -310,3 +310,36 @@ func test_a_battle_row_asks_for_its_record() -> void:
 	assert_eq(_battle_table(page).total_count(), 1, "one battle row")
 	_battle_table(page).row_activated.emit({"request": [&"battle", r.id]})
 	assert_eq(_requests.back(), [&"battle", r.id], "Open asks for the battle dock at the record")
+
+
+## RQ8b review: with the capital term counting both ways the Wars table still fits the 1020 px page: its columns' widths sum to
+## no more than the table, the held cell carries the short term and the sentences stand wrapped under the table.
+func test_the_wars_table_with_the_capital_terms_fits_the_page() -> void:
+	var harness := UIHarness.new(Vector2i(1280, 720))
+	harness.mount(self)
+	var enemy := &"SAV"
+	WarFixture.declared_now(_g, ArmyFixture.TAG, enemy)
+	Occupation.capture(_g, Countries.by_tag(_g, enemy).capital, ArmyFixture.TAG, &"storm", {})
+	Occupation.capture(_g, Countries.by_tag(_g, ArmyFixture.TAG).capital, enemy, &"storm", {})
+	_g.version += 1
+	var host := Control.new()
+	host.theme = KitTheme.load_for(1.0)
+	harness.viewport.add_child(host)
+	host.size = Vector2(1020.0, 720.0)
+	var page := (load(SCENE) as PackedScene).instantiate() as PageMilitary
+	page.milestone = "8"
+	host.add_child(page)
+	page.refresh(_g, &"open")
+	page.size = host.size
+	await harness.wait_frames(self, 4)
+	var table := page.find_child("WarTable", true, false) as StudyTable
+	var total := 0
+	for c: int in table.tree().columns:
+		total += table.tree().get_column_width(c)
+	assert_lte(total, int(host.size.x), "the columns fit the page")
+	assert_lte(page.get_combined_minimum_size().x, host.size.x, "no horizontal overflow")
+	assert_true(_cells(table, 0).has("+3 %s" % Words.signed(-3)), "the short term in its column: %s" % str(_cells(table, 0)))
+	var notes := page.find_child("WarNotes", true, false) as Label
+	assert_true(notes.visible and notes.text.contains("you hold a town that was their capital"), notes.text)
+	assert_eq(notes.autowrap_mode, TextServer.AUTOWRAP_WORD_SMART)
+	harness.dispose()

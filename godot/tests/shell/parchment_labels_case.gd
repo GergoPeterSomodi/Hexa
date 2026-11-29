@@ -91,6 +91,16 @@ func _named(items: Array[Dictionary], kind: StringName) -> Array[Dictionary]:
 	return out
 
 
+## The capitals whose town has a name to show (a capital on a nameless village, France's (1, 0) in 1480, has a dot alone:
+## recruitment-queue.md 4.4, RQ8b).
+func _nameable(items: Array[Dictionary], kind: StringName) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for item: Dictionary in _of(items, kind):
+		if str(item.get("name", "")) != "":
+			out.append(item)
+	return out
+
+
 func _font(key: String) -> Font:
 	return load(Tokens.FONTS[key]) as Font
 

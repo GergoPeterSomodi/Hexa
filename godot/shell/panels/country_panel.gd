@@ -113,7 +113,7 @@ func show_button() -> KitButton:
 	return _show
 
 
-## The capital link, or null when the capital is off the map.
+## The capital link, or null when there is no capital to show (none, or not known: CountryCard).
 func capital_button() -> Button:
 	for child: Node in _ledger.get_children():
 		if child is Button:
@@ -212,7 +212,7 @@ func _add_row(key_text: String, value: Control) -> void:
 func _capital_control(cap: Dictionary) -> Control:
 	var cap_name := str(cap["name"])
 	if bool(cap["off_map"]):
-		return _value(cap_name + ", off this map")
+		return _value(str(cap.get("text", cap_name)))
 	var hex := cap["hex"] as Vector2i
 	return _link(cap_name, "Show the capital on the map", func() -> void: look_at_requested.emit(hex))
 

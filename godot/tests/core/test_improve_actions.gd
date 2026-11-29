@@ -429,7 +429,10 @@ func test_owns_boundaries_and_planted_fault() -> void:
 
 	var before_transfer := _snapshot_owned_fields(game)
 	Territory.transfer(game, [ScenarioFixture.BETA_CAPITAL], 1)
-	assert_eq(_owns_violations(before_transfer, _snapshot_owned_fields(game), Territory.OWNS), [] as Array[String])
+	# RQ8b: a capital that changes owner moves at once (Capitals.follow writes Country.capital, in `countries`).
+	var transfer_owns: Array[String] = Territory.OWNS.duplicate()
+	transfer_owns.append("countries")
+	assert_eq(_owns_violations(before_transfer, _snapshot_owned_fields(game), transfer_owns), [] as Array[String])
 
 	var before_choose := _snapshot_owned_fields(game)
 	game.act("choose_country", {"tag": &"AAA"})

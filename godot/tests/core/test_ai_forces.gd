@@ -323,8 +323,9 @@ func test_the_place_order_is_nearest_the_front_then_most_men_then_hex_index() ->
 
 
 ## The first place of the order that has a barracks: the computer queues nowhere else (RQ8).
+## The first raising place of the order: a barracks or the capital, which raises without one (recruitment-queue.md 4.4).
 func _first_barracks(b: AiBrief) -> Vector2i:
-	return AiForces.place_order(_g, b).filter(func(h: Vector2i) -> bool: return Recruiting.has_barracks(_g, h))[0]
+	return AiForces.place_order(_g, b).filter(func(h: Vector2i) -> bool: return Recruiting.raises_here(_g, h))[0]
 
 
 func test_a_raise_is_made_at_the_place_nearest_the_front() -> void:

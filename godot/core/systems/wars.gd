@@ -72,8 +72,8 @@ static func occupied_count(game: Game, by: StringName, of_tag: StringName) -> in
 
 
 ## The score of a against b (4.2, the M9 seam): the districts a holds of b's, less those b holds of a's, with the capital
-## term (capital_score each) for a capital held. Antisymmetric: score(b, a) == -score(a, b). 0 for an unknown tag or
-## the same country.
+## term (capital_score once a side, recruitment-queue.md 4.4 and decision 31: see holds_capital). Antisymmetric:
+## score(b, a) == -score(a, b). 0 for an unknown tag or the same country.
 static func score(game: Game, a: StringName, b: StringName) -> int:
 	var ca := Countries.by_tag(game, a)
 	var cb := Countries.by_tag(game, b)
@@ -81,11 +81,53 @@ static func score(game: Game, a: StringName, b: StringName) -> int:
 		return 0
 	var capital := _def(game).capital_score if _def(game) != null else 0
 	var total := occupied_count(game, a, b) - occupied_count(game, b, a)
-	if _holds_capital(game, ca, cb):
+	if holds_capital(game, a, b):
 		total += capital
-	if _holds_capital(game, cb, ca):
+	if holds_capital(game, b, a):
 		total -= capital
 	return total
+
+
+## Whether `by` earns the capital term against `of` (4.4, decisions 29 and 31): in their live war it holds, without a break
+## since it took it, a town that was the current capital of `of` when it took it (War.capitals_of), or it holds the current
+## capital of `of` (one that had nowhere to move). Once a side however many; nothing outside a live war.
+static func holds_capital(game: Game, by: StringName, of: StringName) -> bool:
+	var w := War.live_between(game.wars, by, of) if game != null else null
+	if w == null:
+		return false
+	if not w.capitals_of(by).is_empty():
+		return true
+	var cby := Countries.by_tag(game, by)
+	var cof := Countries.by_tag(game, of)
+	return cby != null and cof != null and _holds_capital(game, cby, cof)
+
+
+## A capture (Occupation.capture, before the capital moves): the war forgets every capital town held through `hex` (another
+## country controls it now), then, when `taker` occupies the hex and it is the current capital of its owner and the two are at
+## war, that war remembers it for the taker (4.4: "a town that was the enemy's capital when it took it in this war").
+static func note_taken(game: Game, hex: Vector2i, taker: StringName) -> void:
+	if game == null or game.wars.is_empty():
+		return
+	forget_held(game, [hex] as Array[Vector2i])
+	var owner := Countries.by_id(game, Territory.owner_id(game, hex))
+	if owner == null or owner.tag == taker or owner.capital != hex:
+		return
+	var w := War.live_between(game.wars, taker, owner.tag)
+	if w != null and not w.capitals_of(taker).has(hex):
+		w.capitals_of(taker).append(hex)
+
+
+## A change of control or owner on `hexes` that is no capture by a holder (Occupation.release, Territory.transfer, and every
+## capture first): each live war forgets the capital towns on them, whose hold is broken.
+static func forget_held(game: Game, hexes: Array[Vector2i]) -> void:
+	if game == null:
+		return
+	for w: War in game.wars:
+		if not w.live() or (w.capitals_a.is_empty() and w.capitals_b.is_empty()):
+			continue
+		for hex: Vector2i in hexes:
+			w.capitals_a.erase(hex)
+			w.capitals_b.erase(hex)
 
 
 ## The truce between a and b: the first season either may declare again, from the newest ended war between them
@@ -306,13 +348,16 @@ static func end_war(game: Game, war: War, terms: StringName, actor: StringName) 
 	war.end_turn = game.turn
 	war.terms = terms
 	war.moved = moved.size()
-	Occupation.release(game, released)
+	war.capitals_a.clear()  # the capital term ends with the war (4.4)
+	war.capitals_b.clear()
+	Occupation.release(game, released)  # the capitals follow once, after the land has moved (below)
 	for hex: Vector2i in moved:
 		Occupation.set_garrison(game, hex, 0)
 	game.emit({"kind": "peace_made", "tag": tag, "target": target, "war": war.id, "terms": terms, "moved": moved,
 		"released": released, "witnesses": living_tags(game)})
 	if not moved.is_empty():
 		Territory.transfer(game, moved, Countries.by_tag(game, winner).id)
+	Capitals.follow.call(game)  # after the release and the transfer: a capital freed or ceded moves once (4.4)
 	var later: Array[Dictionary] = []
 	_send_armies_home(game, later)
 	for event: Dictionary in later:
@@ -570,7 +615,7 @@ static func _roster_problem(game: Game, tag: StringName, target: StringName) -> 
 	return ""
 
 
-## True when `by` holds the capital of `of` (the capital is `of`'s, the occupier is `by`). A capital off the map counts for
+## True when `by` holds the current capital of `of` (the capital is `of`'s, the occupier is `by`). No capital counts for
 ## nobody.
 static func _holds_capital(game: Game, by: Country, of: Country) -> bool:
 	if game.map == null or game.state == null:
@@ -582,7 +627,8 @@ static func _holds_capital(game: Game, by: Country, of: Country) -> bool:
 
 
 ## One saved war checked against the game: both countries exist; a live war names two living countries (an ended one may
-## name a country that died after the peace: extinction comes later), and the season and the counts are in range.
+## name a country that died after the peace: extinction comes later), and the season and the counts are in range. Each
+## capital town (4.4) is land of the other side that this side occupies now, and in one list only.
 static func _war_ok(game: Game, w: War) -> bool:
 	for tag: StringName in [w.a, w.b]:
 		var c := Countries.by_tag(game, tag)
@@ -593,6 +639,13 @@ static func _war_ok(game: Game, w: War) -> bool:
 	for n: int in [w.won_a, w.won_b, w.lost_a, w.lost_b]:
 		if n > WarDef.MAX_COUNT:
 			return false
+	for side: StringName in [w.a, w.b]:
+		var by := Countries.by_tag(game, side)
+		var of := Countries.by_tag(game, w.other(side))
+		for hex: Vector2i in w.capitals_of(side):
+			var i := game.map.index_of(hex)
+			if i < 0 or i >= game.state.occupier.size() or int(game.state.owner[i]) != of.id or int(game.state.occupier[i]) != by.id:
+				return false
 	return w.moved <= game.map.hex_count()
 
 

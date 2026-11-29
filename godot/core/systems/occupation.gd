@@ -236,7 +236,9 @@ static func standing(game: Game) -> PackedByteArray:
 ## Makes `tag` the controller of a hex (its occupier, or 0 when tag is the owner): the garrison's men are lost (returned
 ## in the event as `garrison_lost`), unsupported is reset, and one district_captured is emitted with `info` added (name,
 ## seasons, opened). The change joins the pending flush. A queue whose country no longer holds the hex is lost at once
-## (Recruiting.lose_unheld, after the event). Nothing happens when tag already controls the hex.
+## (Recruiting.lose_unheld, after the event); then the war remembers a town that was the enemy's capital when taken
+## (Wars.note_taken), and a capital its country no longer holds moves (Capitals.follow: recruitment-queue.md 4.4). Nothing
+## happens when tag already controls the hex.
 static func capture(game: Game, hex: Vector2i, tag: StringName, by: StringName, info: Dictionary) -> void:
 	var i := _index(game, hex)
 	var taker := _id_of(game, tag)
@@ -262,10 +264,14 @@ static func capture(game: Game, hex: Vector2i, tag: StringName, by: StringName, 
 		event[key] = info[key]
 	game.emit(event)
 	Recruiting.lose_unheld.call(game, hex)  # called by reference: Recruiting reads this file
+	Wars.note_taken.call(game, hex, tag)  # before the capital moves: was it the owner's capital when taken?
+	Capitals.follow.call(game)
 
 
 ## Gives back the hexes to their owners (a peace, a developer transfer): occupier 0 and unsupported 0 where somebody
-## occupies them; the change joins the pending flush.
+## occupies them; the change joins the pending flush. A capital town held through them is held no more (Wars.forget_held).
+## The capitals are not moved here: both callers (the peace, the developer transfer) move owners next and then run
+## Capitals.follow once, so a capital never moves onto land that is about to change hands and back (4.4).
 static func release(game: Game, hexes: Array[Vector2i]) -> void:
 	var changed := false
 	for hex: Vector2i in hexes:
@@ -278,6 +284,7 @@ static func release(game: Game, hexes: Array[Vector2i]) -> void:
 		changed = true
 	if changed:
 		game.war_cache.forget_control()
+		Wars.forget_held.call(game, hexes)
 
 
 ## Sets a fortress's garrison to `men`, between 0 and its full garrison. The caller books any men lost.

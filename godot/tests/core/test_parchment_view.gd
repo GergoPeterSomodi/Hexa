@@ -680,7 +680,7 @@ func test_towns_read_the_state_and_the_capitals() -> void:
 	var genoa := Countries.by_tag(g, GEN)
 	var village := -1
 	for i: int in g.map.hex_count():
-		if g.state.main_use[i] == ImproveRules.SETTLEMENT and g.state.level[i] == 2 and g.map.hex_of(i) != genoa.capital:
+		if g.state.main_use[i] == ImproveRules.SETTLEMENT and g.state.level[i] == 2 and not Capitals.is_seat(g, g.map.hex_of(i)):
 			village = i
 			break
 	var listed := func(hex: Vector2i) -> Array:

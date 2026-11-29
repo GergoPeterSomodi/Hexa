@@ -604,6 +604,8 @@ func drain() -> void:
 				Events.siege_lifted.emit(event["hex"], StringName(event["tag"]), StringName(event["why"]))
 			"district_captured":
 				Events.district_captured.emit(event["hex"], StringName(event["tag"]), StringName(event["by"]))
+			"capital_moved":
+				Events.capital_moved.emit(StringName(event["tag"]), event["from"], event["hex"])
 			"controllers_changed":
 				var changed: Array[Vector2i] = []
 				changed.assign(event["hexes"] as Array)  # typed before the emit (A11)

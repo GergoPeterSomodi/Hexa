@@ -88,25 +88,19 @@ func test_genoa_card_before_and_after_choosing_genoa() -> void:
 	assert_eq(ven["relation"], &"other")
 
 
-func test_france_outside_power_with_reason_and_region_focus() -> void:
+## An outside power (its capital in the scenario is off this map) has its largest settlement for a capital (recruitment-queue.md
+## 4.4): it is playable, still called an outside power, and its card shows and focuses its capital, a nameless village.
+func test_france_outside_power_with_its_capital_on_the_map() -> void:
 	assert_true(bool(_game.act("choose_country", {"tag": &"SAV"})["ok"]))
 	var fra := CountryCard.of(_game, &"FRA")
 	assert_eq(fra["relation"], &"outside")
-	assert_false(bool(fra["playable"]))
-	assert_eq(str(fra["play_reason"]), "France cannot be played here: its capital, Paris, is off this map")
+	assert_true(bool(fra["playable"]))
+	assert_eq(str(fra["play_reason"]), "")
 
 	var cap: Dictionary = fra["capital"]
-	assert_eq(str(cap["name"]), "Paris")
-	assert_eq(cap["hex"], Country.NO_HEX)
-	assert_true(bool(cap["off_map"]))
-
-	var focus: Vector2i = fra["focus"]
-	assert_true(_game.map.is_land(focus))
-	assert_eq(Territory.owner_tag(_game, focus), &"FRA")
-	# Focus must sit in France's larger region (27 hexes, Dauphiné-Provence).
-	var fra_regions := ScenarioGrowth.regions(_game.map, _game.state.owner, _game.scenario.id_of(&"FRA"))
-	var largest := fra_regions[0] if fra_regions[0].size() > fra_regions[1].size() else fra_regions[1]
-	assert_true(largest.has(_game.map.index_of(focus)))
+	assert_eq([cap["hex"], cap["off_map"]], [Vector2i(1, 0), false])
+	assert_eq(str(cap["name"]), Words.place(_game, Vector2i(1, 0)), "a village with no place name is named by Words.place")
+	assert_eq(fra["focus"], Vector2i(1, 0), "the focus is the capital")
 
 	var sum := 0
 	for row: Variant in fra["land"] as Array:
@@ -118,7 +112,7 @@ func test_france_outside_power_with_reason_and_region_focus() -> void:
 func test_treasury_is_exact_yours_with_the_season_and_a_known_foreign_one_alone() -> void:
 	var game := EconomyFixture.game(&"GEN")
 	var gen := CountryCard.of(game, &"GEN")["treasury"] as Dictionary
-	assert_eq(gen, {"shown": true, "value": 610, "own": true, "change": 0, "expected": 85, "expected_realm": 92, "tax": "Normal"})
+	assert_eq(gen, {"shown": true, "value": 610, "own": true, "change": 0, "expected": 86, "expected_realm": 93, "tax": "Normal"})
 	var mlo := CountryCard.of(game, &"MLO")["treasury"] as Dictionary
 	assert_true(bool(mlo["shown"]))
 	assert_false(bool(mlo["own"]), "another country's card carries no change and no tax")
@@ -140,8 +134,8 @@ func test_own_treasury_change_after_a_season() -> void:
 	var game := EconomyFixture.game(&"GEN")
 	assert_true(bool(Season.run(game)["ok"]))
 	var gen := CountryCard.of(game, &"GEN")["treasury"] as Dictionary
-	assert_eq(int(gen["value"]), 695)
-	assert_eq(int(gen["change"]), 85)
+	assert_eq(int(gen["value"]), 696)
+	assert_eq(int(gen["change"]), 86)
 	assert_eq(gen["tax"], "Normal")
 
 

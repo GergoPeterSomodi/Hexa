@@ -13,7 +13,7 @@ class_name PageMilitary
 extends StudyPage
 
 const NO_DATA := "No data yet."
-const NO_ARMY := "You have no army. Companies are raised at a barracks (the Army tab of its settlement)."
+const NO_ARMY := "You have no army. Companies are raised at your capital or a barracks (the Army tab of its settlement)."
 const NO_SEEN := "No foreign army in sight."
 const SPAN_KEY := "state/study_span"
 const SPAN_CHOICES: Array[int] = [12, 40]
@@ -67,6 +67,8 @@ var _seen: StudyTable = null
 var _no_seen: Label = null
 var _wars: StudyTable = null
 var _no_war: Label = null
+var _war_notes: Label = null  # the capital terms in words, under the Wars table (RQ8b)
+var _points := 3  # the capital term's points (WarDef.capital_score), read at each refresh
 var _battles: StudyTable = null
 var _no_battle: Label = null
 var _last_game: Game = null
@@ -84,6 +86,8 @@ func refresh(game: Game, _tag: StringName) -> void:
 	_last_game = game
 	_read_span()
 	var data := StudyMilitary.of(null, &"", span)
+	if game != null and game.defs != null and game.defs.war != null:
+		_points = game.defs.war.capital_score
 	if game != null and game.player != &"":
 		data = StudyMilitary.of(game, game.player, span)
 	_fill(data)
@@ -261,6 +265,11 @@ func _build_wars(flow: Container) -> void:
 	_no_war.name = "NoWar"
 	_no_war.visible = false
 	box.add_child(_no_war)
+	_war_notes = PanelKit.label("", &"Hint")
+	_war_notes.name = "WarNotes"
+	_war_notes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_war_notes.visible = false
+	box.add_child(_war_notes)
 
 
 func _build_battles(flow: Container) -> void:
@@ -306,6 +315,7 @@ func _war_columns() -> Array:
 		{"id": &"yours", "title": "Your losses", "kind": &"number", "expand": false, "min_width": 100},
 		{"id": &"theirs", "title": "Theirs", "kind": &"number", "expand": false, "min_width": 80},
 		{"id": &"held", "title": "Held", "kind": &"text", "min_width": 150},
+		{"id": &"capital", "title": "Capital", "kind": &"text", "expand": false, "min_width": 70},
 		{"id": &"state", "title": "State", "kind": &"text", "min_width": 150},
 		{"id": &"go", "title": "", "kind": &"button", "expand": false, "min_width": 44},
 	]
@@ -343,6 +353,8 @@ func _fill(data: Dictionary) -> void:
 	_no_army.visible = (data["rows"] as Array).is_empty()
 	_wars.set_rows(_war_rows_of(data["wars"]))
 	_no_war.visible = (data["wars"] as Array).is_empty()
+	_war_notes.text = _capital_notes(data["wars"])
+	_war_notes.visible = _war_notes.text != ""
 	_battles.set_rows(_battle_rows_of(data["battles"]))
 	_no_battle.visible = (data["battles"] as Array).is_empty()
 	_seen.set_rows(_seen_rows_of(data["seen"]))
@@ -413,6 +425,32 @@ func _seen_rows_of(seen: Array) -> Array:
 	return out
 
 
+## "2 of theirs · none of yours".
+static func _held_words(w: Dictionary) -> String:
+	return "%s of theirs · %s of yours" % [Words.number(int(w["held_theirs"])), Words.number(int(w["held_yours"]))]
+
+
+## The capital term short, its own narrow column (RQ8b): "+3", "−3", "+3 −3" when it counts both ways, "" when it does not;
+## the sentences are the line under the table (_capital_notes).
+static func _capital_words(w: Dictionary, points: int) -> String:
+	var parts := PackedStringArray()
+	for side: Array in [["capital_for", points], ["capital_against", -points]]:
+		if bool(w.get(side[0], false)):
+			parts.append(Words.signed(int(side[1])))
+	return " ".join(parts)
+
+
+## The capital terms in words, one sentence a war, under the table ("Savoy: you hold a town that was their capital (+3)."),
+## wrapped so they never widen the page; "" when none counts.
+static func _capital_notes(wars: Array) -> String:
+	var lines := PackedStringArray()
+	for w: Dictionary in wars:
+		if str(w.get("capital_note", "")) != "":
+			lines.append("%s: %s." % [str(w["country"]), str(w["capital_note"])])
+	return "
+".join(lines)
+
+
 ## The wars table's rows: the war's id; Go asks [&"country", enemy] (the country panel, where the war section is).
 func _war_rows_of(wars: Array) -> Array:
 	var out: Array = []
@@ -424,7 +462,8 @@ func _war_rows_of(wars: Array) -> Array:
 			&"battles": "%s won, %s lost" % [Words.number(int(w["won"])), Words.number(int(w["lost"]))],
 			&"yours": int(w["yours_lost"]),
 			&"theirs": int(w["theirs_lost"]),
-			&"held": "%s of theirs · %s of yours" % [Words.number(int(w["held_theirs"])), Words.number(int(w["held_yours"]))],
+			&"held": _held_words(w),
+			&"capital": _capital_words(w, _points),
 			&"state": {"text": str(w["state_text"]), "tone": StringName(str(w["tone"]))},
 			&"go": {"text": GO_TEXT},
 		}})

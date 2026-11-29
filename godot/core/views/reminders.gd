@@ -473,17 +473,14 @@ static func free_slot(game: Game, tag: StringName) -> Dictionary:
 	}
 
 
-## {action, action_label, hex} that looks at the capital of `tag`: [&"look_at", capital], "Show Genoa"; no action
-## (an empty list and label) when the country or its capital is missing.
+## {action, action_label, hex} that looks at the current capital of `tag`, the viewer's own country: [&"look_at", capital],
+## "Show Genoa", named by the town it is in now (a moved capital: recruitment-queue.md 4.4); no action (an empty list and
+## label) when the country or its capital is missing.
 static func capital_link(game: Game, tag: StringName) -> Dictionary:
 	var country := Countries.by_tag(game, tag)
 	if country == null or country.capital == Country.NO_HEX:
 		return {"action": [], "action_label": "", "hex": WorksView.NO_HEX}
-	var def := Countries.def_of(game, tag)
-	var name := def.capital_name if def != null else ""
-	if name.is_empty():
-		var place := game.map.place_id[game.map.index_of(country.capital)] if game.map.index_of(country.capital) >= 0 else -1
-		name = str(game.map.places[place].get("name", "")) if place >= 0 and place < game.map.places.size() else ""
+	var name := CapitalView.town_name(game, country.capital)
 	if name.is_empty():
 		name = "the capital"
 	return {"action": [&"look_at", country.capital], "action_label": "Show %s" % name, "hex": country.capital}

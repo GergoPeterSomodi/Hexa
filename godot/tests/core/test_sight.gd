@@ -241,8 +241,10 @@ func test_a_district_captured_is_explored_by_its_taker_at_once_for_every_kind() 
 		assert_true(Sight.explored(_g, GEN, hex), "%s: the taker has explored it" % kinds[k])
 		for j: int in SightCache.disc(_g.map, _g.map.index_of(hex), 1):
 			assert_true(SightCache.bit_is(Countries.by_tag(_g, GEN).explored, j), "%s: and its ring" % kinds[k])
-		var last: Dictionary = _g.events[_g.events.size() - 1]
-		assert_eq(str(last.get("kind", "")), "district_captured", "%s: the event is queued" % kinds[k])
+		# The district_captured is queued (a capital taken is followed by its capital_moved, RQ8b: the last capture's).
+		var captured := _g.events.filter(func(e: Dictionary) -> bool: return str(e.get("kind", "")) == "district_captured")
+		var last: Dictionary = captured[captured.size() - 1] if not captured.is_empty() else {}
+		assert_eq(last.get("hex"), hex, "%s: the event is queued" % kinds[k])
 		assert_true(bool(last.get("land", false)), "%s: a land fact" % kinds[k])
 
 
