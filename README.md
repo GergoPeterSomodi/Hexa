@@ -143,7 +143,9 @@ it. A settlement taken by force or handed over **loses its queue**: the men go h
 **Space** then presses the one with the focus ring, and does not end the season. Without a ring in the window (also after a
 mouse click there) the keys do what they do on the map. The army and country panels and the battle dock work the same way:
 a button with the ring keeps **Enter** and **Space**, also when it is greyed or the panel redraws; a mouse click anywhere
-removes the ring, so **Space** ends the season again and presses no button.
+removes the ring, so **Space** ends the season again and presses no button. The country list at the start and the help
+keep their ring through a click on the map or the page. **Select army** pressed with the keys moves the ring to the army
+panel's close button.
 
 ## The drawn map in the Godot version
 

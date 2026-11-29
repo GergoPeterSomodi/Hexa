@@ -15,6 +15,7 @@ mouse_filter = 2
 script = ExtResource("1_pick")
 kind = 2
 screen_id = &"country_pick"
+owns_keyboard = true
 
 [node name="Top" type="VBoxContainer" parent="."]
 layout_mode = 1

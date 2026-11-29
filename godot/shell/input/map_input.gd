@@ -205,8 +205,9 @@ func refresh_hover() -> void:
 ## Space on a button the keyboard has focused (a greyed one too) are the button's alone (_shortcut_input keeps them from
 ## every listener behind it, where they end the season). A mouse leaves no focus that takes them: its press anywhere gives
 ## up the focus a keyboard left, and a button it focused itself (a focus that does not show) gives the focus up at the
-## first Enter or Space, so that key presses nothing and goes to the map. Nothing while the map is off: a screen's buttons
-## are the screen's.
+## first Enter or Space, so that key presses nothing and goes to the map. A button of a screen that owns the keyboard
+## (Screen.owns_keyboard) keeps its focus through a mouse press, and Enter and Space on it are its alone however it got
+## the focus. Nothing while the map is off: a screen's buttons are the screen's.
 func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key != null:
@@ -220,10 +221,19 @@ func _input(event: InputEvent) -> void:
 	var button := get_viewport().gui_get_focus_owner() as BaseButton
 	if button == null:
 		return
-	if accept and button.has_focus(true):
+	var screens := _screen_keeps_focus(button)
+	if accept and (screens or button.has_focus(true)):
 		_key_is_a_buttons = true
-	else:
+	elif not screens:
 		button.release_focus()
+
+
+## Whether `control` is part of a screen that owns the keyboard.
+static func _screen_keeps_focus(control: Control) -> bool:
+	var node: Node = control
+	while node != null and not node is Screen:
+		node = node.get_parent()
+	return node != null and (node as Screen).owns_keyboard
 
 
 ## After the focused control had the key and before anything else may take it (see _input).

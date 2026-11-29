@@ -2,9 +2,11 @@
 ## with a keyboard's focus (one that shows) keeps both and no season ends; a mouse leaves no focus that takes them, so
 ## Space ends the season from anywhere and presses nothing; the army panel, the country panel and the battle dock keep the
 ## keyboard on a button they draw anew; End turn by key works from the map, after a screen and after a button has gone.
+## A screen that owns the keyboard (the country pick, the help) keeps its focus through a click; "Select army" by key
+## hands the keyboard to the army panel; a works card opened by the mouse confirms with Space.
 ## Planted faults: MapInput without its _input or _shortcut_input (the one rule); a mouse press that keeps the keyboard's
 ## focus; a hidden focus that keeps Enter and Space; a panel that rebuilds with no focus given back; a battle dock that
-## counts a mouse's focus as a button's.
+## counts a mouse's focus as a button's; the one rule applied to a screen that owns the keyboard.
 extends GutTest
 
 const APP_SCENE := preload("res://shell/app/app.tscn")
@@ -13,8 +15,6 @@ const GEN := &"GEN"
 var _old: Array = []
 var _vp: SubViewport = null
 var _app: App = null
-## The army of the player's at the capital that _stale_focus shows.
-var _army: Army = null
 
 
 func before_each() -> void:
@@ -41,9 +41,9 @@ func _frames(n: int = 5) -> void:
 		await get_tree().process_frame
 
 
-## A Genoa game, 1600 x 900, the seasons ended at once with no report, the capital a rich town. Popups are drawn inside the
-## window, as in the game, so the hex menu gets the keys as it does there.
-func _open_app() -> void:
+## A new game from the command line `args`, 1600 x 900, the seasons ended at once with no report, once `up` says it is
+## there. Popups are drawn inside the window, as in the game, so the hex menu gets the keys as it does there.
+func _boot(args: PackedStringArray, up: Callable) -> void:
 	var harness := UIHarness.new(Vector2i(1600, 900))
 	Session.ai_enabled = false
 	harness.mount(self)
@@ -53,7 +53,7 @@ func _open_app() -> void:
 	_app.settings_path = ""
 	_app.allow_tree_quit = false
 	_app.pause_tree_when_modal = false
-	_app.cli_args_override = PackedStringArray(["--new-game", "--country=GEN", "--seed=1480"])
+	_app.cli_args_override = args
 	var s := Settings.new("macOS", true)
 	var wanted := {"state/help_seen": true, "graphics/preload_next_season": false, "game/autosave": "off",
 		"graphics/season_change": "instant", "game/season_report": "off", "game/movement": "instant"}
@@ -62,10 +62,16 @@ func _open_app() -> void:
 	_app.set_settings_override(s)
 	_vp.add_child(_app)
 	for i: int in 900:
-		if _app.map_scene() != null and _app.stack().count() == 0 and not _app.is_starting():
+		if _app.map_scene() != null and not _app.is_starting() and bool(up.call()):
 			break
 		await get_tree().process_frame
 	_app.map_scene().finish_loading()
+
+
+## A Genoa game on the map, the capital a rich town.
+func _open_app() -> void:
+	await _boot(PackedStringArray(["--new-game", "--country=GEN", "--seed=1480"]),
+		func() -> bool: return _app.stack().count() == 0)
 	ArmyFixture.rich(Session.game)
 	ArmyFixture.town(Session.game, _capital(), 4, 30000)
 	await _frames()
@@ -602,3 +608,119 @@ func test_after_a_click_on_a_stepper_space_ends_the_season_and_queues_nothing_mo
 	var queued := Session.game.next_muster_id
 	var began := await _ends_the_season()
 	assert_eq([began, Session.game.next_muster_id], [true, queued])
+
+
+# --- screens that own the keyboard --------------------------------------------------------------------------------------
+
+
+## A new game with no country chosen: the pick is up.
+func _open_pick() -> CountryPick:
+	await _boot(PackedStringArray(["--new-game", "--seed=1480"]),
+		func() -> bool: return _app.stack().has_screen(&"country_pick"))
+	await _frames(20)
+	return _app.stack().top() as CountryPick
+
+
+## True when a toast on the HUD says to choose a country first: a key of the pick reached the map.
+func _told_to_choose() -> bool:
+	for node: Node in _app.hud().find_children("*", "Label", true, false):
+		var label := node as Label
+		if label.is_visible_in_tree() and label.text.to_lower().contains("choose your country"):
+			return true
+	return false
+
+
+func test_in_the_pick_a_click_on_a_row_then_enter_or_space_plays_it() -> void:
+	var seen: Array = []
+	for code: Key in [KEY_ENTER, KEY_SPACE]:
+		var pick := await _open_pick()
+		var tag := pick.row_tags()[1]
+		await _click(pick.row_button(tag))
+		assert_eq([pick.shown_tag(), Session.player_tag()], [tag, &""], "precondition: shown by the click")
+		await _key(code)
+		seen.append([Session.player_tag() == tag, _told_to_choose()])
+		Session.end_game()
+		_vp.queue_free()
+		await _frames(3)
+	assert_eq(seen, [[true, false], [true, false]])
+
+
+## A click on the map leaves the list its keyboard: Down moves and shows, Enter plays.
+func test_in_the_pick_after_a_map_click_the_arrows_and_enter_work_the_list() -> void:
+	var pick := await _open_pick()
+	assert_eq(_focus(), pick.row_button(pick.row_tags()[0]), "precondition: the first row")
+	await _push_mouse(Vector2(900, 450), MOUSE_BUTTON_LEFT)
+	var tag := pick.row_tags()[1]
+	await _key(KEY_DOWN)
+	assert_eq([pick.shown_tag(), _focus() == pick.row_button(tag)], [tag, true], "Down moves in the list")
+	await _push_mouse(Vector2(900, 450), MOUSE_BUTTON_MIDDLE)
+	await _key(KEY_ENTER)
+	assert_eq([Session.player_tag() == tag, _told_to_choose()], [true, false])
+
+
+## The help's Close has the keyboard while the help is up: a click on its page keeps it, and Enter closes the help.
+func test_after_a_click_on_the_help_enter_closes_it_and_ends_no_season() -> void:
+	await _open_app()
+	await _key(KEY_F1)
+	var help := _app.stack().top() as HelpOverlay
+	assert_not_null(help, "precondition: the help")
+	await _push_mouse(help.close_button().get_global_rect().position - Vector2(200, 100), MOUSE_BUTTON_LEFT)
+	var turn := Session.game.turn
+	await _key(KEY_ENTER)
+	assert_eq([_season_since(turn), _app.stack().count()], [false, 0])
+
+
+# --- Select army and the works card -------------------------------------------------------------------------------------
+
+
+## The capital's Army tab with one army on the hex; its "Select army" button.
+func _select_army_button() -> Button:
+	ArmyFixture.army(Session.game, GEN, _capital(), 0, 1)
+	Session.game.version += 1
+	_app.map_scene().select_hex(_capital())
+	await _frames()
+	var window := _app.hud().tile_window()
+	assert_true(window.show_tab(&"army"), "precondition: the Army tab")
+	await _frames()
+	return (window.tab_node() as ArmyTab).armies_short_button()
+
+
+## "Select army" by the keys closes the tile window: the keyboard goes to the army panel's close button, so a second
+## Enter closes that panel instead of ending the season.
+func test_select_army_by_the_keyboard_hands_it_to_the_army_panel() -> void:
+	await _open_app()
+	(await _select_army_button()).grab_focus()
+	var turn := Session.game.turn
+	await _key(KEY_ENTER)
+	assert_eq([_panel().visible, _keyboard_is_on(_panel().close_button())], [true, true])
+	await _key(KEY_ENTER)
+	assert_eq([_season_since(turn), _panel().visible], [false, false])
+	assert_true(await _ends_the_season())
+
+
+func test_select_army_by_the_mouse_leaves_space_to_the_map() -> void:
+	await _open_app()
+	await _click(await _select_army_button())
+	assert_true(_panel().visible, "precondition: the army panel")
+	assert_true(await _ends_the_season())
+
+
+## The owner's decision: a works card the player opened with the mouse (a building's hammer) keeps Space on its Begin, as
+## a confirmation.
+func test_space_on_a_works_card_opened_by_the_mouse_begins_the_work_and_ends_no_season() -> void:
+	await _open_app()
+	_app.settings().set_value("game/confirm_works", "always")
+	_app.map_scene().select_hex(_capital())
+	await _frames()
+	var hammer: Button = null
+	for row: BuildingRow in _app.hud().tile_window().building_rows():
+		if hammer == null and row.hammer() != null and row.hammer().is_visible_in_tree() and not row.hammer().disabled:
+			hammer = row.hammer()
+	await _click(hammer)
+	var card := _app.stack().top() as WorksPreview
+	assert_not_null(card, "precondition: the card")
+	assert_true(_keyboard_is_on(card.card().begin_button()), "precondition: Begin holds the keyboard")
+	var turn := Session.game.turn
+	var done := Session.game.action_log.size()
+	await _key(KEY_SPACE)
+	assert_eq([_season_since(turn), Session.game.action_log.size() - done, _app.stack().count()], [false, 1, 0])
