@@ -76,6 +76,8 @@ const CURSOR_DOWN := 3
 const CLICK_SLOP := 6.0
 const NO_HEX := Vector2i(-9999, -9999)
 const BLOCKED_GAP_MS := 1000
+## The mouse buttons whose press gives up a button's focus (the wheel only zooms and scrolls).
+const CLICK_BUTTONS: Array[MouseButton] = [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]
 
 var camera: Camera2D = null
 ## Any node at the map's origin (usually TileMapView); viewport points are transformed to its local space.
@@ -112,6 +114,8 @@ var _extend := false
 var _blocked_at := -BLOCKED_GAP_MS * 10
 ## () -> int, milliseconds, for the once-a-second rule; tests inject a fake.
 var clock: Callable = Callable()
+## The key event on its way is Enter or Space on a button the keyboard has focused (_input).
+var _key_is_a_buttons := false
 
 
 func _ready() -> void:
@@ -195,6 +199,48 @@ func refresh_hover() -> void:
 	if not (enabled and _pointer_leads and _pointer_in and is_inside_tree()) or _slop_broken or _is_gui_hovered():
 		return
 	_set_hover(_hex_at(map_px_of(get_viewport().get_mouse_position())))
+
+
+## The one rule for a button's focus over the map (issue 503), heard before the focused control hears the event. Enter and
+## Space on a button the keyboard has focused (a greyed one too) are the button's alone (_shortcut_input keeps them from
+## every listener behind it, where they end the season). A mouse leaves no focus that takes them: its press anywhere gives
+## up the focus a keyboard left, and a button it focused itself (a focus that does not show) gives the focus up at the
+## first Enter or Space, so that key presses nothing and goes to the map. A button of a screen that owns the keyboard
+## (Screen.owns_keyboard) keeps its focus through a mouse press, and Enter and Space on it are its alone however it got
+## the focus. Nothing while the map is off: a screen's buttons are the screen's.
+func _input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key != null:
+		_key_is_a_buttons = false
+	if not enabled:
+		return
+	var mouse := event as InputEventMouseButton
+	var accept := key != null and key.pressed and key.is_action(&"ui_accept", true)
+	if not accept and not (mouse != null and mouse.pressed and CLICK_BUTTONS.has(mouse.button_index)):
+		return
+	var button := get_viewport().gui_get_focus_owner() as BaseButton
+	if button == null:
+		return
+	var screens := _screen_keeps_focus(button)
+	if accept and (screens or button.has_focus(true)):
+		_key_is_a_buttons = true
+	elif not screens:
+		button.release_focus()
+
+
+## Whether `control` is part of a screen that owns the keyboard.
+static func _screen_keeps_focus(control: Control) -> bool:
+	var node: Node = control
+	while node != null and not node is Screen:
+		node = node.get_parent()
+	return node != null and (node as Screen).owns_keyboard
+
+
+## After the focused control had the key and before anything else may take it (see _input).
+func _shortcut_input(event: InputEvent) -> void:
+	if _key_is_a_buttons and event is InputEventKey:
+		_key_is_a_buttons = false
+		_mark_handled()
 
 
 func _unhandled_input(event: InputEvent) -> void:

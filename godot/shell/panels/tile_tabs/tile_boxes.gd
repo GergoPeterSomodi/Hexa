@@ -10,8 +10,8 @@
 ## (`rank`); `fit` hides the highest ranks first until the tab body fits the room. Placeholders rank highest; the real facts' sections
 ## rank low (hidden last); the building strips, the siege block, the raise rows and the queue's rows carry no rank and never
 ## hide. A part that must stay may instead have a smaller form (`step`): the fit asks for it at its rank, after the parts of
-## higher ranks (the Army tab's one-line rows and its one-button armies, so that four kinds and five queued companies fit a
-## short window; recruitment-queue.md section 8).
+## higher ranks (the Army tab's one-line rows, so that four kinds and five queued companies fit a short window;
+## recruitment-queue.md section 8).
 class_name TileBoxes
 extends RefCounted
 
@@ -22,7 +22,6 @@ const STEP := &"fit_step"
 ## The ranks the tabs use (higher hides first).
 const RANK_FACTS := 10
 const RANK_TIGHT_ROWS := 8
-const RANK_ARMIES_SHORT := 6
 const RANK_SHIPS := 70
 const RANK_FACT_EXAMPLE := 72
 const RANK_PAIR_LOW := 80

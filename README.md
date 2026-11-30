@@ -129,8 +129,11 @@ back**, with no question asked. Upkeep and food start when the company is ready.
 **Where you see it.** Under the kinds, the **Queued** list shows each company in training order with when it is ready, and
 a **−** that withdraws exactly that one. At the foot of the tile window, on every tab, one row shows the company in
 training; click it to open the Army tab. **Show all** opens the **Raise companies** window with the same − and +. In a
-small window the rows always take one line each, also with nothing queued, and with armies on the hex they may give way
-to a **Select army** button; nothing moves as you queue or withdraw.
+small window the rows always take one line each, also with nothing queued; nothing moves as you queue or withdraw.
+
+**Armies on the tile.** The Army tab shows them as one button: **Select army** (with several, **Select army (3)**) selects
+your first army there, and **Tab** on the map goes on to the next. Pointing at it lists every army on the tile with its
+men. Where only other countries' armies are in sight it is greyed and reads **Armies here (2)**.
 
 **When a queue waits.** Under siege or with an enemy army on the settlement nothing trains and nothing new can be ordered;
 you can still withdraw. A ready company for which the hex has no room (8 of your companies) waits, and so do those behind
@@ -138,7 +141,11 @@ it. A settlement taken by force or handed over **loses its queue**: the men go h
 
 **Keys.** **Tab** and **Shift+Tab** move between the buttons of the window once one of them has the focus; **Enter** or
 **Space** then presses the one with the focus ring, and does not end the season. Without a ring in the window (also after a
-mouse click there) the keys do what they do on the map.
+mouse click there) the keys do what they do on the map. The army and country panels and the battle dock work the same way:
+a button with the ring keeps **Enter** and **Space**, also when it is greyed or the panel redraws; a mouse click anywhere
+removes the ring, so **Space** ends the season again and presses no button. The country list at the start and the help
+keep their ring through a click on the map or the page. **Select army** pressed with the keys moves the ring to the army
+panel's close button.
 
 ## The drawn map in the Godot version
 

@@ -1,6 +1,6 @@
 ## The Army tab's model of one tile (docs/architecture/tilewin-build-spec.md R7, R9, R21, R22; TW6). `of(game, tag, hex)` reads
-## the tile for the viewer `tag`. "Armies here" is for any viewer: the viewer's own armies on the hex (each with its id and an
-## open flag) and the foreign armies the viewer sees there (country and men exact, read-only: no id, no order, no name, since
+## the tile for the viewer `tag`. "Armies here" is for any viewer: the viewer's own armies on the hex (each with its id)
+## and the foreign armies the viewer sees there (country and men exact, read-only: no id, no order, no name, since
 ## the token of ArmyView carries none). The company rows are for the viewer's own settlement only. `can_raise` is the largest
 ## count the raise check passes. The stepper's words and the queue's rows come from QueueView (task RQ11).
 ## Pure core/views/ code: a function of the game and the viewer, no nodes, no engine calls.
@@ -18,7 +18,7 @@ const LEVEL_GATE_WORDS := " are raised in a "
 
 
 ## {armies: Array[row], raise: {} | {head, arms, rows: Array[row], shared, no_barracks, queue}} for the viewer `tag` on
-## `hex`. An army row: own, open, tag, country, name, men, men_text, state_text, points_text, arms_text, and id (own rows
+## `hex`. An army row: own, tag, country, name, men, men_text, state_text, points_text, arms_text, and id (own rows
 ## only). `points_text` is the own army's "8 of 12 left this season" (a foreign row has none); `arms_text` is "" until its
 ## milestone. `arms` is {} until M9.5 (the arms banner is absent before). A raise row: kind,
 ## name, figure, era, era_text, men, parts (Array of {key, name, amount}: ducats, then goods), cost_text, upkeep, can_raise,
@@ -84,7 +84,7 @@ static func _own_row(game: Game, tag: StringName, id: int) -> Dictionary:
 	var state := "%s · %s" % [str(order.text).to_lower(), str(supply.text).to_lower()]
 	var men := int(p.men)
 	return {
-		"own": true, "open": true, "id": id, "tag": tag, "country": str(p.country), "name": str(p.name),
+		"own": true, "id": id, "tag": tag, "country": str(p.country), "name": str(p.name),
 		"men": men, "men_text": Words.men(men), "state_text": state, "points_text": str((p.points as Dictionary).text), "arms_text": "",
 	}
 
@@ -94,7 +94,7 @@ static func _foreign_row(game: Game, t: Dictionary) -> Dictionary:
 	var men := int(t.men)
 	var tag := StringName(t.tag)
 	return {
-		"own": false, "open": false, "tag": tag, "country": _country(game, tag), "name": "",
+		"own": false, "tag": tag, "country": _country(game, tag), "name": "",
 		"men": men, "men_text": Words.men(men), "state_text": "", "points_text": "", "arms_text": "",
 	}
 

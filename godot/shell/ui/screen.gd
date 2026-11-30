@@ -10,6 +10,9 @@ signal finished(result: StringName)
 @export var kind: Kind = Kind.MODAL
 @export var default_focus: NodePath
 @export var screen_id: StringName = &""
+## An OVERLAY over the live map whose own buttons are its keyboard path (the country pick's list, the help's Close): a
+## press on the map takes no focus from them, and Enter and Space on them never reach the map (MapInput).
+@export var owns_keyboard: bool = false
 
 var ctx: ShellContext = null
 

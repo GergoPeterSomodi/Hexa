@@ -46,6 +46,7 @@ func _ready() -> void:
 	custom_minimum_size.x = float(Tokens.PANEL_W)
 	visible = false
 	closed.connect(clear)
+	TileFocus.mark(close_button(), TileFocus.CLOSE)
 	_wire_bus()
 
 
@@ -93,6 +94,7 @@ func refresh() -> void:
 	if data.is_empty():
 		visible = false
 		return
+	var focus := TileFocus.take(self)
 	PanelKit.clear_children(body(), _retired)
 	_actions_box = null
 	_join_segment = null
@@ -102,6 +104,13 @@ func refresh() -> void:
 	else:
 		_fill_foreign(game, data)
 	visible = true
+	TileFocus.keep(self, focus)
+
+
+## A closed screen whose saved control was rebuilt meanwhile (ScreenStack) asks for the focus on the control with `key`.
+func take_back_focus(key: String) -> void:
+	if visible:
+		TileFocus.keep(self, [key])
 
 
 ## The companies a checkbox ticks (ids in unit order), for the test and the panel's own actions.
@@ -245,6 +254,7 @@ func _unit_row(game: Game, unit: Dictionary) -> Control:
 	var row := HBoxContainer.new()
 	var box := CheckBox.new()
 	box.focus_mode = Control.FOCUS_ALL
+	TileFocus.mark(box, "company:%d" % uid)
 	box.button_pressed = bool(_ticked.get(uid, false))
 	box.tooltip_text = "Select this company"
 	box.accessibility_name = "Select %s" % str(unit["name"])
@@ -357,6 +367,8 @@ func _add_join(parent: VBoxContainer) -> void:
 		items.append({"id": int(other["id"]), "label": "%s (%s)" % [str(other["name"]), Words.men(int(other["men"]))]})
 	seg.set_options(items)
 	seg.select(_join_into)
+	for other: Dictionary in others:
+		TileFocus.mark(seg.button_for(int(other["id"])), "join:%d" % int(other["id"]))
 	seg.changed.connect(func(id: Variant) -> void:
 		_join_into = int(id)
 		_refresh_verdicts())
@@ -427,6 +439,7 @@ func _action_button(text: String, action: String, kind: KitButton.Kind, icon: St
 	btn.icon_name = icon
 	btn.focus_mode = Control.FOCUS_ALL
 	btn.set_meta(&"action", action)
+	TileFocus.mark(btn, action)
 	btn.pressed.connect(_on_action_pressed.bind(action))
 	if action == "continue_march":
 		btn.hotkey_action = &"game_continue_march"
@@ -444,8 +457,10 @@ func _on_action_pressed(action: String) -> void:
 			_act(action, {"army": _army, "units": ticked_units()})
 			_ticked = {}
 		"merge_armies":
+			var focus := TileFocus.take(self)  # the panel may hide on the way to the joined army
 			if _act(action, {"army": _army, "into": _join_into}):
 				show_army(_join_into)
+				TileFocus.keep(self, focus)
 		"disband":
 			_disband()
 
@@ -650,6 +665,7 @@ func _place_link(game: Game, hex: Vector2i) -> KitButton:
 	btn.text = Words.at(game, hex, "at")
 	btn.tooltip_text = "Show this place on the map"
 	btn.focus_mode = Control.FOCUS_ALL
+	TileFocus.mark(btn, "place")
 	btn.pressed.connect(func() -> void: look_at_requested.emit(hex))
 	return btn
 

@@ -1,14 +1,14 @@
 ## Keeps the keyboard focus on its control while a window draws itself anew (task RQ11: a press of the stepper rebuilds the
-## tile window and the Raise companies window, and the next press must not need the mouse). A control carries a focus key;
-## `take` reads the focused one's before the rebuild, `give` focuses the control with that key (or the first of its fall
-## backs) afterwards. Only a focus the player sees is kept (a keyboard's): a mouse click leaves none behind, so no hover card
-## stays up once the pointer has left.
+## tile window and the Raise companies window, and the next press must not need the mouse; issue 503: the army and country
+## panels and the battle dock the same). A control carries a focus key; `take` reads the focused one's before the rebuild,
+## `give` focuses the control with that key (or the first of its fall backs) afterwards. Only a focus the player sees is
+## kept (a keyboard's): a mouse click leaves none behind, so no hover card stays up once the pointer has left.
 class_name TileFocus
 extends RefCounted
 
 const KEY := &"focus_key"
 const FALLBACKS := &"focus_next"
-## The tile window's close button: the keyboard's last resort.
+## A window's close button: the keyboard's last resort.
 const CLOSE := "close"
 
 
@@ -43,6 +43,13 @@ static func give(root: Node, keys: Array) -> bool:
 			control.grab_focus()
 			return true
 	return false
+
+
+## After a rebuild of `root`: gives the focus back to the first of `keys` (take's) still shown, else to the close button.
+## Nothing with no keys, and a window that has gone takes none: its focus goes with it and Enter is the map's again.
+static func keep(root: Node, keys: Array) -> void:
+	if not keys.is_empty():
+		give(root, keys + [CLOSE])
 
 
 ## A keyboard's focus for the tile window, given to the first of `keys` still shown, else to the button of the open tab

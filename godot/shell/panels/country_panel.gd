@@ -48,6 +48,9 @@ func _ready() -> void:
 	custom_minimum_size.x = float(Tokens.PANEL_W)
 	visible = false
 	closed.connect(clear)
+	TileFocus.mark(close_button(), TileFocus.CLOSE)
+	TileFocus.mark(_study, "study")
+	_war.home = self
 	_play.pressed.connect(_on_play_pressed)
 	_show.pressed.connect(_on_show_pressed)
 	_study.pressed.connect(_on_study_pressed)
@@ -81,6 +84,12 @@ func clear() -> void:
 	_focus = NO_HEX
 	_war.fill(&"", {}, false)
 	visible = false
+
+
+## A closed screen whose saved control was rebuilt meanwhile (ScreenStack) asks for the focus on the control with `key`.
+func take_back_focus(key: String) -> void:
+	if visible:
+		TileFocus.keep(self, [key])
 
 
 ## Rebuilds the panel from CountryCard for the shown country; hides it when the game has no such country.

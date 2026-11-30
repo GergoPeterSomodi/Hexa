@@ -14,6 +14,7 @@ mouse_filter = 2
 script = ExtResource("1_help")
 kind = 2
 screen_id = &"help"
+owns_keyboard = true
 
 [node name="Center" type="CenterContainer" parent="."]
 layout_mode = 1

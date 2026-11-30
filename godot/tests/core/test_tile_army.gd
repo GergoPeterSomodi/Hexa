@@ -67,7 +67,7 @@ func _three_towns() -> Array[Vector2i]:
 
 # --- armies here -----------------------------------------------------------------------------------------------------
 
-func test_own_army_is_a_row_with_its_id_and_an_open_flag() -> void:
+func test_own_army_is_a_row_with_its_id() -> void:
 	var hex := _owned_land(TAG, 1)[0]
 	ArmyFixture.town(_g, hex, 3, 20000)
 	ArmyFixture.barracks(_g, hex)
@@ -77,7 +77,6 @@ func test_own_army_is_a_row_with_its_id_and_an_open_flag() -> void:
 	assert_eq(rows.size(), 1, "one own army here")
 	var r := rows[0] as Dictionary
 	assert_true(bool(r.own))
-	assert_true(bool(r.open), "an own army opens")
 	assert_eq(int(r.id), a.id, "the own row carries its id")
 	assert_eq(int(r.men), a.men())
 	assert_eq(str(r.name), "Army of test")
@@ -97,7 +96,6 @@ func test_foreign_army_in_sight_is_read_only_and_has_no_id() -> void:
 		if not bool(r.own):
 			f = r
 	assert_false(f.is_empty(), "a foreign row")
-	assert_false(bool(f.open), "a foreign row does not open")
 	assert_eq(StringName(f.tag), SAV)
 	assert_eq(int(f.men), foreign.men(), "men exact")
 	assert_false(f.has("id"), "P: a foreign army has no id")

@@ -1,7 +1,9 @@
 ## The Army tab of the tile window (tile-window spec R14, R21, R22, R24, R26, R27; the approved mockups, Appendix B;
 ## recruitment-queue.md section 8, task RQ11). Two parts:
-##   Armies here: the viewer's own armies on the hex (name, state line, men, and an open arrow that selects the army) and the
-##   foreign armies in sight (named "An army of <country>", men exact, read-only: no arrow, no state line).
+##   The armies here: one button, no card an army (the owner's decision 35). "Select army" ("Select army (3)" with several)
+##   selects the viewer's first own army on the hex; with only foreign armies in sight it reads "Armies here (2)" and is
+##   greyed. Its tooltip lists them all (an own army: name, men, state; a foreign one: "An army of <country>", men exact).
+##   It sits on the raise block's head line, and alone on a hex with no raise block; no button with no army here.
 ##   Raise a company here (own settlements only): the head line ("Men to levy ... · queue 2 of 5"), the arms banner when
 ##   the model gives arms (absent until M9.5), one compact CompanyRow per kind with its stepper (the companies of the kind
 ##   queued here), the queue's list under the rows ("Queued": one QueueRow a company in training order, each with its minus),
@@ -13,9 +15,9 @@
 ## the walls and the men of the garrison (the view's Fortress row) and the move points of your army here (TileArmy).
 ## The window's fit (no scrollbar): the placeholders hide first (Orders and Supply lines before the others). Where the tab is
 ## still too tall, the company and queue rows take one line each and the "Raise a company here" title gives way to the
-## counts; where it is still too tall, the army cards give way to one "Select army" button on the head line. The company rows
-## and the queue's rows never hide. The fit measures the tab as with a full queue (measure_full), and nothing above a
-## stepper changes height as companies are queued or withdrawn: no button moves under the pointer (the owner's decision 34).
+## counts. The company rows and the queue's rows never hide. The fit measures the tab as with a full queue (measure_full),
+## and nothing above a stepper changes height as companies are queued or withdrawn: no button moves under the pointer (the
+## owner's decision 34).
 ## The tab changes the game only through Session.act (the plus queues one company, a minus withdraws one, each with its toast)
 ## and requests the App for the rest (app_requested). The company hover card is CompanyCard.of, given through row_hovered.
 ## Only the open tab exists and the window rebuilds it on each refresh, so fill builds everything once.
@@ -25,8 +27,6 @@ extends TileTab
 const ID := &"army"
 const LABEL := "Army"
 const ORDER := 30
-const FIGURE_ARMY := &"army"
-const SELECT_TEXT := "Select"
 const SHORT_ONE := "Select army"
 const SHORT_MANY := "Select army (%d)"
 const SHORT_FOREIGN := "Armies here (%d)"
@@ -57,9 +57,7 @@ var _viewer: StringName = &""
 var _hex: Vector2i = HexPanelContract.NO_HEX
 var _rows: Array[CompanyRow] = []
 var _queue_rows: Array[QueueRow] = []
-var _open: Array[Button] = []
 var _show_all: KitButton = null
-var _armies_block: VBoxContainer = null
 var _armies_short: Button = null
 var _barracks_line: Button = null
 var _block: VBoxContainer = null
@@ -93,10 +91,13 @@ func fill(game: Game, viewer: StringName, hex: Vector2i, view: Dictionary) -> vo
 	_hex = hex
 	var data := TileArmy.of(game, viewer, hex)
 	var armies: Array = data.get("armies", [])
-	_build_armies(armies)
+	add_theme_constant_override(&"separation", Tokens.S1)  # the 540 banner design: a short window keeps its raise rows
 	var raise: Dictionary = data.get("raise", {})
 	if not raise.is_empty():
 		_build_raise(raise, armies)
+	elif not armies.is_empty():
+		_armies_short = _short_button(armies)
+		add_child(_armies_short)
 	if _show_all != null:
 		_show_all.theme_type_variation = &"ButtonTileSmall"  # after its _ready, which sets the kind's variation
 	if TileBoxes.allowed(view):
@@ -135,11 +136,6 @@ static func garrison_of(game: Game, view: Dictionary) -> Array:
 	return []
 
 
-## The rows of the armies here, for the tests: each army's row node (its open arrow sits on it, own armies only).
-func open_buttons() -> Array[Button]:
-	return _open.duplicate()
-
-
 ## The compact company rows, in display order.
 func company_rows() -> Array[CompanyRow]:
 	return _rows.duplicate()
@@ -160,7 +156,7 @@ func barracks_button() -> Button:
 	return _barracks_line
 
 
-## The one button the armies give way to in a short window (hidden otherwise), or null without a raise block.
+## The one button of the armies here, or null with no army here.
 func armies_short_button() -> Button:
 	return _armies_short
 
@@ -194,51 +190,6 @@ func withdraw(muster_id: int) -> void:
 		toast_requested.emit(str(verdict.get("reason", "")), &"warn")
 
 
-func _build_armies(rows: Array) -> void:
-	add_theme_constant_override(&"separation", Tokens.S1)  # the 540 banner design: a short window keeps its raise rows
-	_armies_block = _column(&"ArmiesBlock", BLOCK_GAP)
-	add_child(_armies_block)
-	_armies_block.add_child(_head("Armies here", false))
-	if rows.is_empty():
-		_armies_block.add_child(PanelKit.label("No armies here", &"TileHint"))
-		return
-	for row: Dictionary in rows:
-		_armies_block.add_child(_army_row(row))
-
-
-## One army as mockup v4's small card: the figure on a wooden icon tile, the title (own name, or "An army of <country>"), one
-## small line (the men, and for an own army its state), and the Select button (own armies only).
-func _army_row(row: Dictionary) -> Control:
-	var card := PanelContainer.new()
-	card.theme_type_variation = &"PanelTileUnit"
-	card.mouse_filter = Control.MOUSE_FILTER_PASS
-	var line := HBoxContainer.new()
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.add_theme_constant_override(&"separation", Tokens.S2 + 2)
-	card.add_child(line)
-	line.add_child(icon_tile(self, FIGURE_ARMY))
-	var text := VBoxContainer.new()
-	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	text.add_theme_constant_override(&"separation", 0)
-	var name_label := PanelKit.label(_army_title(row), &"TileName")
-	name_label.clip_text = true
-	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	text.add_child(name_label)
-	var small := PanelKit.label(_army_line(row), &"TileHint")
-	var own := bool(row.get("own", false))
-	card.tooltip_text = "%s: %s%s" % [_army_title(row), small.text, "" if own else "\nNot yours: seen, not commanded."]
-	# One line (the 540 banner design: a short window keeps its raise rows); the whole line is the card's tooltip.
-	small.clip_text = true
-	small.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	text.add_child(small)
-	line.add_child(text)
-	if own:
-		line.add_child(_open_button(row))
-	return card
-
-
 static func _army_title(row: Dictionary) -> String:
 	return str(row.get("name", "")) if bool(row.get("own", false)) else "An army of %s" % str(row.get("country", ""))
 
@@ -251,22 +202,6 @@ static func _army_line(row: Dictionary) -> String:
 			if str(row.get(key, "")) != "":
 				parts.append(str(row[key]))
 	return " · ".join(parts)
-
-
-func _open_button(row: Dictionary) -> Button:
-	var open := Button.new()
-	open.theme_type_variation = &"ButtonTileAct"
-	open.focus_mode = Control.FOCUS_ALL
-	open.mouse_filter = Control.MOUSE_FILTER_STOP
-	open.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var name_text := str(row.get("name", ""))
-	open.text = SELECT_TEXT
-	open.tooltip_text = "Select %s" % name_text
-	open.accessibility_name = "Select %s" % name_text
-	open.pressed.connect(_on_open_pressed.bind(int(row["id"])))
-	TileFocus.mark(open, "army:%d" % int(row["id"]), ["armies_short"])
-	_open.append(open)
-	return open
 
 
 func _on_open_pressed(army_id: int) -> void:
@@ -299,17 +234,16 @@ func _build_raise(raise: Dictionary, armies: Array) -> void:
 		_rows.append(company)
 	_build_queue(raise.get("queue", []))
 	TileBoxes.step(_block, TileBoxes.RANK_TIGHT_ROWS, _set_tight)
-	TileBoxes.step(_armies_block, TileBoxes.RANK_ARMIES_SHORT, _set_armies_short)
 
 
-## The head line: the title, in a short window the counts in its place and the armies' one button, and Show all at the right
-## (the 540 banner design: the rows keep their room in a short window).
+## The head line: the title (in a short window the counts in its place), the armies' button where an army stands here, and
+## Show all at the right (the 540 banner design: the rows keep their room in a short window).
 func _head_line(counts: String, armies: Array) -> HBoxContainer:
 	var head_line := HBoxContainer.new()
 	head_line.name = &"RaiseHead"
 	head_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head_line.add_theme_constant_override(&"separation", Tokens.S2)
-	_title = _head(RAISE_TITLE, true)
+	_title = _head(RAISE_TITLE)
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head_line.add_child(_title)
 	_head_counts = PanelKit.label(counts, &"TileHint")
@@ -318,8 +252,9 @@ func _head_line(counts: String, armies: Array) -> HBoxContainer:
 	_head_counts.clip_text = true
 	_head_counts.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	head_line.add_child(_head_counts)
-	_armies_short = _short_button(armies)
-	head_line.add_child(_armies_short)
+	if not armies.is_empty():
+		_armies_short = _short_button(armies)
+		head_line.add_child(_armies_short)
 	_show_all = KitButton.new()
 	_show_all.kind = KitButton.Kind.SMALL
 	_show_all.text = "Show all"
@@ -340,6 +275,8 @@ func _short_button(armies: Array) -> Button:
 	button.theme_type_variation = &"ButtonTileSmall"
 	button.focus_mode = Control.FOCUS_ALL
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
+	button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	button.size_flags_vertical = Control.SIZE_SHRINK_END
 	var lines := PackedStringArray(["Armies here:"])
 	var own: Array[Dictionary] = []
 	for row: Dictionary in armies:
@@ -355,7 +292,6 @@ func _short_button(armies: Array) -> Button:
 		button.accessibility_name = "Select %s" % str(own[0]["name"])
 		button.pressed.connect(_on_open_pressed.bind(int(own[0]["id"])))
 	button.tooltip_text = "\n".join(lines)
-	button.set_meta(&"armies", armies.size())
 	TileFocus.mark(button, "armies_short")
 	return button
 
@@ -365,7 +301,7 @@ func _short_button(armies: Array) -> Button:
 func _build_queue(queue: Array) -> void:
 	if queue.is_empty():
 		return
-	_queue_title = _head(QUEUE_TITLE, true)
+	_queue_title = _head(QUEUE_TITLE)
 	_block.add_child(_queue_title)
 	_queue_box = _column(&"QueueList", QUEUE_GAP)
 	_block.add_child(_queue_box)
@@ -387,14 +323,14 @@ func _build_queue(queue: Array) -> void:
 		_queue_rows.append(line)
 
 
-## The window's fit measures the tab as with a full queue (TileTab.measure_full), so the rows' form and the armies' follow
-## the window and what stands here, never the queue's length: while `on`, a stand-in list of the queue's full size shows in
-## the list's place. False without a raise block (nothing can ever be queued by this viewer here).
+## The window's fit measures the tab as with a full queue (TileTab.measure_full), so the rows' form follows the window and
+## what stands here, never the queue's length: while `on`, a stand-in list of the queue's full size shows in the list's
+## place. False without a raise block (nothing can ever be queued by this viewer here).
 func measure_full(on: bool) -> bool:
 	if _block == null:
 		return false
 	if on and _full_box == null:
-		_full_title = _head(QUEUE_TITLE, true)
+		_full_title = _head(QUEUE_TITLE)
 		_block.add_child(_full_title)
 		_full_box = _column(&"QueueFull", QUEUE_GAP)
 		_block.add_child(_full_box)
@@ -427,12 +363,6 @@ func _set_tight(on: bool) -> void:
 			box.add_theme_constant_override(&"separation", QUEUE_GAP)
 			for line: Node in box.get_children():
 				(line as QueueRow).set_tight(on)
-
-
-## The short window's armies (TileBoxes' step): the cards give way to the head line's button (none with no army here).
-func _set_armies_short(on: bool) -> void:
-	_armies_block.visible = not on
-	_armies_short.visible = on and int(_armies_short.get_meta(&"armies")) > 0
 
 
 ## The line under the head, there in every state and one line high, so that nothing under it moves as the queue changes: the
@@ -486,13 +416,12 @@ static func _column(column_name: StringName, gap: int) -> VBoxContainer:
 	return column
 
 
-## A small-caps group head; `gap` puts room above it (a group after another).
-static func _head(text: String, gap: bool) -> Label:
+## A small-caps group head with room above it.
+static func _head(text: String) -> Label:
 	var head := PanelKit.label(text, HEAD)
 	head.uppercase = true
-	if gap:
-		head.custom_minimum_size.y = HEAD_GAP_H
-		head.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	head.custom_minimum_size.y = HEAD_GAP_H
+	head.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	return head
 
 

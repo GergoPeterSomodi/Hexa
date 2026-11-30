@@ -85,7 +85,7 @@ func _placeholders(view: Dictionary) -> void:
 		TileBoxes.RANK_PAIR_TOP))
 
 
-## One ship card as the Army tab's army card: the ship on a wooden icon tile, its name and line, and a greyed Build button.
+## One ship card: the ship on a wooden icon tile, its name and line, and a greyed Build button.
 func _ship_card(title: String, line_text: String) -> PanelContainer:
 	var card := PanelContainer.new()
 	card.name = StringName("Ship" + title)

@@ -1,9 +1,10 @@
 ## The Army tab of the tile window (tile-window spec R14, R21, R22, R26, R27; TW12). Copied and adapted from test_raise_list.gd
 ## (the old Raise tab of the hex panel): one row a kind, the plus enabled iff the raise check passes, the reason on a refused
-## row, the cap words, the head line, the plus through Session.act with its toast. New: the armies here (own arrow
-## only), a foreign army in sight read-only, Show all, the hover card, the dimmed reasons, the tab's place in the registry.
-## Planted faults to catch: a plus enabled where raise_check refuses, a click that does not reach Session.act, an arrow on a
-## foreign army, a raise offered on foreign land.
+## row, the cap words, the head line, the plus through Session.act with its toast. New: the one button of the armies here
+## (no card an army, decision 35; it selects own armies only), a foreign army in sight read-only, Show all, the hover card,
+## the dimmed reasons, the tab's place in the registry.
+## Planted faults to catch: a plus enabled where raise_check refuses, a click that does not reach Session.act, a live button
+## for foreign armies only, a raise offered on foreign land.
 extends GutTest
 
 const TAB := preload("res://shell/panels/tile_tabs/army_tab.gd")
@@ -280,17 +281,60 @@ func test_hover_on_a_row_gives_the_company_card_and_leaving_clears_it() -> void:
 	assert_eq(cleared[0], 1, "leaving clears the card")
 
 
-func test_own_army_has_an_open_arrow_that_selects_it() -> void:
+## Every button under a node that shows, as its words.
+func _button_texts(node: Node) -> PackedStringArray:
+	var out := PackedStringArray()
+	if node is Button and (node as Button).visible:
+		out.append((node as Button).text)
+	for child: Node in node.get_children():
+		out.append_array(_button_texts(child))
+	return out
+
+
+func test_an_own_army_has_the_one_button_that_selects_it_and_no_card() -> void:
 	var army := ArmyFixture.army(_g, TAG, _hex, 0, 1)
 	var tab := _tab(_hex)
-	var opens := tab.open_buttons()
-	assert_eq(opens.size(), 1, "one arrow for the one own army")
+	var button := tab.armies_short_button()
+	assert_eq([button.is_visible_in_tree(), button.disabled, button.text], [true, false, "Select army"])
+	assert_eq(Array(_button_texts(tab)).count("Select"), 0, "no card's Select button")
+	assert_false(_has_text(tab, "Armies here"), "no head of cards")
+	assert_false(_has_text(tab, "Army of test"), "no card names the army")
 	var asks: Array = []
 	tab.app_requested.connect(func(what: StringName, args: Dictionary) -> void: asks.append([what, args]))
-	opens[0].pressed.emit()
+	button.pressed.emit()
 	assert_eq(asks.size(), 1)
 	assert_eq(asks[0][0], &"select_army")
 	assert_eq(int(asks[0][1]["army"]), army.id)
+
+
+func test_with_no_army_here_there_is_no_button_and_no_words_of_armies() -> void:
+	var tab := _tab(_hex)
+	assert_null(tab.armies_short_button())
+	assert_false(_has_text(tab, "Armies here"), "no head")
+	assert_false(_has_text(tab, "No armies here"), "no line in its place")
+
+
+## Where there is no raise block (here land of yours with no settlement), the button stands alone.
+func test_your_army_off_a_settlement_has_the_button() -> void:
+	var wild := ArmyFixture.NO_HEX
+	for i: int in _g.map.hex_count():
+		var hex := _g.map.hex_of(i)
+		if _g.map.is_land(hex) and Territory.owner_tag(_g, hex) == TAG \
+				and int(_g.state.main_use[i]) != Economy.SETTLEMENTS and Armies.at(_g, hex).is_empty():
+			wild = hex
+			break
+	assert_ne(wild, ArmyFixture.NO_HEX, "precondition")
+	var first := ArmyFixture.army(_g, TAG, wild, 0, 1)
+	ArmyFixture.army(_g, TAG, wild, 1, 1)
+	assert_eq(TAB.dimmed(TileView.of(_g, TAG, wild)), "", "live with an army")
+	var tab := _tab(wild)
+	assert_null(tab.show_all_button(), "precondition: no raise block")
+	var button := tab.armies_short_button()
+	assert_eq([button.is_visible_in_tree(), button.disabled, button.text], [true, false, "Select army (2)"])
+	var asks: Array = []
+	tab.app_requested.connect(func(what: StringName, args: Dictionary) -> void: asks.append([what, int(args["army"])]))
+	button.pressed.emit()
+	assert_eq(asks, [[&"select_army", first.id]])
 
 
 func test_a_foreign_army_in_sight_is_read_only_and_named_by_its_country() -> void:
@@ -305,10 +349,12 @@ func test_a_foreign_army_in_sight_is_read_only_and_named_by_its_country() -> voi
 	assert_true(TAB.applies(view), "live on a foreign tile with an army in sight")
 	assert_eq(TAB.dimmed(view), "", "not dimmed")
 	var tab := _tab(seen)
-	assert_true(_has_text(tab, "An army of "), "named by the country")
-	var shown: String = str(TileArmy.of(_g, TAG, seen)["armies"][0]["men_text"])
-	assert_true(_has_text(tab, str(shown)), "the men exact: %s" % shown)
-	assert_eq(tab.open_buttons().size(), 0, "no arrow on a foreign army")
+	var row: Dictionary = TileArmy.of(_g, TAG, seen)["armies"][0]
+	var button := tab.armies_short_button()
+	assert_eq([button.is_visible_in_tree(), button.disabled, button.text], [true, true, "Armies here (1)"],
+		"greyed with only foreign armies")
+	var want := "An army of %s: %s" % [str(row["country"]), str(row["men_text"])]
+	assert_true(button.tooltip_text.split("\n").has(want), "named by the country, the men exact: %s" % button.tooltip_text)
 	assert_eq(tab.company_rows().size(), 0, "no raise rows on foreign land")
 	assert_null(tab.show_all_button(), "no Show all on foreign land")
 
@@ -324,22 +370,22 @@ func test_tall_form_shows_one_line_a_part_and_the_count() -> void:
 	assert_eq(tall.plus_button().disabled, str(rows[0]["state"]) != "ready", "the plus follows the state")
 
 
-## An own army's card shows its points_text; a foreign card shows none (R51).
-func test_an_own_card_shows_the_points_text_and_a_foreign_card_none() -> void:
+## The button's tooltip gives an own army's points_text and none for a foreign army (R51).
+func test_the_buttons_tooltip_has_an_own_armys_points_and_no_foreign_ones() -> void:
 	var army := ArmyFixture.army(_g, TAG, _hex, 0, 1)
 	army.points = 3
 	_g.version += 1
 	var want := str(TileArmy.of(_g, TAG, _hex)["armies"][0]["points_text"])
 	assert_true(want.begins_with("3 of "), want)
-	assert_true(_has_text(_tab(_hex), ""), "sanity")
-	var found := false
-	for text: String in _texts(_tab(_hex)):
-		found = found or text.ends_with(want)
-	assert_true(found, "the card's line ends with the points text")
+	var lines := _tab(_hex).armies_short_button().tooltip_text.split("\n")
+	assert_true(Array(lines).any(func(l: String) -> bool: return l.begins_with("Army of test: ") and l.ends_with(want)),
+		"the army's line ends with the points text: %s" % str(lines))
 	var seen := _seen_foreign_hex()
 	if seen == ArmyFixture.NO_HEX:
 		return
 	ArmyFixture.army(_g, ArmyFixture.other_tag(_g), seen, 0, 2)
 	Sight.refresh(_g)
-	for text: String in _texts(_tab(seen)):
-		assert_false(text.contains("left this season"), "P: points on a foreign card")
+	var tab := _tab(seen)
+	assert_false(tab.armies_short_button().tooltip_text.contains("left this season"), "P: points of a foreign army")
+	for text: String in _texts(tab):
+		assert_false(text.contains("left this season"), "P: points on a foreign tile")

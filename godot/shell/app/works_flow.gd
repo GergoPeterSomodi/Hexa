@@ -106,7 +106,12 @@ func on_tile_request(what: StringName, args: Dictionary) -> void:
 		&"castle_area":
 			_app.requests().war.show_castle_area(args.get("hex", WorksView.NO_HEX) as Vector2i)
 		&"select_army":
+			# The army panel takes the tile window's place: a keyboard that asked goes to its close button, else the
+			# next Enter would end the season.
+			var keyed := not TileFocus.take(_app.hud().tile_window()).is_empty()
 			_app.context().request(&"select_army", args)
+			if keyed:
+				TileFocus.keep(_app.hud().army_panel(), [TileFocus.CLOSE])
 		&"open_battle":
 			_app.requests().war.open_battle(int(args.get("record", -1)))
 		&"goto_hex":
