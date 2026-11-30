@@ -51,6 +51,21 @@ static func deploy(st: CombatState) -> void:
 			_breaks(st, side)
 
 
+## What a traced replay notes after the deploy, which may drain morale and rout: {lanes: [attacker's, defender's], routed
+## (keys, lowest first), morale: {key: n}}, all copies. Reads the state only.
+static func dawn_shot(st: CombatState) -> Dictionary:
+	var morale_out: Dictionary = {}
+	for f: Dictionary in st.fighters:
+		morale_out[int(f["key"])] = int(f["morale"])
+	var routed_keys: Array = st.routed.keys()
+	routed_keys.sort()
+	return {
+		"lanes": [PackedInt32Array(st.lanes[0] as Array), PackedInt32Array(st.lanes[1] as Array)],
+		"routed": PackedInt32Array(routed_keys),
+		"morale": morale_out,
+	}
+
+
 ## The company that fills a lane (4.6): infantry first in the centre, cavalry on the flanks, crossbowmen and bombards last,
 ## then the best defence, then the lowest unit id.
 static func _pick(st: CombatState, side: int, pool: Array, lane: int) -> int:

@@ -68,9 +68,9 @@ var phase: StringName = &""
 ## Set for a traced replay (Combat.replay_traced): the fight then also notes what happened inside it. It changes no number
 ## and no draw.
 var tracing := false
-## Traced only: one entry a hit (CombatHit.hit), and one entry a day, the lanes after the deploy [attacker, defender].
+## Traced only: one entry a hit (CombatHit.hit), and one entry a day, the moment after the deploy (CombatDay.dawn_shot).
 var hits_traced: Array[Dictionary] = []
-var dawn_lanes: Array = []
+var dawns_traced: Array[Dictionary] = []
 
 
 func fighter(key: int) -> Dictionary:

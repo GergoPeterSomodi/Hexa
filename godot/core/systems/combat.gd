@@ -46,9 +46,9 @@ static func replay(war: WarDef, record: BattleRecord) -> Dictionary:
 
 
 ## replay with what happened inside the days, for the battle window: {frames, end, hits: one entry a hit {day, phase,
-## striker, target, base, striker_men, spread, men, factors (CombatHit.factors)}, dawns: one entry a day, the two sides'
-## lanes after the deploy}. The same fight as replay: tracing draws nothing and changes nothing. As fight, it takes a valid
-## input (CombatInput.validate).
+## striker, target, base, striker_men, spread, men, factors (CombatHit.factors)}, dawns: one entry a day, the moment after
+## the deploy (CombatDay.dawn_shot)}. The same fight as replay: tracing draws nothing and changes nothing. As fight, it takes
+## a valid input (CombatInput.validate).
 static func replay_traced(war: WarDef, record: BattleRecord) -> Dictionary:
 	var rng := Rng.new()
 	rng.set_state(record.luck_before)
@@ -56,7 +56,7 @@ static func replay_traced(war: WarDef, record: BattleRecord) -> Dictionary:
 	st.tracing = true
 	var out := _run(st)
 	out["hits"] = st.hits_traced
-	out["dawns"] = st.dawn_lanes
+	out["dawns"] = st.dawns_traced
 	return out
 
 
@@ -64,7 +64,7 @@ static func _day(st: CombatState) -> void:
 	CombatDay.begin(st)
 	CombatDay.deploy(st)
 	if st.tracing:
-		st.dawn_lanes.append([PackedInt32Array(st.lanes[0] as Array), PackedInt32Array(st.lanes[1] as Array)])
+		st.dawns_traced.append(CombatDay.dawn_shot(st))
 	st.rolls = PackedInt32Array([st.rng.randi_range(1, 6), st.rng.randi_range(1, 6)])
 	CombatHit.fire(st)
 	CombatHit.backline(st)

@@ -288,6 +288,50 @@ func test_the_dawn_and_the_round() -> void:
 	assert_eq((v.log as Array).size(), 1)
 
 
+func test_only_a_shot_from_the_back_makes_smoke() -> void:
+	var r := _keep(_random_input(1), 1)
+	var phases: Array = []
+	for hit: Dictionary in Combat.replay_traced(_g.defs.war, r).hits:
+		if int(hit.day) == 1 and int(hit.striker) == 101:
+			phases.append(hit.phase)
+	assert_eq(phases, [CombatHit.PHASE_SHOCK] as Array, "the case: a gun in the front row that only shocks")
+	var v := _view(r, 1)
+	var found: Array = _companies(v.sides.attacker).filter(func(t: Dictionary) -> bool: return t.key == 101)
+	assert_eq([found[0].family, found[0].row, found[0].struck], [&"guns", &"gone", true])
+	assert_false(bool(found[0].fired), "P: a melee hit shown as cannon fire")
+	assert_gt(_list(v.fire).size(), 0, "the guns at the back fired")
+	for shot: Dictionary in v.fire:
+		assert_ne(shot.key, 101, "P: smoke over a gun that only fought in the line")
+		assert_ne(shot.row, &"front")
+	# A witness reads only blows between the lines, so none of the smoke: the reserve stays hidden.
+	var watched := _keep(_random_input(1), 1, SAV, MLO, PackedStringArray([String(ArmyFixture.TAG)]))
+	var w := _view(watched, 1)
+	assert_gt(_list(w.strikes).size(), 0)
+	assert_eq(w.fire, [], "P: a witness shown smoke")
+	for role: StringName in BattleWindowView.ROLES:
+		for tile: Dictionary in _companies(w.sides[role]):
+			assert_false(bool(tile.fired), "P: a witness shown a gun that fired")
+
+
+func test_the_dawn_shows_a_company_the_deploy_routed_as_ran() -> void:
+	# [seed, side, key]: in round 2 the lanes that broke at dawn take the company's last morale.
+	for case: Array in [[345, 1, 202], [520, 0, 101], [527, 0, 101]]:
+		var r := _keep(_random_input(int(case[0])), int(case[0]))
+		var key := int(case[2])
+		assert_false((r.frames[0].routed as PackedInt32Array).has(key), "seed %d: not routed in round 1" % case[0])
+		assert_true((r.frames[1].routed as PackedInt32Array).has(key))
+		var v := _view(r, 2)
+		assert_true(v.replayed)
+		var rows: Dictionary = (v.dawn as Dictionary)[BattleWindowView.ROLES[int(case[1])]]
+		for row: String in ["front_row", "back_row", "reserve"]:
+			for tile: Dictionary in rows[row]:
+				assert_ne(int(tile.get("key", -9)), key, "P: seed %d: routed at dawn, shown in %s" % [case[0], row])
+		var ran: Array = _list(rows.ran).filter(func(t: Dictionary) -> bool: return t.key == key)
+		assert_eq(ran.size(), 1, "seed %d: among those who ran" % case[0])
+		if not ran.is_empty():
+			assert_eq(int(ran[0].morale), 0, "seed %d: with the morale the deploy left" % case[0])
+
+
 func test_pikes_horse_flank_and_river_signs() -> void:
 	var input := _battle_input(["knights", "knights"], ["pikemen", "pikemen", "pikemen"])
 	input["river"] = true
@@ -410,10 +454,14 @@ func test_a_witness_reads_the_lines_and_no_company_detail() -> void:
 	var met := {}
 	for seed_value: int in range(1, 81):
 		var r := _keep(_random_input(seed_value), seed_value, SAV, MLO, PackedStringArray([String(ArmyFixture.TAG)]))
+		r.end["returned"] = {201: 40}
 		for day: int in range(0, r.frames.size() + 1):
 			var v := _view(r, day)
 			var exact := _view(r, day, SAV)
 			assert_eq(v.access, &"seen")
+			if day == r.frames.size():
+				assert_eq(v.card.returned, PackedInt32Array([-1, -1]), "P: a witness told who came back")
+				assert_eq(exact.card.returned, PackedInt32Array([0, 40]), "a side reads them")
 			assert_false(v.detail)
 			for name: String in SECRET_KEYS:
 				assert_false(_has_key(v, name), "P: seed %d day %d: a witness given '%s'" % [seed_value, day, name])
@@ -477,6 +525,98 @@ func test_a_record_that_no_longer_replays_shows_its_frames_only() -> void:
 	var odd := _keep(_battle_input(["pikemen"], ["pikemen"]))
 	(odd.input["fighters"] as Array).append("junk")
 	assert_false(_view(odd).replayed, "a damaged input is not fought")
+
+
+func test_a_record_that_no_longer_replays_has_no_pulling_out_sign() -> void:
+	var input := _battle_input(["pikemen", "pikemen", "pikemen"], ["pikemen", "pikemen", "pikemen", "pikemen"])
+	input["stance"]["def"] = "withdraw"
+	input["can_retreat"]["def"] = true
+	var r := _keep(input)
+	assert_eq(_kinds_of(_view(r).signs).count(BattleSigns.PULLING_OUT), 1, "the case: a side pulls out")
+	r.luck_before += 1
+	_g.view_cache.clear()
+	var v := _view(r)
+	assert_false(v.replayed)
+	assert_eq(v.signs, [] as Array[Dictionary], "P: a price from today's war numbers on an old battle")
+	assert_true(v.sides.defender.pulled_out, "the record's own frame still says who left")
+
+
+func test_after_a_surrender_the_header_and_the_card_agree() -> void:
+	var input := _battle_input(["pikemen", "pikemen", "pikemen"], ["pikemen", "knights", "bombards", "pikemen"])
+	input["stance"]["def"] = "withdraw"
+	input["can_retreat"]["def"] = true
+	var r := _keep(input, 1480, SAV, MLO, PackedStringArray([String(ArmyFixture.TAG)]))
+	var rounds := r.frames.size()
+	assert_gt(rounds, 1, "the case needs a round before the last")
+	var earlier := _view(r, rounds - 1, SAV)
+	var unbooked := _view(r, rounds, SAV)
+	# As BattleEnd books a surrender: every company the loser has left is taken, its men booked as killed.
+	var taken := PackedInt32Array()
+	var held := 0
+	for key: int in [201, 202, 203, 204]:
+		if int(r.frames[rounds - 1].men[key]) > 0:
+			taken.append(key)
+			held += int(r.frames[rounds - 1].men[key])
+	var killed: PackedInt32Array = r.end["killed"]
+	killed[1] += held
+	r.end["killed"] = killed
+	r.end["surrendered"] = taken
+	r.end["how"] = "surrendered"
+	r.end["winner"] = 0
+	r.end["retreat"] = {}
+	_g.view_cache.clear()
+	assert_gt(held, 0)
+	for viewer: StringName in [SAV, MLO, ArmyFixture.TAG]:
+		var v := _view(r, rounds, viewer)
+		assert_eq(int(v.card.captured[1]), held)
+		for side: int in 2:
+			var s: Dictionary = v.sides[BattleWindowView.ROLES[side]]
+			assert_eq(int(s.men), int(v.card.left[side]), "P: %s: the header's men are not the card's" % viewer)
+			assert_eq(int(s.total.lost), int(v.card.lost[side]), "P: %s: the header's losses are not the card's" % viewer)
+			assert_eq(int(s.total.killed) + int(s.total.wounded), int(s.total.lost))
+			assert_eq(int(s.total.killed), int(r.end.killed[side]))
+			if v.detail:
+				var men := 0
+				var count := 0
+				for family: Dictionary in s.families:
+					men += int(family.men)
+					count += int(family.companies)
+				assert_eq([men, count], [int(s.men), int(s.companies)], "the arms add up to the header")
+	var after := _view(r, rounds, SAV)
+	assert_eq(int(after.sides.defender.round.lost), int(unbooked.sides.defender.round.lost) + held,
+		"the captured are of the last round")
+	assert_eq(int(after.sides.defender.companies), 0, "no company left holding men")
+	assert_eq(after.sides.attacker, unbooked.sides.attacker, "the winner's header is as it was")
+	assert_eq(_view(r, rounds - 1, SAV).sides, earlier.sides, "P: the captured counted before the last round")
+
+
+func test_companies_are_those_holding_men_the_garrison_too() -> void:
+	var lone := _keep(CombatFixture.assault_input(_g.defs.war,
+		_fighters(["pikemen", "pikemen", "pikemen"], []), 400, 1), 3)
+	assert_eq(int(_view(lone, 0).sides.defender.companies), 1, "P: the garrison is not counted")
+	var destroyed := 0
+	for seed_value: int in range(1, 81):
+		var r := _keep(_random_input(seed_value), seed_value)
+		for day: int in range(1, r.frames.size() + 1):
+			var v := _view(r, day)
+			for side: int in 2:
+				var holding := 0
+				var men: Dictionary = r.frames[day - 1].men
+				for key: int in men:
+					# The fixture's keys: the attacker's from 101, the defender's from 201, the garrison -1.
+					if (1 if key < 0 or key >= 200 else 0) != side:
+						continue
+					if int(men[key]) > 0:
+						holding += 1
+					else:
+						destroyed += 1
+				var s: Dictionary = v.sides[BattleWindowView.ROLES[side]]
+				var of_families := 0
+				for family: Dictionary in s.families:
+					of_families += int(family.companies)
+				assert_eq([int(s.companies), of_families], [holding, holding],
+					"P: seed %d day %d side %d: companies holding men" % [seed_value, day, side])
+	assert_gt(destroyed, 0, "the random battles destroyed a company")
 
 
 func test_a_saved_record_replays() -> void:
