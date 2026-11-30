@@ -4,6 +4,8 @@
 ## woods, over the fixed seeds 1 to 500 (deterministic), with the day-cap and day rules of 4.6. The woods cover is read from
 ## data/defs/terrain/woods.tres. Calibrated in B7 (2026-11-22, probes/probe_calibrate.gd): woods 250 -> 350 for the woods gap.
 ## One band cannot be met with the pinned worked hit and the allowed data: 4 v 2 on farmland (see the pending test).
+## Every pair is fought on the front Battles.input_of would give it; the pairs of 8 to 12 companies reach 5 and 7 lanes
+## (battle-board-build-spec.md 1.5, 1.6; BB20).
 extends GutTest
 
 const WOODS_PATH := "res://data/defs/terrain/woods.tres"
@@ -21,8 +23,8 @@ func _pair(war: WarDef, attackers: int, defenders: int, cover: int, rough: bool)
 	for i: int in attackers:
 		fighters.append(CombatFixture.pikemen(1 + i, 0))
 	for i: int in defenders:
-		fighters.append(CombatFixture.pikemen(10 + i, 1))
-	var input := CombatFixture.input_of(war, fighters, cover, rough)
+		fighters.append(CombatFixture.pikemen(101 + i, 1))
+	var input := CombatFixture.as_fought(war, CombatFixture.input_of(war, fighters, cover, rough))
 	var wins: int = 0
 	var capped: int = 0
 	var days_ok: bool = true
@@ -66,6 +68,26 @@ func test_day_cap_and_days_rules() -> void:
 		var woods: Array = _pair(war, int(pair[0]), int(pair[1]), cover, true)
 		assert_true(bool(farm[2]) and bool(woods[2]), "every battle ends in 1 to 8 days")
 		assert_true(int(farm[1]) < 10 and int(woods[1]) < 10, "the day cap ends under 10%% of battles (%d v %d)" % [int(pair[0]), int(pair[1])])
+
+
+## Up to 12 a side on farmland, 5 and 7 lanes: the bigger army wins more the bigger its margin. P: on 3 lanes 12 against 9
+## wins no more often than 12 against 12.
+func test_wide_front_bands() -> void:
+	var war := CombatFixture.war()
+	var table: Array = [[8, 8, 35, 55], [8, 6, 60, 85], [8, 5, 70, 95], [12, 12, 35, 55], [12, 11, 45, 70], [12, 10, 55, 80],
+		[12, 9, 65, 85], [12, 8, 70, 90]]
+	var won := {}
+	for row: Array in table:
+		var got := _pair(war, int(row[0]), int(row[1]), 0, false)
+		var pct: int = int(got[0])
+		won["%dv%d" % [row[0], row[1]]] = pct
+		assert_true(pct >= int(row[2]) and pct <= int(row[3]),
+				"%d v %d farmland: %d%% in %d to %d" % [int(row[0]), int(row[1]), pct, int(row[2]), int(row[3])])
+		assert_true(bool(got[2]) and int(got[1]) < 10, "%d v %d ends in 1 to 8 days, few at the cap (%d%%)" % [row[0], row[1], got[1]])
+	assert_gt(int(won["12v9"]), int(won["12v12"]) + 15, "three companies more count")
+	var narrow := CombatFixture.war()
+	narrow.width_max = WarDef.MIN_WIDTH
+	assert_lt(int(_pair(narrow, 12, 9, 0, false)[0]), int(_pair(narrow, 12, 12, 0, false)[0]) + 5, "P: not on 3 lanes")
 
 
 ## Known open: 4 v 2 on farmland is 100% under every data value that keeps the worked hit (33 men) and the other bands. The

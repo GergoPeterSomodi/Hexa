@@ -339,6 +339,20 @@ func test_join_lists_the_other_armies_of_yours_on_the_hex() -> void:
 	assert_eq(_panel.shown_army(), b.id, "the panel follows the army that remains")
 
 
+## A full hex of one-company armies (twelve at the stack limit): the Join choices stand one under the other and the panel
+## keeps its width. P: side by side they push it past the screen.
+func test_the_join_row_of_a_full_hex_keeps_the_panels_width() -> void:
+	var first := _own_army(1)
+	for i: int in _g.defs.stack_limit - 1:
+		_own_army(1)
+	_panel.show_army(first.id)
+	await get_tree().process_frame
+	var seg := _panel.join_segment()
+	assert_not_null(seg, "eleven other armies here")
+	assert_true(seg.get_node("Buttons") is VBoxContainer)
+	assert_lte(_panel.get_combined_minimum_size().x, float(Tokens.PANEL_W))
+
+
 func test_refresh_follows_the_bus() -> void:
 	var a := _own_army(2)
 	_panel.show_army(a.id)

@@ -1,8 +1,8 @@
 @warning_ignore_start("integer_division")
 ## A battle on a wider front from the game to the window (docs/architecture/battle-board-build-spec.md 1.5, W1 and W6; plan
 ## BB19): the width Battles.input_of gives a live battle, a fought battle of seven lanes that replays from its record, saves
-## and loads, the battle window's model of it, and records from before the width (3 lanes). Planted faults (P): a front the
-## committed war would widen; a record whose lanes and width disagree; a saved record replayed on another width.
+## and loads, the battle window's model of it, and records from before the width (3 lanes). Planted faults (P): a width
+## named for a small battle; a record whose lanes and width disagree; a saved record replayed on another width.
 extends GutTest
 
 const GEN := ArmyFixture.TAG
@@ -210,16 +210,20 @@ func _live(per_side: int) -> Battle:
 	return null
 
 
-func test_a_live_battle_of_the_committed_war_names_no_width() -> void:
-	var b := _live(8)
+func test_a_live_battle_of_six_a_side_names_no_width() -> void:
+	var b := _live(6)
 	var input := Battles.input_of(_g, b)
-	assert_false(input.has("width"), "P: width_max 3 widens nothing")
-	assert_eq(input.keys(), CombatInput.KEYS, "the keys of today, in their order")
+	assert_false(input.has("width"), "P: six a side stay on three lanes")
+	assert_eq(input.keys(), CombatInput.KEYS, "the keys of a battle of three lanes, in their order")
+
+
+func test_a_live_battle_of_the_committed_war_with_eight_a_side_has_five_lanes() -> void:
+	var b := _live(8)
+	assert_eq(int(Battles.input_of(_g, b).get("width", 3)), 5)
 
 
 func test_a_live_battle_gets_the_width_of_its_armies_and_keeps_it() -> void:
-	_g.defs.war.width_max = 7
-	_g.defs.stack_limit = 12
+	assert_eq([_g.defs.stack_limit, _g.defs.war.width_max], [12, 7], "precondition: the committed numbers")
 	var b := _live(12)
 	var input := Battles.input_of(_g, b)
 	assert_eq([int(input.get("width", 3)), bool(input["assault"])], [7, false])

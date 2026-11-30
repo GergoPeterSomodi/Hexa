@@ -171,10 +171,10 @@ func test_the_rows_are_in_training_order_with_their_season() -> void:
 
 func test_no_room_holds_the_first_and_the_rows_behind_wait_their_turn() -> void:
 	_queue(["pikemen", "pikemen"])
-	ArmyFixture.army(_g, TAG, _hex, 0, 8)
+	ArmyFixture.army(_g, TAG, _hex, 0, _g.defs.stack_limit)
 	_g.version += 1
-	assert_eq(_states(), [["waiting: no room (8 of 8)", true], ["waiting its turn", true]])
-	assert_eq(QueueView.training(_g, TAG, _hex)["text"], "waiting: no room (8 of 8)")
+	assert_eq(_states(), [["waiting: no room (12 of 12)", true], ["waiting its turn", true]])
+	assert_eq(QueueView.training(_g, TAG, _hex)["text"], "waiting: no room (12 of 12)")
 
 
 func test_the_footer_is_the_company_in_training_only() -> void:

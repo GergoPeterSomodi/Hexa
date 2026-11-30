@@ -195,7 +195,7 @@ func _campaign(g: Game, attacker: StringName, target: Vector2i, order: String) -
 			best = ImproveRules.hex_distance(hex, target)
 			home = hex
 	assert_true(g.dev_people(home, 100000))
-	for count: int in [5, g.defs.stack_limit - 5]:
+	for count: int in [5, 5, g.defs.stack_limit - 10]:  # a raise asks a queue's room (5) at most
 		var raised := ArmyFixture.raise_now(g, {"hex": home, "kind": PIKE, "count": count, "tag": attacker})
 		assert_true(bool(raised["ok"]), str(raised))
 	var army := Armies.of_country(g, attacker)[0].id

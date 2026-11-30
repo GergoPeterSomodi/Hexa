@@ -262,10 +262,12 @@ func _europe_40() -> int:
 ## the records kept fill the save (save_mb, with the occupation and the garrisons). Then sieges_ms: SIEGE_SET sieges and
 ## OCCUPIED_SET occupied districts (PerfFixture.siege_set), one untimed run starts the sieges, then the worst of WAR_RUNS sieges
 ## phases; war_ms the worst of WAR_RUNS war phases; areas_cold_ms the war cache from cold. fight_ms is one Combat.fight of
-## FIGHT_COMPANIES against FIGHT_COMPANIES on the committed war, the mean of FIGHTS fights.
+## FIGHT_COMPANIES against FIGHT_COMPANIES (5 lanes) on the committed war, the mean of FIGHTS fights; fight_wide_ms the same
+## with FIGHT_WIDE_COMPANIES a side (7 lanes).
 ## The view rows (PerfWarViews) run last on this game: odds_ms, battle_view_ms, siege_view_ms and area_lines_ms.
 func _war_rows() -> int:
-	_r["fight_ms"] = _fight_ms()
+	_r["fight_ms"] = _fight_ms(PerfFixture.FIGHT_COMPANIES)
+	_r["fight_wide_ms"] = _fight_ms(PerfFixture.FIGHT_WIDE_COMPANIES)
 	var rig_t := Time.get_ticks_usec()
 	var game := PerfFixture.europe_war(WAR_SEASONS)
 	_r["rig_build_ms"] = _ms(rig_t)
@@ -329,14 +331,14 @@ func _war_rows() -> int:
 	return 0
 
 
-## One Combat.fight of FIGHT_COMPANIES pikemen against FIGHT_COMPANIES on the committed war: the mean of FIGHTS fights, in ms.
-func _fight_ms() -> float:
+## One Combat.fight of `companies` pikemen against as many on the committed war and its front: the mean of FIGHTS fights, in ms.
+func _fight_ms(companies: int) -> float:
 	var war := ResourceLoader.load(WAR_PATH, "", ResourceLoader.CACHE_MODE_IGNORE) as WarDef
 	var fighters: Array = []
-	for i: int in PerfFixture.FIGHT_COMPANIES:
+	for i: int in companies:
 		fighters.append(CombatFixture.pikemen(1 + i, 0))
-		fighters.append(CombatFixture.pikemen(10 + i, 1))
-	var input := CombatFixture.input_of(war, fighters)
+		fighters.append(CombatFixture.pikemen(101 + i, 1))
+	var input := CombatFixture.as_fought(war, CombatFixture.input_of(war, fighters))
 	var t := Time.get_ticks_usec()
 	for seed_value: int in FIGHTS:
 		var rng := Rng.new()

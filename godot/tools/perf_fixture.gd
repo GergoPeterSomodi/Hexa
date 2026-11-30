@@ -37,6 +37,7 @@ const WAR_PAIRS := 30
 const WAR_NEAR := 12
 ## The war rows' fixtures (m7-build-spec.md 8): the companies of each battle side and of each siege's army.
 const FIGHT_COMPANIES := 8
+const FIGHT_WIDE_COMPANIES := 12
 ## The movement numbers copied from the committed definitions (the made-up Europe's own come from FakeScenario).
 const MOVEMENT_FIELDS: Array[String] = ["units", "terrains", "relief_move_add", "highway_cap", "road_cap", "track_divisor",
 	"winter_snow_percent", "pass_closing_climate", "stream_cost", "river_cost", "ford_cost", "ferry_cost",

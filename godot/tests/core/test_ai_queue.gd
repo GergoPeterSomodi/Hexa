@@ -162,7 +162,7 @@ func test_a_hex_with_a_full_stack_is_skipped() -> void:
 	b.army_room = 100000
 	var first := AiForces.place_order(_g, b)[0]
 	ArmyFixture.army(_g, SEAT, first, 0, _g.defs.stack_limit)
-	assert_false(AiKnow.may_queue(_g, SEAT, first, 1), "eight of its companies there")
+	assert_false(AiKnow.may_queue(_g, SEAT, first, 1), "a full stack of its companies there")
 	_forces(b)
 	assert_eq(Recruiting.queue_at(_g, SEAT, first).size(), 0, "a ready company would wait there: passed over")
 	assert_gt(Recruiting.of_country(_g, SEAT).size(), 0, "queued elsewhere")

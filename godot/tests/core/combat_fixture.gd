@@ -52,6 +52,17 @@ static func input_of(war: WarDef, fighters: Array, cover_defence: int = 0, rough
 	}
 
 
+## `input` with the front Battles.input_of would give it (CombatInput.front_width of its companies, its ground and whether
+## it is an assault): 3 lanes stay the absent key. For a probe or a test that measures the battles as the game fights them.
+static func as_fought(war: WarDef, input: Dictionary) -> Dictionary:
+	var sides: Array = (input["fighters"] as Array).map(func(f: Dictionary) -> int: return int(f["side"]))
+	var width := CombatInput.front_width(war, sides.count(0), sides.count(1), input["ground"] as Dictionary,
+		bool(input["assault"]))
+	if width != WarDef.MIN_WIDTH:
+		input["width"] = width
+	return input
+
+
 ## An assault on a fortress of the given level: the garrison holds the defender's centre (4.6), on walls (ground open).
 static func assault_input(war: WarDef, fighters: Array, men: int, level: int) -> Dictionary:
 	var input := input_of(war, fighters)

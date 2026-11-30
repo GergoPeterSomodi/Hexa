@@ -515,7 +515,7 @@ func _campaign(g: Game, walled: bool, order: String) -> StringName:
 	var town: Vector2i = pair[1]
 	ArmyFixture.barracks(g, town)  # Milan queues there (the logged developer door)
 	assert_true(g.dev_people(home, 100000))
-	for count: int in [5, g.defs.stack_limit - 5]:
+	for count: int in [5, 5, g.defs.stack_limit - 10]:  # a raise asks a queue's room (5) at most
 		var raised := ArmyFixture.raise_now(g, {"hex": home, "kind": PIKE, "count": count, "tag": SAV})
 		assert_true(bool(raised["ok"]), str(raised))
 	var army := Armies.of_country(g, SAV)[0].id

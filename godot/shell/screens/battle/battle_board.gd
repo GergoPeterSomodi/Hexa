@@ -26,6 +26,10 @@ const LABEL_X := 7.0
 const LABEL_SIZE := Vector2(58.0, 20.0)
 const ROW_WORDS := {&"front": "Front", &"back": "Back", &"reserve": "Reserve"}
 const NEUTRAL := -1
+## A flank arrow ends this far from the struck tile's middle, toward the lane it came from; each further arrow from the same
+## side onto the same company ends this much farther out.
+const FLANK_LEAN := 14.0
+const FLANK_SPREAD := 12.0
 
 var high_contrast := false
 ## The effects of a round, on the tiles.
@@ -155,9 +159,9 @@ func flank_arrows() -> Array[PackedVector2Array]:
 ## of the company struck.
 func _show_flanks(strikes: Array) -> void:
 	_flanks.arrows.clear()
-	for strike: Dictionary in strikes:
-		if StringName(str(strike.get("phase", ""))) != CombatHit.PHASE_FLANK:
-			continue
+	var blows := strikes.filter(func(s: Dictionary) -> bool:
+		return StringName(str(s.get("phase", ""))) == CombatHit.PHASE_FLANK)
+	for strike: Dictionary in blows:
 		var from: Dictionary = strike["from"]
 		var to: Dictionary = strike["to"]
 		var from_lane := int(from["lane"])
@@ -165,12 +169,25 @@ func _show_flanks(strikes: Array) -> void:
 		if from_lane < 0 or from_lane >= _width or to_lane < 0 or to_lane >= _width:
 			continue
 		var half := tile_width() * 0.5
-		var lean := -14.0 if from_lane < to_lane else 14.0
+		var lean := signf(from_lane - to_lane) * (FLANK_LEAN + FLANK_SPREAD * _nearer(blows, strike))
 		var start := Vector2(lane_x(from_lane) + half, _flank_y(BattleWindowView.ROLES.find(from["side"])))
 		var end := Vector2(lane_x(to_lane) + half + lean, _flank_y(BattleWindowView.ROLES.find(to["side"])))
 		_flanks.arrows.append(PackedVector2Array([start, end]))
 	_flanks.high_contrast = high_contrast
 	_flanks.queue_redraw()
+
+
+## The blows of `blows` onto the company `strike` strikes that come from the same side of it, from a nearer lane: their
+## arrows end nearer its middle, so no two arrows cross or share an end.
+func _nearer(blows: Array, strike: Dictionary) -> int:
+	var to: Dictionary = strike["to"]
+	var way := int(strike["from"]["lane"]) - int(to["lane"])
+	var count := 0
+	for other: Dictionary in blows:
+		var step := int(other["from"]["lane"]) - int(to["lane"])
+		if other["to"]["side"] == to["side"] and int(other["to"]["lane"]) == int(to["lane"]) and signi(step) == signi(way) 				and absi(step) < absi(way):
+			count += 1
+	return count
 
 
 ## Where an arrow leaves or meets a front tile: near its edge toward the middle.

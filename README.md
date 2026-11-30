@@ -59,7 +59,7 @@ spent. Before the click, the hover card shows what the army walks now, the point
 - A river too deep for a ford, or a step that costs more than the points left, can only be an army's first step of the season,
   and it takes all its points.
 - A step beside an enemy army or an enemy garrisoned fortress ends the army's season. The way stops before the army of a
-  country you are at peace with, and a hex holds at most 8 companies of one country.
+  country you are at peace with, and a hex holds at most 12 companies of one country.
 - **Stop on sight.** When an enemy army you did not see comes into your army's sight, the walk stops there. The points left
   are kept and the march is halted: press **R** to go on, or give a new order. Marches walked at the end of the season stop
   the same way.
@@ -75,6 +75,11 @@ off.
 The battle is fought automatically (a battle board comes later) and the battle dock opens on the result when the walk has
 been shown. Every army that fought, on both sides, has no points left that season. The winner halts and keeps its goal. A
 storm ordered with no points left is fought at the end of the season.
+
+**The front.** A battle is fought on 3, 5 or 7 lanes by the size of the armies: 5 when the two sides bring 13 companies
+or more between them, 7 when they bring 21 or more. A front is never wider than the smaller side can fill, hills and
+woods allow 5 at most, and mountains, marsh, snow and the storming of a fortress stay at 3. The companies without a lane
+wait in reserve.
 
 **The computer** follows the same rules. After you end the season its armies walk and fight at once, then every standing
 march walks. The replay shows what you could see: first the computer's moves one after another, then the marches together.

@@ -293,7 +293,7 @@ func test_committed_m6_numbers_equal_spec() -> void:
 	assert_eq(Array(defs.forage_percent), [100, 100, 100, 0, 50, 100])
 	assert_eq(defs.forage_loss_permille, 20)
 	assert_eq(Array(defs.starve_permille), [100, 100, 100, 200, 150, 100])
-	assert_eq(defs.stack_limit, 8)
+	assert_eq(defs.stack_limit, 12, "battle-board-build-spec.md 1.6")
 	assert_eq(defs.march_seasons_max, 12)
 	assert_eq(defs.wait_ratio_percent, 200)
 	assert_eq(defs.wait_extra_seasons, 2)

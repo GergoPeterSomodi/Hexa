@@ -107,7 +107,7 @@ func test_attack_starts_a_battle_and_a_join_takes_a_company() -> void:
 	assert_true(_kinds().has("battle_joined"))
 
 
-func test_a_ninth_company_is_refused() -> void:
+func test_a_company_past_the_stack_limit_is_refused() -> void:
 	_start_battle()
 	var limit: int = _g.defs.stack_limit
 	var big := WarFixture.army_at(_g, _a, _ha, limit - 1)

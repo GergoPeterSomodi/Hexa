@@ -348,6 +348,85 @@ What it settles:
    is not needed (the live battle is in memory). No perf risk found.
 5. **Saves:** none from the limit; records grow (above).
 
+#### 1.6a Measured on BB20 and signed (2026-11-30, systems designer)
+
+`GameDefs.stack_limit` 12 and `WarDef.width_max` 7 are in. **Before** is 8 a side on 3 lanes, **after** is 12 a side with W2's
+front; the code and every other number are the same, one machine, one scratch tool (it plays `SoakGame`'s games; its digests
+equal `tools/soak.gd`'s on the committed data). The `ai` soak is 100 games of 80 seasons on north Italy. The `europe` soak is
+the full suite's 4 games of 40 seasons, both settings run side by side, so its times compare with each other only.
+
+| Measure | `ai` before | `ai` after | `europe` before | `europe` after |
+|---|---|---|---|---|
+| Army-seasons over 8 companies | 0 % | 9.5 % | 0 % | 40.1 % (45.8 % in seasons 21 to 40) |
+| Army-seasons at the limit | 11.1 % | 3.0 % | 49.7 % | 31.9 % |
+| Companies an army, mean | 3.29 | 3.53 | 5.62 | 6.65 |
+| AI turn, mean / p95 | 164 / 220 ms | 164 / 222 ms | 24.3 / 30.6 s | 24.2 / 29.1 s |
+| Men lost to hunger a 1,000 men a season | 20.4 | 20.1 | 9.9 (seasons 21 to 40: 7.6) | 11.6 (8.8) |
+| Wars declared / peaces (with land taken) | 1239 / 1146 (434) | 1225 / 1136 (411) | 80 / 59 (41) | 70 / 59 (46) |
+| Largest country's land, median / worst, permille | 170 / 197 | 170 / 179 | 132 / 132 | 132 / 132 |
+| Battles / mean days | 2017 / 1.57 | 1931 / 1.50 | 73 / 2.45 | 88 / 1.67 |
+| Battles with a side over 8 / on 5 / on 7 lanes | 0 / 0 / 0 | 551 / 98 / 14 | 0 / 0 / 0 | 43 / 11 / 1 |
+| Attacker won / men lost in battle | 72.5 % / 11.4 % | 72.9 % / 10.3 % | 69.9 % / 14.5 % | 67.0 % / 12.0 % |
+| Save file / its war part before packing | 64.8 / 110 KB | 64.0 / 112 KB | 441 / 136 KB | 443 / 149 KB |
+| Save time | 20.7 ms | 23.0 ms | 167 ms | 164 ms |
+| Broken invariants, engine errors | 0 | 0 | 0 | 0 |
+
+North Italy's times are from 8 games played one at a time (its other rows from all 100). One fight of pikemen: 8 against 8
+took 1.01 ms on 3 lanes and 1.00 ms on 5; 12 against 12 on 7 lanes 1.53 ms (perf row `fight_wide_ms`). A record of 12
+against 12 on 7 lanes is about 15 KB before packing (8 against 8 on 3 lanes: 12 KB).
+
+**The limits for an AI rule** (set by the systems designer for this task): the AI turn more than 10 % slower in the mean or 15 %
+at p95; hunger a man more than 25 % higher; wars declared more than 15 % off; the largest country's median share 30 permille
+higher. **None is passed: no AI rule.** Nearest are `europe`'s hunger (+18 %, up in all 4 games) and its wars declared
+(-13 %, but the 4 games go from -29 % to +20 %). Four games are few; BB15 measures both again.
+
+**Attacker's win share, pikemen, open ground, today's numbers** (1,000 seeds; share and mean days):
+
+| Companies a side | 3 lanes | 5 lanes | 7 lanes | Fought on |
+|---|---|---|---|---|
+| 3 / 4 | 47 % 3.0 / 46 % 3.5 | - | - | 3 |
+| 5 / 6 | 48 % 4.2 / 47 % 4.8 | 45 % 3.0 / 44 % 3.5 | - | 3 |
+| 7 / 8 | 47 % 5.1 / 50 % 5.3 | 45 % 3.7 / 45 % 4.1 | 44 % 3.0 / 45 % 3.5 | 5 |
+| 9 / 10 | 49 % 5.3 / 50 % 5.3 | 44 % 4.5 / 45 % 5.1 | 46 % 3.7 / 44 % 3.9 | 5 |
+| 11 / 12 | 50 % 5.3 / 50 % 5.3 | 45 % 5.4 / 46 % 5.7 | 45 % 4.2 / 45 % 4.5 | 7 |
+
+Mixed armies (pikemen, crossbowmen, pikemen, knights, a bombard last), fought on its front: 3 to 12 a side take 1.1, 2.3,
+2.8, 3.7, 2.3, 3.2, 3.5, 4.0, 3.1 and 3.7 days (on 3 lanes 1.1, 2.3, 2.8, 3.7, 4.0, 4.6, 4.2, 4.7, 4.5, 4.8); attacker wins
+44 to 50 %.
+
+| 12 attackers against | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Pikemen, 3 lanes | 83 | 77 | 76 | 69 | 65 | 57 | 50 | 50 | 50 | 50 |
+| Pikemen, fought | 83 | 77 | 84 | 80 | 78 | 78 | 75 | 67 | 54 | 45 |
+| Mixed, 3 lanes | 100 | 97 | 89 | 88 | 90 | 88 | 82 | 78 | 63 | 46 |
+| Mixed, fought | 100 | 97 | 100 | 99 | 99 | 100 | 99 | 93 | 77 | 46 |
+
+| Attacking 12 with | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Pikemen, 3 lanes | 16 | 23 | 26 | 32 | 36 | 44 | 49 | 50 | 50 | 50 |
+| Pikemen, fought | 16 | 23 | 14 | 16 | 18 | 20 | 20 | 26 | 35 | 45 |
+
+What the wider front changes beyond the numbers of the line:
+
+- **A smaller side of 3 or 4 companies keeps the front at 3**, so 12 against 4 pikemen wins no more often than 8 against 4
+  (77 %), and 12 against 3 as 6 against 3 (83 %).
+- **Rough ground tells more on 5 lanes.** In woods, 3 lanes to 5: 7 against 7 32 % to 12 %, 9 against 9 46 % to 18 %, 8
+  against 5 65 % to 51 %, 12 against 12 46 % to 29 %; only a big margin gains (12 against 8: 46 % to 70 %).
+- **Narrow ground and assaults stay at 3 lanes or fewer.** On 3 lanes of open ground 9, 10, 11 and 12 pikemen against 12 all
+  win 49 to 50 %: companies past about the eighth add little there.
+- **Broken flanks drain the centre more** (W4): 100 a day each, so up to 100 on 3 lanes, 200 on 5 and 300 on 7.
+
+**Odds words:** the card does not read the width and is not changed. On open ground, of the 108 pairs with 7 to 12 companies
+on a side, 25 would be outside their word's band on 3 lanes and 11 are as fought (400 seeds): 8 read Overwhelming against 3 or
+4 companies and win 78 to 84 % (fought on 3 lanes), and 3 read Even and win 61 to 69 %. Hills and woods were loose before
+(pending since M7): on their wider cells Hopeless now wins less (hills 42 % to 20 % in the mean, woods 38 % to 16 %) and
+Even more (60 % to 75 %, 53 % to 70 %). Marsh, mountains and snow do not change.
+
+**Pins:** `test_combat_bands.gd` and `OddsGrid` fight on the front a battle would get; no old band moved. New: the wide
+bands (8 v 8, 6, 5 and 12 v 12 to 8) and the plains words of the wider cells (Even up to 75 %). Every judged range of the
+`ai` and `passive` soaks passes before and after (the passive seat is attacked in 13 of 20 games before and 16 after); no
+range of `tools/soak_ranges.gd` moved.
+
 ### 1.4 Stale since this reading (noted 2026-11-30; not re-planned)
 
 Master has moved on (moves in the month, the recruitment queue, the new unit figures, the tile window). To be re-read before

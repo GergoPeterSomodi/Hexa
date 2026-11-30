@@ -439,7 +439,7 @@ func test_a_queue_that_waits_is_a_reminder_for_each_reason() -> void:
 	var lines := _reminders(g, &"queue_waits")
 	assert_eq(lines.size(), 1, "one line a queue")
 	if lines.size() == 1:
-		assert_eq(lines[0]["text"], "The queue %s waits: no room (8 of 8)." % Words.at(g, town))
+		assert_eq(lines[0]["text"], "The queue %s waits: no room (12 of 12)." % Words.at(g, town))
 		assert_eq([lines[0]["severity"], lines[0]["hex"], lines[0]["action"], lines[0]["action_label"]],
 			[1, town, [&"look_at", town], "Go to %s" % Improve.place_name(g, town)])
 	g.armies.erase(full)

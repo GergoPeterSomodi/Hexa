@@ -49,7 +49,7 @@ func _measure(war: WarDef, attackers: int, defenders: int, cover: int, rough: bo
 		fighters.append(CombatFixture.pikemen(1 + i, 0))
 	for i: int in defenders:
 		fighters.append(CombatFixture.pikemen(10 + i, 1))
-	var input := CombatFixture.input_of(war, fighters, cover, rough)
+	var input := CombatFixture.as_fought(war, CombatFixture.input_of(war, fighters, cover, rough))
 	var wins: int = 0
 	var capped: int = 0
 	var days_sum: int = 0

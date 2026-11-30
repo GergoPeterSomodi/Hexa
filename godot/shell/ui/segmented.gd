@@ -10,7 +10,7 @@ signal changed(id: Variant)
 		hud_mode = value
 		_sync_focus_mode()
 
-var _hbox: HBoxContainer = null
+var _hbox: BoxContainer = null
 var _group: ButtonGroup = ButtonGroup.new()
 var _entries: Array[Dictionary] = []
 var _selected_id: Variant = null
@@ -23,6 +23,18 @@ func _init() -> void:
 	_hbox.name = &"Buttons"
 	_hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add_child(_hbox)
+
+
+## The options one under the other, for choices too many to sit side by side. Call before set_options.
+func stack_options() -> void:
+	var column := VBoxContainer.new()
+	column.mouse_filter = _hbox.mouse_filter
+	column.size_flags_horizontal = _hbox.size_flags_horizontal
+	remove_child(_hbox)
+	_hbox.free()
+	column.name = &"Buttons"
+	_hbox = column
 	add_child(_hbox)
 
 

@@ -27,7 +27,7 @@ func _battle(war: WarDef, attackers: int, defenders: int, cover: int, rough: boo
 		fighters.append(CombatFixture.pikemen(1 + i, 0))
 	for i: int in defenders:
 		fighters.append(CombatFixture.pikemen(10 + i, 1))
-	return CombatFixture.input_of(war, fighters, cover, rough)
+	return CombatFixture.as_fought(war, CombatFixture.input_of(war, fighters, cover, rough))
 
 
 func _win_pct(war: WarDef, attackers: int, defenders: int, cover: int, rough: bool) -> int:

@@ -205,14 +205,14 @@ func test_the_stack_limit_is_kept_at_the_phase_end() -> void:
 			starts.append(_g.map.neighbour(goal, d))
 	var armies: Array[Army] = []
 	for hex: Vector2i in starts:
-		armies.append(ArmyFixture.army(_g, ArmyFixture.TAG, hex, 0, 4, 0))
+		armies.append(ArmyFixture.army(_g, ArmyFixture.TAG, hex, 0, 6, 0))
 	for a: Army in armies.slice(0, 2):
-		assert_true(bool(_march(a, goal).ok), "two armies of four fit")
+		assert_true(bool(_march(a, goal).ok), "two armies of six fit")
 	var third := armies[2]
 	var route := Movement.plan(_g, third, goal)
 	Armies.set_order(_g, third, Army.ORDER_MARCH, goal, route.hexes)
 	MovementPhase.season(_g)
-	assert_eq(_companies_on(goal), 8, "eight companies stand on the hex, no more")
+	assert_eq(_companies_on(goal), 12, "twelve companies stand on the hex, no more")
 	assert_true(Movement.direction(_g.map, _g.map.index_of(third.hex), _g.map.index_of(goal)) >= 0,
 		"the last army stepped back one hex along its leg, still beside the goal")
 	assert_eq(third.route[0], _g.map.index_of(goal), "and its route still reaches the goal")
@@ -373,29 +373,29 @@ func test_a_walk_steps_back_more_than_one_hex_when_the_stack_overflows_twice() -
 		pending("no hex two away from the town beside its neighbour")
 		return
 	var gen := ArmyFixture.TAG
-	var a := ArmyFixture.army(_g, gen, ring[0], 0, 4, 0)
-	var b := ArmyFixture.army(_g, gen, ring[1], 0, 4, 0)
-	ArmyFixture.army(_g, gen, n2, 0, 4, 0)
-	ArmyFixture.army(_g, gen, n2, 0, 4, 0)
-	var c := ArmyFixture.army(_g, gen, far, 0, 4, 0)
+	var a := ArmyFixture.army(_g, gen, ring[0], 0, 6, 0)
+	var b := ArmyFixture.army(_g, gen, ring[1], 0, 6, 0)
+	ArmyFixture.army(_g, gen, n2, 0, 6, 0)
+	ArmyFixture.army(_g, gen, n2, 0, 6, 0)
+	var c := ArmyFixture.army(_g, gen, far, 0, 6, 0)
 	for x: Army in [a, b]:
 		var res: Dictionary = Movement.plan(_g, x, goal)
 		Armies.set_order(_g, x, Army.ORDER_MARCH, goal, res.hexes)
 	Armies.set_order(_g, c, Army.ORDER_MARCH, goal, PackedInt32Array([_g.map.index_of(n2), _g.map.index_of(goal)]))
 	MovementPhase.season(_g)
 	assert_eq(c.hex, far, "the last walk steps back twice: past the goal, then past the crowded hex")
-	assert_eq(_companies_on(goal), 8)
-	assert_eq(_companies_on(n2), 8, "the crowded hex holds its eight")
-	assert_eq(_companies_on(far), 4)
+	assert_eq(_companies_on(goal), 12)
+	assert_eq(_companies_on(n2), 12, "the crowded hex holds its twelve")
+	assert_eq(_companies_on(far), 6)
 	assert_eq(c.order, Army.ORDER_MARCH)
 
 
 func test_a_winter_wait_stepped_back_for_the_stack_limit_resumes_next_season() -> void:
 	_g.turn = WINTER_1480
 	var north := Vector2i(4, 7)
-	_sav(SADDLE, 4)
-	_sav(SADDLE, 4)
-	var a := _sav(north, 4)
+	_sav(SADDLE, 6)
+	_sav(SADDLE, 6)
+	var a := _sav(north, 6)
 	var route := PackedInt32Array([_g.map.index_of(SADDLE), _g.map.index_of(AOSTA)])
 	Armies.set_order(_g, a, Army.ORDER_MARCH, AOSTA, route)
 	MovementPhase.season(_g)

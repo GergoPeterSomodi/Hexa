@@ -362,6 +362,8 @@ func _add_join(parent: VBoxContainer) -> void:
 	if _join_into == NO_ARMY or not _has_other(others, _join_into):
 		_join_into = int(others[0]["id"])
 	var seg := Segmented.new()
+	if others.size() > 1:
+		seg.stack_options()  # side by side, three armies on a hex already push the panel wider
 	var items: Array = []
 	for other: Dictionary in others:
 		items.append({"id": int(other["id"]), "label": "%s (%s)" % [str(other["name"]), Words.men(int(other["men"]))]})

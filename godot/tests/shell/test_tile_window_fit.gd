@@ -358,7 +358,8 @@ func test_four_kinds_and_five_queued_companies_fit_the_smallest_window_in_every_
 	var problems: Array[String] = []
 	for state: String in ["full queue", "no room", "enemy army", "siege"]:
 		if state == "no room":
-			ArmyFixture.army(_g, TAG, genoa, 0, 5)
+			ArmyFixture.army(_g, TAG, genoa, 0, _g.defs.stack_limit - Armies.units_at(_g, TAG, genoa))
+			assert_eq(str(QueueView.rows(_g, TAG, genoa)[0]["state"]), "waiting: no room (12 of 12)", "precondition")
 		elif state == "enemy army":
 			var enemy := WarFixture.neighbour_of(_g, TAG)
 			WarFixture.at_war(_g, enemy, TAG)

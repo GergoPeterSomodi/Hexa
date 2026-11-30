@@ -2,13 +2,16 @@
 ## The odds calibration grid (docs/architecture/m7-build-spec.md 4.6 and D50; M7 plan B18): for every pair of companies
 ## counts (attacker A and defender D, 1 to SIZES_MAX companies of 500 pikemen, morale 1,000) on every ground key of
 ## data/defs/war.tres, the odds card's word (Combat.odds_card) and the attacker's win share over SEEDS fixed seeds (the
-## battle fought as the engine fights it: the attacker on Attack, the defender on Hold). Shared by tests/core/test_odds_calibration.gd
-## and tools/probes/probe_odds.gd, so the probe prints the table the test pins. Pure: no engine, no autoload.
+## battle fought as the engine fights it: the attacker on Attack, the defender on Hold, on the front Battles.input_of would
+## give it). Counts up to WIDE_SIZES_MAX reach the wider fronts. Shared by tests/core/test_odds_calibration.gd and
+## tools/probes/probe_odds.gd, so the probe prints the table the test pins. Pure: no engine, no autoload.
 class_name OddsGrid
 extends RefCounted
 
 const SEEDS := 100
 const SIZES_MAX := 6
+## The most companies a side of the wider cells (GameDefs.stack_limit).
+const WIDE_SIZES_MAX := 12
 const MEN := 500
 const GROUNDS: Array[String] = ["open", "hills", "woods", "marsh", "mountains", "snow"]
 const TERRAIN := "res://data/defs/terrain/%s.tres"
@@ -44,8 +47,8 @@ static func cell(war: WarDef, attackers: int, defenders: int, key: String, seeds
 	var att: int = Combat.odds_side(war, _companies(attackers), {}, false)
 	var dfn: int = Combat.odds_side(war, _companies(defenders), {}, false)
 	var card := Combat.odds_card(war, att, dfn, key, false)
-	var input := CombatFixture.input_of(war, side_of(attackers, 0, 1) + side_of(defenders, 1, 10),
-			int(g["cover"]), bool(g["rough"]), bool(g["narrow"]), int(g["relief"]), key)
+	var input := CombatFixture.as_fought(war, CombatFixture.input_of(war, side_of(attackers, 0, 1) + side_of(defenders, 1, 101),
+			int(g["cover"]), bool(g["rough"]), bool(g["narrow"]), int(g["relief"]), key))
 	var wins := 0
 	for seed_value: int in range(1, seeds + 1):
 		var rng := Rng.new()
@@ -54,6 +57,7 @@ static func cell(war: WarDef, attackers: int, defenders: int, key: String, seeds
 		if int(end["winner"]) == 0:
 			wins += 1
 	return {"attackers": attackers, "defenders": defenders, "ground": key, "attack": att, "defence": dfn,
+		"width": int(input.get("width", WarDef.MIN_WIDTH)),
 		"ratio": int(card["ratio"]), "value": int(card["value"]), "word": str(card["word"]),
 		"wins": wins, "win_pct": wins * 100 / seeds}
 

@@ -382,6 +382,24 @@ func test_a_blow_from_the_side_draws_its_arrow_across_the_line() -> void:
 	assert_gt(met, 0, "precondition: a blow from the side")
 
 
+## On 7 lanes up to three companies strike the centre from one side: each arrow ends on its own spot of the tile, the
+## farther the lane the farther out. P: one end for every arrow of a side.
+func test_arrows_from_one_side_onto_one_company_end_apart() -> void:
+	await _open_screen()
+	await _shown(_wide(7, BattleSample.TWELVE))
+	var strikes: Array = []
+	for lane: int in [2, 0, 1, 5]:
+		strikes.append({"phase": CombatHit.PHASE_FLANK, "from": {"side": BattleWindowView.ROLES[0], "lane": lane},
+			"to": {"side": BattleWindowView.ROLES[1], "lane": 3}})
+	_window.board()._show_flanks(strikes)
+	var arrows := _window.board().flank_arrows()
+	assert_eq(arrows.size(), 4)
+	var middle := _window.board().lane_x(3) + _window.board().tile_width() * 0.5
+	var ends: Array = arrows.map(func(a: PackedVector2Array) -> float: return a[1].x - middle)
+	assert_eq(ends, [-14.0, -38.0, -26.0, 14.0])
+	assert_lt(38.0, _window.board().tile_width() * 0.5, "inside the tile")
+
+
 # ----- fronts, sizes ------------------------------------------------------------------------------------------------------
 
 

@@ -80,7 +80,7 @@ func test_cost_and_upkeep_of_a_company() -> void:
 
 
 func test_stack_limit_of_a_country() -> void:
-	assert_eq(Military.stack_limit(_g, _tag), 8)
+	assert_eq(Military.stack_limit(_g, _tag), 12)
 
 
 func test_raise_options_lists_every_kind_with_its_verdict() -> void:
@@ -134,7 +134,7 @@ func test_the_queue_limit_replaces_the_season_cap_and_its_words() -> void:
 
 
 func test_room_on_the_hex_is_not_asked_when_queuing() -> void:
-	ArmyFixture.army(_g, _tag, _hex, 0, 8, _g.turn - 1)
+	ArmyFixture.army(_g, _tag, _hex, 0, _g.defs.stack_limit, _g.turn - 1)
 	assert_true(bool(Recruiting.raise_check(_g, _args(0))["ok"]), "RQ6: room is asked when the company is ready (5.5)")
 
 
@@ -441,7 +441,7 @@ func test_merge_refusals_in_their_words() -> void:
 
 
 func test_can_stand_counts_only_the_armies_that_stay() -> void:
-	var a := ArmyFixture.army(_g, _tag, _hex, 0, 8)
+	var a := ArmyFixture.army(_g, _tag, _hex, 0, _g.defs.stack_limit)
 	assert_ne(Military.can_stand(_g, _tag, _hex, 1), "")
 	assert_eq(Military.can_stand(_g, _tag, _hex, 1, PackedInt32Array([a.id])), "")
 

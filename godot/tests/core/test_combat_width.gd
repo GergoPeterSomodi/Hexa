@@ -98,12 +98,12 @@ func test_the_widest_front_of_the_data_holds_every_row() -> void:
 			assert_eq(_width(war, row), mini(int(row[4]), width_max), "max %d, %s" % [width_max, row.slice(0, 4)])
 
 
-func test_the_committed_war_fights_every_battle_on_three_lanes() -> void:
+func test_the_committed_war_widens_to_seven_lanes() -> void:
 	var war := CombatFixture.war()
-	assert_eq([war.width_max, war.width_steps], [3, PackedInt32Array([7, 11])])
+	assert_eq([war.width_max, war.width_steps], [7, PackedInt32Array([7, 11])])
 	assert_eq(war.width_caps, {&"open": 7, &"rough": 5, &"narrow": 3, &"assault": 3} as Dictionary[StringName, int])
 	for row: Array in ROWS:
-		assert_eq(_width(war, row), 3, "%s" % [row.slice(0, 4)])
+		assert_eq(_width(war, row), int(row[4]), "%s" % [row.slice(0, 4)])
 
 
 ## P: each number of the data moves the row it decides.

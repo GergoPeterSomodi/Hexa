@@ -211,14 +211,14 @@ func test_a_queue_rows_minus_withdraws_that_company() -> void:
 
 func test_a_waiting_queue_is_in_the_bad_tone_and_can_still_be_withdrawn() -> void:
 	_queue([0, 0])
-	ArmyFixture.army(_g, TAG, _hex, 0, 8)
+	ArmyFixture.army(_g, TAG, _hex, 0, _g.defs.stack_limit)
 	_g.version += 1
 	await _open(_hex)
 	var rows := _tab().queue_rows()
 	assert_eq([rows[0].state_text(), rows[0].is_bad(), rows[1].state_text(), rows[1].is_bad()],
-		["· waiting: no room (8 of 8)", true, "· waiting its turn", true])
+		["· waiting: no room (12 of 12)", true, "· waiting its turn", true])
 	assert_eq([_recruit().theme_type_variation, _recruit().text],
-		[&"ButtonTileRecruitBad", "Pikemen · waiting: no room (8 of 8)"])
+		[&"ButtonTileRecruitBad", "Pikemen · waiting: no room (12 of 12)"])
 	await _click(rows[1].minus_button())
 	assert_eq(_g.musters.size(), 1)
 

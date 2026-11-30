@@ -140,8 +140,8 @@ func _assert_sound() -> void:
 ## left are kept), and the army that comes back fights.
 func test_an_army_sent_back_finds_its_place_kept_on_a_battle_hex() -> void:
 	var out := _army(SAV, _hex, 6)
-	var holder := _army(SAV, _hex, 2)
-	_army(SAV, _away[0], 3)
+	var holder := _army(SAV, _hex, 6)
+	_army(SAV, _away[0], 7)
 	var foe := _army(MLO, _foe_side, 1)
 	var joiner := _army(SAV, _away[0], 2)
 	_march(out, [_away[0]])
@@ -166,8 +166,8 @@ func test_an_army_sent_back_finds_its_place_kept_on_a_battle_hex() -> void:
 ## The same with no joiner: the army sent back is not left on the battle hex outside the battle.
 func test_an_army_sent_back_onto_its_attacked_start_joins_the_battle() -> void:
 	var out := _army(SAV, _hex, 6)
-	_army(SAV, _hex, 2)
-	_army(SAV, _away[0], 3)
+	_army(SAV, _hex, 6)
+	_army(SAV, _away[0], 7)
 	var foe := _army(MLO, _foe_side, 1)
 	_march(out, [_away[0]])
 	_march(foe, [_hex])
@@ -189,7 +189,7 @@ func test_an_army_sent_back_onto_its_attacked_start_joins_the_battle() -> void:
 ## An army passing onto a full hex is caught there by an attack: it goes back before the battle opens, and is not in it.
 func test_a_walk_over_the_room_goes_back_before_a_battle_opens() -> void:
 	var passer := _army(SAV, _away[0], 3)
-	var holder := _army(SAV, _hex, 6)
+	var holder := _army(SAV, _hex, 10)
 	var foe := _army(MLO, _foe_side, 1)
 	_march(passer, [_hex, _away[1]])
 	_march(foe, [_hex])
@@ -212,7 +212,7 @@ func test_a_walk_over_the_room_goes_back_before_a_battle_opens() -> void:
 func test_a_walk_sent_back_goes_past_a_battle_opened_behind_it() -> void:
 	var through := _army(SAV, _away[0], 6)
 	var held := _army(SAV, _away[1], 2)
-	_army(SAV, _away[2], 3)
+	_army(SAV, _away[2], 7)
 	var foe := _army(MLO, _foe_far, 1)
 	_march(through, [_hex, _away[2]])
 	_march(held, [_hex])
