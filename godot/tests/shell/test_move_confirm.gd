@@ -1,11 +1,11 @@
-## The confirm of a risky move and the dock after a battle (docs/architecture/moves-build-spec.md R48, R49, R52, R53, D18, D21;
+## The confirm of a risky move and the window after a battle (docs/architecture/moves-build-spec.md R48, R49, R52, R53, D18, D21;
 ## MV10): a march into a seen enemy army, into land of a country at war and to a hex out of supply, a storm and a Continue each
 ## ask once before they act; a plain march and a halt never ask; Cancel (and Esc) changes nothing and says nothing; the setting
-## game/confirm_moves off asks nothing; the battle dock opens only after the live walk has played or been skipped, and at once
+## game/confirm_moves off asks nothing; the battle window opens only after the live walk has played or been skipped, and at once
 ## when nothing plays. The scene tests give the map's orders a callable that keeps the questions; the App tests answer them on the
 ## App's stack. The war began last season, so fair warning (R73) stands aside.
 ## Planted faults: an act before the answer; a confirm on a plain march; a march into a seen enemy army with no confirm; a
-## Cancel that toasts; the dock opened before the walk ends.
+## Cancel that toasts; the window opened before the walk ends.
 extends GutTest
 
 const APP_SCENE := preload("res://shell/app/app.tscn")
@@ -475,47 +475,47 @@ func test_the_app_asks_and_cancel_toasts_nothing() -> void:
 	await _frames(3)
 	assert_eq(_state(army.id), before)
 	assert_eq(AppFlowHelpers.toasts(app), toasts, "P: Cancel toasts nothing")
-	assert_null(app.requests().war.dock())
+	assert_null(app.requests().war.window())
 
 
-func test_the_dock_opens_only_after_the_live_walk() -> void:
+func test_the_window_opens_only_after_the_live_walk() -> void:
 	var env := await _app("slow")
 	var app := env["app"] as App
 	var replay := app.requests().replay
 	await _attack(env)
 	assert_true(await _wait_until(func() -> bool: return replay.live_active(), 30), "the walk plays live")
-	assert_null(app.requests().war.dock(), "P: no dock while the walk plays")
+	assert_null(app.requests().war.window(), "P: no window while the walk plays")
 	var frames := 0
 	while replay.live_active() and frames < 3000:
-		assert_null(app.requests().war.dock(), "P: the dock opened before the walk ended")
+		assert_null(app.requests().war.window(), "P: the window opened before the walk ended")
 		await get_tree().process_frame
 		frames += 1
 	assert_false(replay.live_active(), "the walk ends by its clock")
 	assert_gt(frames, 1, "it took frames to play")
-	assert_not_null(app.requests().war.dock(), "the dock opens when the walk has played")
-	if app.requests().war.dock() != null:
-		assert_eq(app.requests().war.dock().shown_record(), BattleView.latest_of(_game, SAV))
+	assert_not_null(app.requests().war.window(), "the window opens when the walk has played")
+	if app.requests().war.window() != null:
+		assert_eq(app.requests().war.window().shown_record(), BattleView.latest_of(_game, SAV))
 
 
-func test_skipping_the_live_walk_opens_the_dock() -> void:
+func test_skipping_the_live_walk_opens_the_window() -> void:
 	var env := await _app("slow")
 	var app := env["app"] as App
 	var replay := app.requests().replay
 	await _attack(env)
 	assert_true(await _wait_until(func() -> bool: return replay.live_active(), 30), "the walk plays live")
-	assert_null(app.requests().war.dock())
+	assert_null(app.requests().war.window())
 	_key(env["vp"] as SubViewport, KEY_ESCAPE)
 	await _frames(2)
 	assert_false(replay.live_active(), "Esc skips the walk")
-	assert_not_null(app.requests().war.dock(), "and the dock opens")
+	assert_not_null(app.requests().war.window(), "and the window opens")
 
 
-func test_at_instant_speed_the_dock_opens_at_once() -> void:
+func test_at_instant_speed_the_window_opens_at_once() -> void:
 	var env := await _app("instant")
 	var app := env["app"] as App
 	await _attack(env)
-	assert_true(await _wait_until(func() -> bool: return app.requests().war.dock() != null, 10), "no walk plays: the dock opens")
-	assert_eq(app.stack().count(), 1, "the question is gone, the dock is there")
+	assert_true(await _wait_until(func() -> bool: return app.requests().war.window() != null, 10), "no walk plays: the window opens")
+	assert_eq(app.stack().count(), 1, "the question is gone, the window is there")
 	assert_true(AppFlowHelpers.has_toast(app, "attacks at"))
 
 

@@ -122,8 +122,11 @@ func _tile_step(rng: Rng, vp: SubViewport, app: App) -> void:
 	if app.stack().count() != 0:  # the click on the hex ended a live walk that fought: its dock is up and the tab keys are the screen's (R32)
 		return
 	var roll := rng.randi_range(0, 11)
-	# From the forced stretch on, a seed still short of a queue counter takes the queue.
-	if roll >= 10 or (_step_no >= TILE_FORCE_STEP and _tile_queue_missing()):
+	# From the forced stretch on, a seed still short of a tab counter presses the tab key first (a window with a second live
+	# tab), then one still short of a queue counter takes the queue.
+	if _step_no >= TILE_FORCE_STEP and int(_n["tile_key_tabs"]) == 0 and panel.live_tab_ids().size() >= 2:
+		await _tile_key_switch(vp, app)
+	elif roll >= 10 or (_step_no >= TILE_FORCE_STEP and _tile_queue_missing()):
 		await _tile_queue(rng, vp, app)
 	elif roll < 4:
 		await _tile_tab_click(rng, vp, app)

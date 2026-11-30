@@ -465,7 +465,7 @@ func _on_action_pressed(action: String) -> void:
 			_disband()
 
 
-## Continue is the map's order, as R is (MapArmies.continue_army: asked first when risky, its toast and its battle's dock,
+## Continue is the map's order, as R is (MapArmies.continue_army: asked first when risky, its toast and its battle's window,
 ## moves-build-spec.md R48); with no map it acts here.
 func _continue() -> void:
 	var armies := MapArmies.in_tree(self)

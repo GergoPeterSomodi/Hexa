@@ -470,7 +470,7 @@ func _war_rows_of(wars: Array) -> Array:
 	return out
 
 
-## The battles table's rows: the record's id; Open asks [&"battle", record] (the battle dock).
+## The battles table's rows: the record's id; Open asks [&"battle", record] (the battle window).
 func _battle_rows_of(battles: Array) -> Array:
 	var out: Array = []
 	for b: Dictionary in battles:

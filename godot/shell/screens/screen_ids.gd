@@ -25,6 +25,7 @@ const PATHS: Dictionary[StringName, String] = {
 	&"idea_pick": "res://shell/screens/idea_pick.tscn",
 	&"peace": "res://shell/screens/peace.tscn",
 	&"battle_dock": "res://shell/screens/battle_dock.tscn",
+	&"battle_window": "res://shell/screens/battle_window.tscn",
 	&"raise_screen": "res://shell/screens/raise_screen.tscn",
 }
 

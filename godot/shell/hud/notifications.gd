@@ -11,7 +11,7 @@ extends VBoxContainer
 signal go_requested(hex: Vector2i)
 ## A card of one of the player's armies: its Go selects the army (and glides to it), not only the hex.
 signal army_requested(army: int, hex: Vector2i)
-## M7: a card of one of the player's battles (its Go opens the battle dock at the record), and a card of a declaration on the
+## M7: a card of one of the player's battles (its Go opens the battle window at the record), and a card of a declaration on the
 ## player (its Go opens the attacker's country panel).
 signal battle_requested(record: int)
 signal country_requested(tag: StringName)

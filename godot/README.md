@@ -72,8 +72,10 @@ enemy land and fight: a right click on an enemy army or a fortress orders an att
 move card) names the odds and the way: Favourable, Even or Poor. **Ctrl+right click** (or **Shift+O** at the cursor) storms a
 fortress with the selected army. The army panel's **If attacked** segment sets Hold or Withdraw. A battle fought last season has a
 badge on the map; a click, a report or log line, a notification's Go, the Military page's Battles table, the army panel's last
-battle, the hex menu or **B** (the last battle you fought) opens the **battle dock** on the left, day by day (Left, Right, Home,
-End, Enter plays); `Esc` closes it before anything else on the map. A siege shows a dial on its fortress. With an army selected and
+battle, a tile window's battle row, the hex menu or **B** (the last battle you fought) opens the **battle window** over the map
+on the line-up: **Fight round** (Enter or Space) shows one round, with each company's losses, the dice, up to three signs of what
+helped, and a flash and smoke where cannons fired; **Auto** shows the end at once; point at anything for its details; `Esc` or
+the close button closes it. A siege shows a dial on its fortress. With an army selected and
 a war on, the Layers popover's **Castle areas** switch (also in Options, Map) draws the land each enemy castle holds. The
 developer console takes `declare TAG`, `peace TAG take|white|yield`, `storm ID c r`, `standing ID hold|withdraw` and `wars`
 (with `as TAG` before an action: `as MLO declare SAV` gives the player a war); the sandbox has no war. F3 shows a war line (wars,

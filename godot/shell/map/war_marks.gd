@@ -2,7 +2,7 @@
 ## one per siege (SiegeView.all) and the replay's battle badges (MoveReplay.marks, shown ones only) while the movement replay runs.
 ## refresh() adds, updates and frees the marks to match the views, so the fog is theirs: a battle the viewer may not see has no
 ## mark. z 89, under the selection. Below zoom 0.6 a mark keeps its screen size (set_zoom). A click on a battle mark emits
-## site_clicked (the battle dock, through Events); the hover card is WarCards.site / WarCards.siege (card_at).
+## site_clicked (the battle window, through Events); the hover card is WarCards.site / WarCards.siege (card_at).
 class_name WarMarks
 extends Node2D
 

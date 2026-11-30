@@ -116,6 +116,7 @@ static func _gone(game: Game, viewer: StringName, record_id: int) -> Dictionary:
 		"year": int_of(entry.get("year", 0)), "hex": hex, "place": Words.place(game, hex),
 		"days": int_of(entry.get("days", 0)), "day": 0, "index": -1,
 		"sides": {"attacker": [refs.attacker], "defender": [refs.defender]},
+		"side_names": {"attacker": _name_of(names, attacker), "defender": _name_of(names, defender)},
 		"viewer_side": own, "ground": {}, "side": {},
 		"totals": {"killed": killed, "wounded": wounded}, "log": [], "result": result, "note": GONE_NOTE,
 	}

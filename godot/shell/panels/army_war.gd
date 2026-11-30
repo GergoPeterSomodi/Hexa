@@ -1,16 +1,16 @@
 ## The war part of the army panel (docs/architecture/m7-build-spec.md 6.8; M7 B26): the standing of an army when it is attacked (a
 ## Segmented Hold | Withdraw, each price in its hover), its morale (a bar, the word, "too shaken" in Reason), its siege and the Storm
 ## button of a besieging army (with the Shift+O key cap), its battle in progress and the last battle of its country, each with
-## "Open the battle" (battle_requested with the record id; the App's dock listens). Every enabled state and reason is the rules'
+## "Open the battle" (battle_requested with the record id; the App's window listens). Every enabled state and reason is the rules'
 ## check (Session.check); a click goes through Session.act. Storm goes through the map's orders (MapArmies.storm: the question
-## of a risky move, the toast, the battle's dock), as Shift+O does; with no map it acts here. It is a child of ArmyPanel (the
+## of a risky move, the toast, the battle's window), as Shift+O does; with no map it acts here. It is a child of ArmyPanel (the
 ## panel stays under 800 lines) and keeps its buttons out of the panel's verdict loop (no "action" meta), so its checks are
 ## its own.
 @warning_ignore_start("integer_division")
 class_name ArmyWar
 extends VBoxContainer
 
-## "Open the battle": the record id of the battle to show in the dock (-1 when the battle is not fought yet: no record).
+## "Open the battle": the record id of the battle to show in the window (-1 when the battle is not fought yet: no record).
 signal battle_requested(record: int)
 
 const NO_RECORD := -1

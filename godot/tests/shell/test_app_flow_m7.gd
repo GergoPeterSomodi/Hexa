@@ -1,8 +1,8 @@
 ## The M7 App flow (docs/architecture/m7-build-spec.md sections 6.1, 6.4 to 6.11 and 9; B28; done-when 10): New game as Savoy ->
 ## the console's Milanese army -> the declaration through the country panel's Confirm -> a raise, a season (the muster; fair
-## warning passes) and a march with the odds card: the risk's question, the battle fought in the order, the dock after the live
+## warning passes) and a march with the odds card: the risk's question, the battle fought in the order, the window after the live
 ## walk -> a season with a siege of Pavia -> the battle badge, the report's War section and its battle link ->
-## B and Esc with the dock -> F5 and F9 in the siege -> a peace from the country panel. Smaller tests: the war alert at idle and
+## B and Esc with the window -> F5 and F9 in the siege -> a peace from the country panel. Smaller tests: the war alert at idle and
 ## in DECISIONS, Storm (Shift+O and Ctrl+right click), the Castle areas switch and its Options row both ways, the milestone
 ## gate and the sandbox. The App runs headless in a SubViewport on a temporary save folder; every event comes from the rules.
 extends GutTest
@@ -159,7 +159,7 @@ func _give_money(game: Game, tag: StringName) -> void:
 
 
 ## The army attacks Milan's army at Alessandria: the odds card, the question about the battle, the battle fought in the order
-## (moves in the month), the dock once the live walk has played. Returns the battle's record id; the dock is closed again.
+## (moves in the month), the window once the live walk has played. Returns the battle's record id; the window is closed again.
 func _attack_alessandria(vp: SubViewport, app: App, army_id: int) -> int:
 	var game := Session.game
 	_armies_node(app).select_army(army_id)
@@ -179,20 +179,20 @@ func _attack_alessandria(vp: SubViewport, app: App, army_id: int) -> int:
 	assert_true(await _wait_until(func() -> bool: return replay.live_active(), 30), "the walk plays live")
 	var fought := BattleView.latest_of(game, SAV)
 	assert_gte(fought, 0, "the battle was fought at the order")
-	assert_null(app.requests().war.dock(), "no dock while the walk plays")
+	assert_null(app.requests().war.window(), "no window while the walk plays")
 	assert_true(AppFlowHelpers.has_toast(app, "attacks at"), "the attack toast: " + str(AppFlowHelpers.toasts(app)))
 	assert_true(await _wait_until(func() -> bool: return not replay.live_active()), "the walk ends")
-	assert_not_null(app.requests().war.dock(), "the dock opens after the walk")
-	if app.requests().war.dock() != null:
-		assert_eq(app.requests().war.dock().shown_record(), fought, "at that battle")
+	assert_not_null(app.requests().war.window(), "the window opens after the walk")
+	if app.requests().war.window() != null:
+		assert_eq(app.requests().war.window().shown_record(), fought, "at that battle")
 	_key(vp, KEY_ESCAPE)
-	assert_true(await _wait_until(func() -> bool: return app.requests().war.dock() == null), "Esc closes the dock")
+	assert_true(await _wait_until(func() -> bool: return app.requests().war.window() == null), "Esc closes the window")
 	_armies_node(app).clear_army()
 	return fought
 
 
 ## One long flow in the order of spec 9 (done-when 10).
-func test_m7_flow_declare_march_odds_battle_siege_dock_save_and_peace() -> void:
+func test_m7_flow_declare_march_odds_battle_siege_window_save_and_peace() -> void:
 	var env := await _savoy()
 	var vp := env["vp"] as SubViewport
 	var app := env["app"] as App
@@ -241,25 +241,28 @@ func test_m7_flow_declare_march_odds_battle_siege_dock_save_and_peace() -> void:
 	var link := _find_button(report, func(b: Button) -> bool: return b.tooltip_text == "Open the battle")
 	assert_not_null(link, "the report's war line is a battle link")
 	link.pressed.emit()
-	assert_true(await _wait_until(func() -> bool: return app.requests().war.dock() != null), "the link opens the dock")
-	var dock := app.requests().war.dock()
-	assert_eq(dock.shown_record(), fought, "at that battle")
-	dock.play()
-	dock.go_to_day(dock.day_count())
+	assert_true(await _wait_until(func() -> bool: return app.requests().war.window() != null), "the link opens the window")
+	var window := app.requests().war.window()
+	assert_eq([window.shown_record(), window.shown_day()], [fought, 0], "at that battle's line-up")
+	var view := app.map_scene().view()
+	var on_screen := view.get_global_transform_with_canvas() * view.centre_of(window.shown_hex())
+	assert_between(on_screen.x, 0.0, window.pane().position.x, "the battle's hex shows left of the window")
+	window.fight_round()
+	window.auto()
 	_key(vp, KEY_ESCAPE)
-	assert_true(await _wait_until(func() -> bool: return app.requests().war.dock() == null), "Esc closes the dock first")
+	assert_true(await _wait_until(func() -> bool: return app.requests().war.window() == null), "Esc closes the window first")
 	_press(vp, &"game_battle")
-	assert_true(await _wait_until(func() -> bool: return app.requests().war.dock() != null), "B opens the last battle")
+	assert_true(await _wait_until(func() -> bool: return app.requests().war.window() != null), "B opens the last battle")
 	Events.battle_mark_clicked.emit(fought)
 	await _wait_frames(2)
-	assert_eq(app.stack().count(), 1, "a badge click re-uses the open dock")
+	assert_eq(app.stack().count(), 1, "a badge click re-uses the open window")
 	_key(vp, KEY_ESCAPE)
 	assert_true(await _wait_until(func() -> bool: return app.stack().count() == 0), "Esc closes it again")
 
-	# The hex menu's war items reach the App: the battle opens the dock, the castle area looks at its castle.
+	# The hex menu's war items reach the App: the battle opens the window, the castle area looks at its castle.
 	var menu := _armies_node(app).hex_menu()
 	menu.chosen.emit([&"battle", fought])
-	assert_true(await _wait_until(func() -> bool: return app.requests().war.dock() != null), "the menu's battle item opens the dock")
+	assert_true(await _wait_until(func() -> bool: return app.requests().war.window() != null), "the menu's battle item opens the window")
 	_key(vp, KEY_ESCAPE)
 	assert_true(await _wait_until(func() -> bool: return app.stack().count() == 0), "Esc closes it")
 	menu.chosen.emit([&"castle_area", PAVIA])
@@ -428,7 +431,7 @@ func _fight_a_battle(vp: SubViewport, app: App) -> int:
 	return -1
 
 
-## The war UI answers from milestone 7 and not before: the dock opens for a real battle at 7 and not at 6; Storm is ready with
+## The war UI answers from milestone 7 and not before: the window opens for a real battle at 7 and not at 6; Storm is ready with
 ## an army selected at 7 and not at 6; the war alert shows at 7 and not at 6.
 func test_the_war_ui_answers_at_milestone_seven_and_not_at_six() -> void:
 	var env := await _savoy()
@@ -438,16 +441,16 @@ func test_the_war_ui_answers_at_milestone_seven_and_not_at_six() -> void:
 	assert_gte(fought, 0, "a battle was fought")
 	var war := app.requests().war
 	assert_true(war.enabled(), "the shell is at 7")
-	assert_true(war.open_battle(fought), "the dock opens at 7")
-	assert_not_null(war.dock(), "on the stack")
+	assert_true(war.open_battle(fought), "the window opens at 7")
+	assert_not_null(war.window(), "on the stack")
 	_key(vp, KEY_ESCAPE)
-	assert_true(await _wait_until(func() -> bool: return war.dock() == null), "Esc closes it")
+	assert_true(await _wait_until(func() -> bool: return war.window() == null), "Esc closes it")
 	var army := Armies.of_country(Session.game, SAV)[0]
 	_armies_node(app).select_army(army.id)
 	assert_true(bool(app.map_scene().map_input().storm_ready.call()), "Storm is ready with an army selected at 7")
 	war.milestone = "6"
 	assert_false(war.enabled(), "milestone 6")
-	assert_false(war.open_battle(fought), "no dock at 6")
+	assert_false(war.open_battle(fought), "no window at 6")
 	assert_eq(app.stack().count(), 0, "nothing opened")
 	assert_false(bool(app.map_scene().map_input().storm_ready.call()), "Storm is not ready at 6")
 	# The alert: two other neighbours of Savoy declare on it, the first at milestone 6, the second at 7.
@@ -498,7 +501,7 @@ func test_a_battle_the_player_did_not_see_is_refused() -> void:
 	var app := env["app"] as App
 	assert_false(app.requests().war.open_battle(999), "an unknown record shows nothing")
 	assert_true(AppFlowHelpers.has_toast(app, WarRequests.NOT_SEEN), "and says so")
-	assert_eq(app.stack().count(), 0, "no dock")
+	assert_eq(app.stack().count(), 0, "no window")
 
 
 ## The declare and peace requests ask only when the section's button would be enabled: a declaration on a country at war, a peace

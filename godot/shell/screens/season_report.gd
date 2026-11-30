@@ -17,7 +17,7 @@ const STUDY_ACTION := &"study"
 const STUDY_PAGE := &"economy"
 const STUDY_LABEL := "Open the study"
 const ARMY_ACTION := &"select_army"
-## M7 (spec 6.10): a battle line of the War section asks [&"battle", record]; the App opens the battle dock at that record.
+## M7 (spec 6.10): a battle line of the War section asks [&"battle", record]; the App opens the battle window at that record.
 const BATTLE_ACTION := &"battle"
 const CLOSE_KEYS: Array[Key] = [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]
 const SHEET_MAX_W: float = 900.0

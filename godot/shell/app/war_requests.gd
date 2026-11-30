@@ -1,13 +1,13 @@
 ## The App's M7 handlers (docs/architecture/m7-build-spec.md 6.11; B28), kept out of game_requests.gd and app.gd so those stay
-## under their size limits: Storm (Ctrl+right click and Shift+O), B and every opener of the battle dock (a badge, a log line, a
+## under their size limits: Storm (Ctrl+right click and Shift+O), B and every opener of the battle window (a badge, a log line, a
 ## report line, a notification's Go, the army panel, the Military page, the hex menu), the siege click, the castle-area item of
 ## the hex menu, the war alert (a war declared on the player), the declare and peace requests, the Castle areas switch's
 ## availability and the map's war layer (MapWars) getting its settings. GameRequests owns one (`war`) and passes the signals and
 ## requests on. It reads the App only through its public accessors and changes the game only through Session. The whole war UI
 ## answers only from milestone 7 (`milestone`, the App's Bindings.SHELL_MILESTONE), as M6's army chip does.
 ## It also gives the map's orders (MapArmies.orders()) the settings, the App's stack for the question of a risky move and the
-## live walk's skip, and opens the dock on the battle an order fought once its live walk has played (moves-build-spec.md R48,
-## R53).
+## live walk's skip, and opens the window on the battle an order fought once its live walk has played (moves-build-spec.md
+## R48, R53). The battle window (battle board build plan 0, BB24) replaced M7's battle dock as every opener's screen.
 class_name WarRequests
 extends RefCounted
 
@@ -17,10 +17,10 @@ const NOT_SEEN := "You did not see that battle."
 const NO_ARMY := "Select an army first."
 ## The zoom a glide to a battle reaches when the view is further out than this (AppRoutes.GLIDE_ZOOM).
 const GLIDE_MIN_ZOOM := 0.6
-## The requests this class answers (ShellContext.request): the battle dock, and a declaration or a peace for a country.
+## The requests this class answers (ShellContext.request): the battle window, and a declaration or a peace for a country.
 const REQUESTS: Array[StringName] = [&"battle", &"declare_war", &"peace"]
 
-## The milestone the war UI is built at: before 7 the keys, the dock, the alert and the switch stay out (a test sets it).
+## The milestone the war UI is built at: before 7 the keys, the window, the alert and the switch stay out (a test sets it).
 var milestone: String = Bindings.SHELL_MILESTONE
 
 var _app: App = null
@@ -31,9 +31,9 @@ var _req: GameRequests:
 	get:
 		return _req_ref.get_ref() as GameRequests
 var _scene: MapScene = null
-var _dock: BattleDock = null
+var _window: BattleWindow = null
 var _links: Array[Array] = []
-## The record of a battle an order fought whose live walk is still playing: the dock opens on it when it ends (-1: none).
+## The record of a battle an order fought whose live walk is still playing: the window opens on it when it ends (-1: none).
 var _waiting_battle := -1
 
 
@@ -157,7 +157,7 @@ func _on_storm_key() -> void:
 
 
 ## The selected army storms the fortress at `hex` (MapArmies.storm: asked first when risky, then Session.act "storm", the toast
-## and the battle's dock). True when the order was given or its question is up.
+## and the battle's window). True when the order was given or its question is up.
 func storm_at(hex: Vector2i) -> bool:
 	var armies := _armies()
 	if armies == null or armies.selected_army() < 0:
@@ -171,7 +171,7 @@ func _on_siege_clicked(hex: Vector2i) -> void:
 		_scene.select_hex(hex)
 
 
-## A war item of the hex menu: the battle opens in the dock; the castle area is shown by looking at its castle.
+## A war item of the hex menu: the battle opens in the window; the castle area is shown by looking at its castle.
 func _on_menu_chosen(action: Array) -> void:
 	if not enabled() or action.size() < 2:
 		return
@@ -194,10 +194,10 @@ func show_castle_area(hex: Vector2i) -> void:
 	_scene.glide_to_hex(castle, _glide_zoom(), _reduce_motion())
 
 
-# ----- the battle dock ----------------------------------------------------------------------------------------------------
+# ----- the battle window --------------------------------------------------------------------------------------------------
 
 
-## B: the dock on the newest battle the player fought, or the toast that there is none.
+## B: the window on the newest battle the player fought, or the toast that there is none.
 func open_last_battle() -> void:
 	if not enabled():
 		return
@@ -209,8 +209,9 @@ func open_last_battle() -> void:
 	open_battle(latest)
 
 
-## Opens the battle dock at `record` and glides the camera so its hex sits in the free part of the map right of the dock. A
-## battle the player did not see says so and shows nothing. The study (a screen that hides the map) closes first.
+## Opens the battle window on `record`'s line-up (an open window shows it instead) and moves the camera so its hex sits in
+## the free part of the map left of the window. A battle the player did not see says so and shows nothing. The study (a
+## screen that hides the map) closes first.
 func open_battle(record: int) -> bool:
 	var game := Session.game
 	if not enabled() or game == null:
@@ -219,31 +220,35 @@ func open_battle(record: int) -> bool:
 		_toast(NOT_SEEN, &"warn")
 		return false
 	_req.works.close_study()
-	if _dock == null or not is_instance_valid(_dock) or not _app.stack().has_screen(&"battle_dock"):
-		_dock = ScreenIds.make(&"battle_dock") as BattleDock
-		if _dock == null:
+	var open := window()
+	if open == null:
+		open = ScreenIds.make(&"battle_window") as BattleWindow
+		if open == null:
 			return false
-		_dock.look_at_requested.connect(_glide_clear_of_dock)
-		_app.stack().push(_dock)
-	if not _dock.show_record(record):
+		_window = open
+		_app.stack().push(open)
+	if not open.show_record(record):
 		return false
-	_glide_clear_of_dock((_dock.shown_hex()))
+	_glide_beside_window(open.shown_hex())
 	return true
 
 
-## The battle dock on the stack, or null.
-func dock() -> BattleDock:
-	if _dock != null and is_instance_valid(_dock) and _app.stack().has_screen(&"battle_dock"):
-		return _dock
+## The battle window on the stack, or null.
+func window() -> BattleWindow:
+	if _window != null and is_instance_valid(_window) and _app.stack().has_screen(&"battle_window"):
+		return _window
 	return null
 
 
-func _glide_clear_of_dock(hex: Vector2i) -> void:
+## The battle's hex goes to the middle of the strip of map left of the window. At once: the map stands still under it.
+func _glide_beside_window(hex: Vector2i) -> void:
 	if _scene == null or hex == Army.NO_HEX or _scene.camera_rig() == null or _scene.view() == null:
 		return
 	var zoom := _glide_zoom()
-	var at := _scene.view().centre_of(hex) - Vector2(BattleDock.WIDTH * 0.5 / maxf(zoom, 0.01), 0.0)
-	_scene.camera_rig().look_at(at, zoom, _reduce_motion())
+	var wide := _app.stack().size.x
+	var free := maxf((wide - BattleWindow.WIDTH) * 0.5, 0.0)
+	var shift := Vector2((wide - free) * 0.5 / maxf(zoom, 0.01), 0.0)
+	_scene.camera_rig().look_at(_scene.view().centre_of(hex) + shift, zoom, true)
 
 
 func _glide_zoom() -> float:
@@ -256,7 +261,7 @@ func _reduce_motion() -> bool:
 	return _app.settings() != null and bool(_app.settings().get_value("accessibility/reduce_motion"))
 
 
-## An order's walk fought a battle (R53): the dock opens on it when the live walk has played, at once when none plays (the
+## An order's walk fought a battle (R53): the window opens on it when the live walk has played, at once when none plays (the
 ## instant speed, reduce motion, nothing seen, a storm fought where the army stands).
 func _on_battle_opened(record: int) -> void:
 	if _req.replay != null and _req.replay.live_active():
@@ -265,7 +270,7 @@ func _on_battle_opened(record: int) -> void:
 		open_battle(record)
 
 
-## The live walk ended, by its clock or a skip: the dock of the battle that waited for it opens.
+## The live walk ended, by its clock or a skip: the window of the battle that waited for it opens.
 func _on_live_finished(_record: int) -> void:
 	if _waiting_battle < 0:
 		return

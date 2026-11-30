@@ -1,13 +1,14 @@
 ## The M7 part of the UI monkey (test_ui_monkey.gd extends this, which extends MonkeyM6): the war's inputs (m7-build-spec.md
 ## section 9). Every M7 seed plays Savoy (the pick is steered) with a Milanese army made by the console and a war declared through the
-## country panel's Confirm. The inputs: Ctrl+right click and Shift+O (Storm), B (the newest battle's dock), clicks on the battle
-## badges and the siege dials, the dock (open, the stepper keys, Play, Full log, Esc), the hex menu's war items, the console's war
+## country panel's Confirm. The inputs: Ctrl+right click and Shift+O (Storm), B (the newest battle's window), clicks on the battle
+## badges and the siege dials, the battle window (open, Enter and Space, Fight round, Auto, Watch again, the card's toggle, its
+## tiles under the keyboard, Close and Esc), the hex menu's war items, the console's war
 ## commands (the right ones and hostile ones: no word, no army, no hex, no such terms), a declaration and a peace through the
 ## country panel (its Confirm answered or kept), the Castle areas switch, the standing orders (the army panel's segment and the
 ## console) and End season until a battle is fought. A battle record of two other countries that Savoy did not see is planted
 ## once a season (a developer rig: the planted fault of the leak check). Invariants: no visible string names a battle or a war
-## line the player is not told of; the dock is on the stack exactly when the App has it, it shows a record the player may read
-## and a day of it, and it never changes the digest; the Castle areas gate follows its setting; no two countries' armies share a
+## line the player is not told of; the window is on the stack exactly when the App has it, it shows a record the player may read
+## and a round of it, and it never changes the digest; the Castle areas gate follows its setting; no two countries' armies share a
 ## hex at idle; no Confirm stays up through STUCK_STEPS steps; a refused console command leaves the digest and the version.
 ## Split out of the monkey like MonkeyM6.
 class_name MonkeyM7
@@ -17,7 +18,7 @@ extends MonkeyM6
 const FORCE_M7_STEP := 300
 ## The M7 counters a seed must raise above 0 (so its invariants cannot pass empty).
 const M7_REQUIRED: Array[String] = [
-	"m7_storms", "m7_b_keys", "m7_badges", "m7_docks", "m7_hex_menus", "m7_console", "m7_declares", "m7_peaces", "m7_castle",
+	"m7_storms", "m7_b_keys", "m7_badges", "m7_windows", "m7_hex_menus", "m7_console", "m7_declares", "m7_peaces", "m7_castle",
 	"m7_standing", "m7_checks",
 ]
 const SAV := &"SAV"
@@ -79,7 +80,7 @@ func _m7_dice(rng: Rng, vp: SubViewport, app: App) -> void:
 		1:
 			await _m7_b_key(rng, vp, app)
 		2, 3:
-			await _m7_dock(rng, vp, app)
+			await _m7_window(rng, vp, app)
 		4:
 			await _m7_badge(rng, vp, app)
 		5:
@@ -143,8 +144,8 @@ func _m7_force_one(rng: Rng, vp: SubViewport, app: App) -> void:
 		await _m7_prepare(rng, vp, app)
 		if int(_n["m7_declares"]) > 0 or Wars.at_war(Session.game, SAV, MLO):
 			await _m6_end(rng, vp, app)
-	elif int(_n["m7_docks"]) == 0:
-		await _m7_dock(rng, vp, app)
+	elif int(_n["m7_windows"]) == 0:
+		await _m7_window(rng, vp, app)
 	elif int(_n["m7_b_keys"]) == 0:
 		await _m7_b_key(rng, vp, app)
 	elif int(_n["m7_badges"]) == 0:
@@ -430,27 +431,27 @@ func _m7_storm(rng: Rng, vp: SubViewport, app: App) -> void:
 	await _wait_frames(2)
 
 
-# ----- B, the dock, the badges and the hex menu ---------------------------------------------------------------------------------
+# ----- B, the battle window, the badges and the hex menu ------------------------------------------------------------------------
 
 
-## B: the newest battle's dock (a toast with none). Esc closes it again; the digest stays.
+## B: the newest battle's window (a toast with none). Esc closes it again; the digest stays.
 func _m7_b_key(_rng: Rng, vp: SubViewport, app: App) -> void:
 	var before := _m4_snapshot()
 	var fought := _m7_latest() >= 0
 	_send_chord(vp, KEY_B)
 	await _wait_frames(3)
-	var dock := app.requests().war.dock()
-	assert_eq(dock != null, fought, "%s: B opens the dock exactly when a battle was fought" % _tag)
+	var window := app.requests().war.window()
+	assert_eq(window != null, fought, "%s: B opens the window exactly when a battle was fought" % _tag)
 	_bump("m7_b_keys")
-	if dock != null:
-		assert_eq(dock.shown_record(), _m7_latest(), "%s: B shows the newest battle" % _tag)
-		await _m7_close_dock(vp, app)
+	if window != null:
+		assert_eq(window.shown_record(), _m7_latest(), "%s: B shows the newest battle" % _tag)
+		await _m7_close_window(vp, app)
 		_bump("m7_checks")
 	_m4_assert_untouched(before, "B")
 
 
-## The dock opened (B, a badge's click or the App's call), stepped with its keys, Play and Full log, closed with Esc.
-func _m7_dock(rng: Rng, vp: SubViewport, app: App) -> void:
+## The window opened (B, a badge's click or the App's call), played with its keys and calls, its tiles focused, then closed.
+func _m7_window(rng: Rng, vp: SubViewport, app: App) -> void:
 	var record := _m7_record(rng)
 	if record < 0:
 		return
@@ -464,49 +465,58 @@ func _m7_dock(rng: Rng, vp: SubViewport, app: App) -> void:
 		_:
 			app.requests().war.open_battle(record)
 	await _wait_frames(3)
-	var dock := app.requests().war.dock()
-	if dock == null:
+	var window := app.requests().war.window()
+	if window == null:
 		return
-	_bump("m7_docks")
-	assert_eq(dock.shown_record(), record, "%s: the dock shows the battle asked for" % _tag)
-	for _i: int in rng.randi_range(1, 5):
-		match rng.randi_range(0, 6):
+	_bump("m7_windows")
+	assert_eq(window.shown_record(), record, "%s: the window shows the battle asked for" % _tag)
+	for _i: int in rng.randi_range(1, 7):
+		match rng.randi_range(0, 7):
 			0:
-				_send_chord(vp, KEY_LEFT)
+				_send_chord(vp, KEY_ENTER)
 			1:
-				_send_chord(vp, KEY_RIGHT)
+				_send_chord(vp, KEY_SPACE)
 			2:
-				_send_chord(vp, KEY_HOME)
+				_send_chord(vp, KEY_TAB)
 			3:
-				_send_chord(vp, KEY_END)
+				window.fight_round()
 			4:
-				dock.play()
+				window.auto()
 			5:
-				dock.set_full_log(not dock.full_log())
+				window.toggle_field()
+			6:
+				window.watch_again()
 			_:
-				dock.go_to_day(rng.randi_range(0, dock.day_count() + 1))
-		await _wait_frames(2)
-		if app.requests().war.dock() == null:
+				var tiles := window.board().company_tiles(rng.randi_range(0, 1)) if window.day_count() > 0 else []
+				if not tiles.is_empty():
+					var tile: Control = tiles[rng.randi_range(0, tiles.size() - 1)]
+					if tile.is_visible_in_tree():
+						tile.grab_focus()
+		await _wait_frames(rng.randi_range(2, 8))
+		if app.requests().war.window() == null:
 			break
-		assert_between(dock.shown_day(), 1, maxi(dock.day_count(), 1), "%s: the dock's day is a day of the battle" % _tag)
-	_m4_assert_untouched(before, "the battle dock")
-	await _m7_close_dock(vp, app)
+		assert_between(window.shown_day(), 0, maxi(window.day_count(), 1), "%s: the window's round is one of the battle" % _tag)
+	_m4_assert_untouched(before, "the battle window")
+	if app.requests().war.window() != null and rng.randi_range(0, 2) == 0:
+		window.close_button().pressed.emit()
+		await _wait_frames(3)
+	await _m7_close_window(vp, app)
 	_bump("m7_checks")
 
 
-## Esc closes the dock (the stack's, not the dock's). The Esc ladder first releases the console's focus and closes an open popover
-## (the Layers one): an Esc or two more, and then nothing of the dock stays.
-func _m7_close_dock(vp: SubViewport, app: App) -> void:
+## Esc closes the window (the stack's, not the window's). The Esc ladder first releases the console's focus and closes an open
+## popover (the Layers one): an Esc or two more, and then nothing of the window stays.
+func _m7_close_window(vp: SubViewport, app: App) -> void:
 	for _i: int in 3:
-		if app.requests().war.dock() == null:
+		if app.requests().war.window() == null:
 			break
 		_send_chord(vp, KEY_ESCAPE)
 		await _wait_frames(3)
-	assert_null(app.requests().war.dock(), "%s: Esc closes the dock" % _tag)
-	assert_false(app.stack().has_screen(&"battle_dock"), "%s: and the stack has none" % _tag)
+	assert_null(app.requests().war.window(), "%s: Esc closes the window" % _tag)
+	assert_false(app.stack().has_screen(&"battle_window"), "%s: and the stack has none" % _tag)
 
 
-## A click on a battle badge or a siege dial: the dock opens on the badge's battle, the dial's hex is selected.
+## A click on a battle badge or a siege dial: the window opens on the badge's battle, the dial's hex is selected.
 func _m7_badge(rng: Rng, vp: SubViewport, app: App) -> void:
 	var marks := app.map_scene().get_node_or_null("WarMarks") as WarMarks
 	if marks == null:
@@ -533,11 +543,11 @@ func _m7_badge(rng: Rng, vp: SubViewport, app: App) -> void:
 		_send_click(vp, pos, MOUSE_BUTTON_LEFT)
 	_bump("m7_badges")
 	await _wait_frames(3)
-	var dock := app.requests().war.dock()
-	if dock != null:
+	var window := app.requests().war.window()
+	if window != null:
 		if mark.kind == WarMark.KIND_BATTLE:
-			assert_eq(dock.shown_record(), newest, "%s: a badge opens its hex's newest battle" % _tag)
-		await _m7_close_dock(vp, app)
+			assert_eq(window.shown_record(), newest, "%s: a badge opens its hex's newest battle" % _tag)
+		await _m7_close_window(vp, app)
 		_bump("m7_checks")
 
 
@@ -575,8 +585,8 @@ func _m7_hex_menu(rng: Rng, vp: SubViewport, app: App) -> void:
 	var before := _m4_snapshot()
 	menu.id_pressed.emit(war_ids[rng.randi_range(0, war_ids.size() - 1)])
 	await _wait_frames(3)
-	if app.requests().war.dock() != null:
-		await _m7_close_dock(vp, app)
+	if app.requests().war.window() != null:
+		await _m7_close_window(vp, app)
 		_bump("m7_checks")
 	_m4_assert_untouched(before, "a war item of the hex menu")
 
@@ -708,7 +718,7 @@ func _m7_hidden_texts(game: Game) -> PackedStringArray:
 	return _m7_hidden
 
 
-## After every step: the leak check, the dock and the stack, no two countries' armies on a hex at idle, no stuck Confirm.
+## After every step: the leak check, the battle window and the stack, no two countries' armies on a hex at idle, no stuck Confirm.
 func _m7_assert_invariants(app: App, tag: String) -> void:
 	var game := Session.game
 	if OS.has_environment(PROGRESS_ENV):  # a long run says where it is: the step, the turn and the counters, one line a step
@@ -732,17 +742,17 @@ func _m7_assert_invariants(app: App, tag: String) -> void:
 					break
 		assert_eq(" | ".join(told), "", "%s: no visible string tells of a battle or a war line the player was not told of" % tag)
 		_bump("m7_checks")
-	var docks := 0
+	var windows := 0
 	for child: Node in app.stack().get_children():
-		if child is Screen and (child as Screen).screen_id == &"battle_dock":
-			docks += 1
-	assert_lte(docks, 1, "%s: one battle dock on the stack at most" % tag)
-	var dock := app.requests().war.dock()
-	assert_eq(dock != null, docks == 1, "%s: the dock is on the stack exactly when the App has it" % tag)
-	if dock != null and dock.visible:
-		assert_gt(dock.shown_record(), -1, "%s: the dock shows a battle" % tag)
-		assert_false(BattleView.of(game, SAV, dock.shown_record()).is_empty(), "%s: the dock shows a battle the player may read" % tag)
-		assert_between(dock.shown_day(), 1, maxi(dock.day_count(), 1), "%s: the dock shows a day of it" % tag)
+		if child is Screen and (child as Screen).screen_id == &"battle_window":
+			windows += 1
+	assert_lte(windows, 1, "%s: one battle window on the stack at most" % tag)
+	var window := app.requests().war.window()
+	assert_eq(window != null, windows == 1, "%s: the window is on the stack exactly when the App has it" % tag)
+	if window != null:
+		assert_gt(window.shown_record(), -1, "%s: the window shows a battle" % tag)
+		assert_false(BattleView.of(game, SAV, window.shown_record()).is_empty(), "%s: the window shows a battle the player may read" % tag)
+		assert_between(window.shown_day(), 0, maxi(window.day_count(), 1), "%s: the window shows a round of it" % tag)
 	if app.requests().flow.state() == SeasonFlow.State.IDLE and game.battles.is_empty():
 		var seen := {}
 		for army: Army in game.armies:

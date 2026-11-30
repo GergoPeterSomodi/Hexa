@@ -31,7 +31,7 @@ var replay: MoveReplay = null
 var ai_turn: AiTurnUI = null
 ## What the player must decide before the report (M7 6.6): a war declared on the player, one Confirm each.
 var decisions := DecisionQueue.new()
-## The war's requests (M7 6.11): Storm, B, the battle dock, the war alert and the Castle areas switch (WarRequests).
+## The war's requests (M7 6.11): Storm, B, the battle window, the war alert and the Castle areas switch (WarRequests).
 var war: WarRequests = null
 ## The map's ribbons are held (the season and its replay run); bind_scene applies it to a new map.
 var _ribbons_held := false

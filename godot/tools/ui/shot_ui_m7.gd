@@ -3,9 +3,9 @@
 ## Savoy game on seed 1480 with calm weather, a temporary save folder and the war sample of tests/fixtures/ui_sample.gd: Milan's
 ## army at Alessandria and Savoy's at Vercelli, the war declared through the door, a battle Savoy won at Alessandria and one it lost
 ## at Vercelli (last season), a siege of Pavia with Savoy's army before it and a Milanese district held by Savoy. The pictures:
-##   m7_dock_live          the battle dock on day 1 of the battle Savoy won
-##   m7_dock_after         the same dock on its last day, with the result
-##   m7_dock_lost          the dock of the battle Savoy lost
+##   m7_dock_live          the battle window on round 1 of the battle Savoy won
+##   m7_dock_after         the same window at its end, with the result card
+##   m7_dock_lost          the window of the battle Savoy lost
 ##   m7_odds_card          the odds card of Savoy's army against Milan's army at Alessandria
 ##   m7_odds_siege         the odds card of Savoy's army against the castle of Pavia, which Savoy besieges
 ##   m7_odds_held          the odds card over Milanese land that its castle holds
@@ -305,20 +305,23 @@ static func _prepare_scene(app: Node, scene_name: String) -> bool:
 			return await _prepare_more(tree, session, app, g, hud_node, scene, scene_name, sample)
 
 
-## The dock: on the first day of the won battle, on its last day, and on the lost one.
+## The battle window: on the first round of the won battle, at its end, and at the end of the lost one.
 static func _dock(tree: SceneTree, app: Node, scene_name: String, sample: Dictionary) -> bool:
 	var war := (app.call("requests") as Object).get("war") as Object
 	var record := int(sample["lost"]) if scene_name == "m7_dock_lost" else int(sample["won"])
 	if not bool(war.call("open_battle", record)):
 		return false
 	await _frames(tree, 3)
-	var dock := war.call("dock") as Object
-	if dock == null:
+	var window := war.call("window") as Object
+	if window == null:
 		return false
 	if scene_name == "m7_dock_live":
-		dock.call("go_to_day", 1)
+		window.call("fight_round")
+		window.call("advance_effects", 1.0)
+	else:
+		window.call("auto")
 	await _frames(tree, 4)
-	return dock.call("shown_record") == record
+	return window.call("shown_record") == record
 
 
 ## The odds card over the target of the selected army: Milan's army, the castle under siege, held land.

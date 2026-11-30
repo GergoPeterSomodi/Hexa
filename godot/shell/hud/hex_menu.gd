@@ -11,7 +11,7 @@
 ##   [&"select_army", id]       selects the army (MapArmies.select_army)
 ##   [&"map_mode", &"supply"]   the Supply mode (MapScene.set_mode)
 ##   [&"cancel_work", hex]      cancels the work under way (Session.act, the job line's Cancel)
-##   [&"battle", record]        open the battle of the hex in the dock (M7 6.8: the App listens; nothing is done here)
+##   [&"battle", record]        open the battle of the hex in its window (M7 6.8: the App listens; nothing is done here)
 ##   [&"siege", hex]            show the siege of the hex: the hex is selected and its panel shows the siege
 ##   [&"castle_area", hex]      show the castle area of the hex (the App listens; nothing is done here)
 ## Built and owned by MapArmies (its child, set up with setup()). It reads the game and changes it only through Session.

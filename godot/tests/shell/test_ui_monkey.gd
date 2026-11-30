@@ -11,7 +11,7 @@
 ## (docs/architecture/ui-and-controls-spec.md section 9; ui-style-and-feedback-spec.md section 11).
 ## M6 (monkey_m6.gd): the armies, key 6 (Supply), the army panel, the Raise tab and the console's raise, the hex menu, the Military
 ## page, End season with its replay (skipped by Space, Esc or a click) and F5 and F9; seeds 1495 to 1497, each with the replay on.
-## M7 (monkey_m7.gd): the war's inputs (Ctrl+right click, Shift+O, B, the badges, the battle dock, the hex menu's war items, the
+## M7 (monkey_m7.gd): the war's inputs (Ctrl+right click, Shift+O, B, the badges, the battle window, the hex menu's war items, the
 ## console's war commands, the country panel's declare and peace, the Castle areas switch, the standing orders) and its invariants
 ## (no leak of what the player was not told, the dock and the stack, no stuck Confirm); seeds 1498 to 1500, each playing Savoy.
 ## Fog (monkey_fog.gd; FG18): the M8 monkey with the fog step and the fog invariants; seeds 1504 to 1506 play Savoy with the
@@ -62,7 +62,7 @@ const COUNTER_KEYS: Array[String] = [
 	"m6_supply_keys", "m6_selects", "m6_orders", "m6_panel_actions", "m6_raises", "m6_raised", "m6_hex_menus",
 	"m6_military_pages",
 	"m6_replays", "m6_replay_blocked", "m6_file_keys", "m6_checks",
-	"m7_storms", "m7_b_keys", "m7_badges", "m7_docks", "m7_hex_menus", "m7_console", "m7_declares", "m7_peaces", "m7_castle",
+	"m7_storms", "m7_b_keys", "m7_badges", "m7_windows", "m7_hex_menus", "m7_console", "m7_declares", "m7_peaces", "m7_castle",
 	"m7_standing", "m7_checks",
 ]
 const EVENTS_PER_SEED := 600
@@ -248,7 +248,7 @@ func test_ui_monkey_m6_seed_1497() -> void:
 	await _run_monkey_seed(M6_SEEDS[2], true, true, true, true, true, true)
 
 
-## M7: the M6 monkey with the war as Savoy: Storm, B, the badges, the dock, the hex menu's war items, the console's war lines,
+## M7: the M6 monkey with the war as Savoy: Storm, B, the badges, the battle window, the hex menu's war items, the console's war lines,
 ## a declaration and a peace through the country panel, the Castle areas switch and the standing orders.
 func test_ui_monkey_m7_seed_1498() -> void:
 	await _run_monkey_seed(M7_SEEDS[0], true, true, true, true, true, true, true)

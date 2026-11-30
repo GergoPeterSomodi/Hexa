@@ -30,7 +30,7 @@ const TAB_KEYS_FROM := 2
 const TAB_PREV_ACTION := &"study_tab_prev"
 const TAB_NEXT_ACTION := &"study_tab_next"
 const COUNTRY_ACTION := &"country"
-## M7: the Battles table's Open asks the battle dock (the App closes the study first).
+## M7: the Battles table's Open asks the battle window (the App closes the study first).
 const BATTLE_ACTION := &"battle"
 const MAP_MODE_ACTION := &"map_mode"
 const REDUCE_KEY := "accessibility/reduce_motion"

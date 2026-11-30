@@ -15,7 +15,7 @@ signal army_selected(army_id: int)
 signal army_cleared
 ## An order's toast (spec 6.10): the App shows it (GameRequests); a refusal is `refused` on the scene, as before.
 signal said(text: String, tone: StringName)
-## An order's walk fought a battle (R53): the App opens the dock on its record once the walk has played.
+## An order's walk fought a battle (R53): the App opens the battle window on its record once the walk has played.
 signal battle_opened(record: int)
 
 ## The group the armies' layer is found by: the army panel's orders and the map hover's points mark.

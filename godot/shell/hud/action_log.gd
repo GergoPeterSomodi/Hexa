@@ -11,7 +11,7 @@ extends Control
 
 ## The player asked to glide to a line's hex.
 signal line_activated(hex: Vector2i)
-## M7: a battle line (its `record` is 0 or more) asks to open the battle dock at that record instead of gliding to its hex.
+## M7: a battle line (its `record` is 0 or more) asks to open the battle window at that record instead of gliding to its hex.
 signal battle_requested(record: int)
 ## The player asked for the last season report (the newest season's header).
 signal report_requested

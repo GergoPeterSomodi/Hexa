@@ -4,7 +4,8 @@
 ## against 8 on a Genoese hex (the seed with the most days of the first 40, at most 8) and 60 more on the land hexes of the map,
 ## last season's, which Genoa read in full (they are the 60 marks). A call is timed with one forced draw after it where the row is
 ## drawn (the project runs in low-processor mode, so no frame is awaited). Rows (written into the result dictionary):
-##   battle_dock_open_ms    the dock opened on the 8-day record, the view cache cleared, worst of 3 (the call and one forced draw)
+##   battle_dock_open_ms    the battle window (which replaced the dock) opened on the 8-day record, the view cache cleared,
+##                          worst of 3 (the call and one forced draw)
 ##   dock_day_step_ms       one step of the dock's stepper (and the draw), worst of the 7 steps through the record
 ##   war_marks_refresh_ms   WarMarks.refresh with the 60 battle marks and the sieges, the view cache cleared, mean of 10
 ##   odds_hover_ms          the order cursor over an enemy army with an army selected (the odds card drawn), cold, worst of 3
@@ -166,18 +167,18 @@ func _measure_dock(app: Node, war: Object, g: Game, record_id: int) -> void:
 	_r["battle_dock_open_ms"] = worst
 	war.call("open_battle", record_id)
 	await _frames(2)
-	var dock := war.call("dock") as Object
+	var window := war.call("window") as Object
 	var step_worst := 0.0
-	if dock == null:
+	if window == null:
 		step_worst = INF
 	else:
-		dock.call("go_to_day", 1)
+		window.call("fight_round")
 		await _frames(2)
-		var days := int(dock.call("day_count"))
+		var days := int(window.call("day_count"))
 		for _d: int in maxi(days - 1, 1):
 			g.view_cache.clear()
 			var t1 := Time.get_ticks_usec()
-			dock.call("step_day", 1)
+			window.call("fight_round")
 			RenderingServer.force_draw(false)
 			step_worst = maxf(step_worst, float(Time.get_ticks_usec() - t1) / 1000.0)
 	_r["dock_day_step_ms"] = step_worst

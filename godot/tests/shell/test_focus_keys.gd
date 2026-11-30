@@ -1,11 +1,11 @@
 ## Enter and Space with a button of the HUD focused, in the real App with the mouse and the keys (issue 503): a button
 ## with a keyboard's focus (one that shows) keeps both and no season ends; a mouse leaves no focus that takes them, so
-## Space ends the season from anywhere and presses nothing; the army panel, the country panel and the battle dock keep the
+## Space ends the season from anywhere and presses nothing; the army panel and the country panel keep the
 ## keyboard on a button they draw anew; End turn by key works from the map, after a screen and after a button has gone.
 ## A screen that owns the keyboard (the country pick, the help) keeps its focus through a click; "Select army" by key
 ## hands the keyboard to the army panel; a works card opened by the mouse confirms with Space.
 ## Planted faults: MapInput without its _input or _shortcut_input (the one rule); a mouse press that keeps the keyboard's
-## focus; a hidden focus that keeps Enter and Space; a panel that rebuilds with no focus given back; a battle dock that
+## focus; a hidden focus that keeps Enter and Space; a panel that rebuilds with no focus given back; a battle window that
 ## counts a mouse's focus as a button's; the one rule applied to a screen that owns the keyboard.
 extends GutTest
 
@@ -421,90 +421,49 @@ func test_after_a_click_on_open_the_study_and_back_space_ends_the_season() -> vo
 	assert_eq([began, _app.stack().count()], [true, 0])
 
 
-# --- the battle dock ----------------------------------------------------------------------------------------------------
+# --- the battle window --------------------------------------------------------------------------------------------------
 
 
-## A battle Genoa saw, kept in the game, open in the dock at day 1.
-func _open_battle() -> BattleDock:
+## A battle Genoa fought, kept in the game, open in the battle window on its line-up.
+func _open_battle() -> BattleWindow:
 	var g := Session.game
-	var war := CombatFixture.war()
-	var fighters := [CombatFixture.pikemen(101, 0), CombatFixture.pikemen(102, 0), CombatFixture.pikemen(201, 1),
-		CombatFixture.knights(202, 1)]
-	var input := CombatFixture.input_of(war, fighters, 0, false, false)
-	for f: Dictionary in fighters:
-		for ud: UnitDef in g.defs.units:
-			if String(ud.branch) == str(f["branch"]):
-				f["kind"] = ud.id
-				break
-		f["army"] = 1 if int(f["side"]) == 0 else 2
 	var enemy := WarFixture.neighbour_of(g, GEN)
-	input["attacker"] = String(GEN)
-	input["defender"] = String(enemy)
-	var rng := Rng.new()
-	rng.seed_with(1480)
-	var record := BattleRecord.new()
-	record.luck_before = rng.get_state()
-	var out: Dictionary = Combat.fight(war, input, rng)
-	record.id = g.next_record_id
-	g.next_record_id += 1
-	record.turn = g.turn
-	record.hex = _capital()
-	record.name = "Battle of Test, 1480"
-	record.year = 1480
-	record.attacker = GEN
-	record.defender = enemy
-	record.input = input.duplicate(true)
-	record.frames.assign(out["frames"])
-	record.end = out["end"]
-	record.witnesses = PackedStringArray([String(GEN)])
-	g.battle_records.append(record)
-	g.version += 1
-	assert_true(_app.requests().war.open_battle(record.id), "precondition: the dock opens")
+	var record := BattleSample.fought(g, BattleSample.long_input(g), _capital(), GEN, enemy, BattleSample.LONG_SEED)
+	assert_true(_app.requests().war.open_battle(record.id), "precondition: the window opens")
 	await _frames()
-	var dock := _app.requests().war.dock()
-	dock.go_to_day(1)
-	await _frames()
-	assert_gt(dock.day_count(), 2, "precondition: days to step")
-	return dock
+	var window := _app.requests().war.window()
+	assert_gt(window.day_count(), 3, "precondition: rounds to step")
+	return window
 
 
-func _dock_button(dock: BattleDock, text: String) -> Button:
-	for node: Node in dock.find_children("*", "KitButton", true, false):
-		if (node as Button).text == text:
-			return node as Button
-	return null
-
-
-func test_space_on_a_focused_dock_button_the_dock_draws_anew_ends_no_season() -> void:
+func test_space_and_enter_on_the_windows_focused_buttons_end_no_season() -> void:
 	await _open_app()
-	var dock := await _open_battle()
-	var old := _dock_button(dock, "Show the place")
-	old.grab_focus()
+	var window := await _open_battle()
 	var turn := Session.game.turn
+	assert_true(_keyboard_is_on(window.fight_button()), "precondition: the window opens on Fight round")
 	await _key(KEY_SPACE)
-	dock.step_day(1)  # the body is drawn anew
-	await _frames()
-	var now := _dock_button(dock, "Show the place")
-	assert_eq([now != old, _keyboard_is_on(now)], [true, true])
+	await _key(KEY_ENTER)
+	assert_eq([window.shown_day(), _season_since(turn)], [2, false], "each plays one round")
+	window.auto_button().grab_focus()
 	await _key(KEY_SPACE)
-	assert_false(_season_since(turn))
+	assert_eq([window.shown_day(), _season_since(turn)], [window.day_count(), false], "Space is the focused button's")
+	assert_true(_keyboard_is_on(window.field_button()), "the keyboard goes on to the card's toggle")
+	await _key(KEY_ENTER)
+	assert_eq([window.result_card().visible, _season_since(turn), _app.stack().count()], [false, false, 1])
 
 
-func test_after_a_click_in_the_dock_enter_plays_and_space_ends_the_season() -> void:
+func test_after_a_click_in_the_window_enter_and_space_play_and_end_a_season_only_once_it_is_closed() -> void:
 	await _open_app()
-	var dock := await _open_battle()
-	await _click(_dock_button(dock, ">"))
-	assert_eq(dock.shown_day(), 2, "precondition: stepped by the mouse")
+	var window := await _open_battle()
+	await _click(window.fight_button())
+	assert_eq(window.shown_day(), 1, "precondition: stepped by the mouse")
 	var turn := Session.game.turn
 	await _key(KEY_ENTER)
-	# Under reduce motion a play jumps to the last day.
-	var played := dock.is_playing() or dock.shown_day() == dock.day_count()
-	assert_eq([_season_since(turn), played], [false, true], "Enter plays the days")
-	dock.stop()
-	await _click(_dock_button(dock, "<"))
-	var day := dock.shown_day()
-	var began := await _ends_the_season()
-	assert_eq([began, dock.shown_day()], [true, day])
+	await _key(KEY_SPACE)
+	assert_eq([window.shown_day(), _season_since(turn)], [3, false])
+	await _click(window.close_button())
+	assert_eq(_app.stack().count(), 0, "precondition: closed")
+	assert_true(await _ends_the_season())
 
 
 # --- a click elsewhere on the HUD, and the map --------------------------------------------------------------------------
