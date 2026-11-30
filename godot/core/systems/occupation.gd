@@ -308,12 +308,10 @@ static func regrow(game: Game, hex: Vector2i) -> int:
 		return 0
 	var lvl := fortress_level(game, hex)
 	var full := lvl * war.garrison_per_level
-	var have := _at_int(game.state.garrison, i)
-	if have > full:
-		# A fortress that fell (level 0 too) gives its excess back; only the men People places leave the garrison.
-		var placed := int(People.give_back.call(game, hex, have - full))
-		game.state.garrison[i] = have - placed
+	if _at_int(game.state.garrison, i) > full:
+		trim_garrison(game, hex)
 		return 0
+	var have := _at_int(game.state.garrison, i)
 	if lvl == 0:
 		return 0
 	var owner_id := _at_byte(game.state.owner, i)
@@ -335,6 +333,23 @@ static func regrow(game: Game, hex: Vector2i) -> int:
 		levied += _levy(game, tag, nb, want - levied)
 	game.state.garrison[i] = have + levied
 	return levied
+
+
+## The men of a garrison above its fortress's full go home to the hex's people (4.3: a fortress whose level fell; level 0
+## holds nobody). Called by the works phase when a work is done and by the regrowth. Only the men People places leave the
+## garrison. Returns the men given back.
+static func trim_garrison(game: Game, hex: Vector2i) -> int:
+	var i := _index(game, hex)
+	if i < 0 or _war(game) == null:
+		return 0
+	var have := _at_int(game.state.garrison, i)
+	var over := have - garrison_full(game, hex)
+	if over <= 0:
+		return 0
+	var placed := int(People.give_back.call(game, hex, over))
+	if placed > 0:
+		game.state.garrison[i] = have - placed
+	return placed
 
 
 ## regrow on every fortress (an empty one too) and every hex that holds men in a garrison (a fortress that fell to level 0 is
@@ -526,11 +541,14 @@ static func _index(game: Game, hex: Vector2i) -> int:
 static func _level_at(game: Game, i: int) -> int:
 	if i < 0 or game.defs == null or i >= game.state.main_use.size() or i >= game.state.level.size():
 		return 0
-	var family := int(game.state.main_use[i])
-	var fam := game.defs.family(family) if family > 0 else null
+	return fortress_of(game, int(game.state.main_use[i]), int(game.state.level[i]))
+
+
+## The fortress level of a piece (a family and its level), standing or not; 0 for none (the preview's, for a work's piece).
+static func fortress_of(game: Game, family: int, level: int) -> int:
+	var fam := game.defs.family(family) if game.defs != null and family > 0 else null
 	if fam == null:
 		return 0
-	var level := int(game.state.level[i])
 	return fam.fortress[level] if level >= 0 and level < fam.fortress.size() else 0
 
 

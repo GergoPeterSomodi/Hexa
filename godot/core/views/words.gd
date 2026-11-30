@@ -124,8 +124,31 @@ static func _article(word: String) -> String:
 	return "An" if "AEIOUaeiou".contains(word.left(1)) else "A"
 
 
-## The nearest named place within NEAR hexes of `hex` as [name, distance] (distance 0 on the hex itself), [] when none.
-## The nearest wins; ties go to the place order (the first of two on one hex).
+## `at` as `viewer` may be told it (a line about another country, or about land that changed hands, #504): the place's
+## name only when `may_name`; else the coordinates alone, as `at` gives where no place is near.
+static func at_known(game: Game, viewer: StringName, hex: Vector2i, word: String = "at") -> String:
+	if not may_name(game, viewer, hex):
+		return "%s (%d, %d)" % [word, hex.x, hex.y]
+	return at(game, hex, word)
+
+
+## `place` as `viewer` may be told it: the coordinates alone unless `may_name`.
+static func place_known(game: Game, viewer: StringName, hex: Vector2i) -> String:
+	if not may_name(game, viewer, hex):
+		return "(%d, %d)" % [hex.x, hex.y]
+	return place(game, hex)
+
+
+## True when a place may be named for `hex` to `viewer`: one is near, and the viewer has discovered the hex and the named
+## place's own hex (the map shows no name on an undiscovered hex).
+static func may_name(game: Game, viewer: StringName, hex: Vector2i) -> bool:
+	var found := _pick(game, hex)
+	return not found.is_empty() and Knowledge.discovered(game, viewer, hex) \
+			and Knowledge.discovered(game, viewer, found[2] as Vector2i)
+
+
+## The nearest named place within NEAR hexes of `hex` as [name, distance, its hex] (distance 0 on the hex itself), [] when
+## none. The nearest wins; ties go to the place order (the first of two on one hex).
 static func _pick(game: Game, hex: Vector2i) -> Array:
 	if game == null or game.map == null:
 		return []
@@ -135,13 +158,15 @@ static func _pick(game: Game, hex: Vector2i) -> Array:
 	for distance: int in NEAR + 1:
 		var best_name := ""
 		var best_order := 1 << 30
+		var best_hex := hex
 		for at: Vector2i in ring:
 			var held: Variant = names.get(at)
 			if held != null and int((held as Array)[1]) < best_order:
 				best_order = int((held as Array)[1])
 				best_name = str((held as Array)[0])
+				best_hex = at
 		if best_name != "":
-			return [best_name, distance]
+			return [best_name, distance, best_hex]
 		var next: Array[Vector2i] = []
 		for at: Vector2i in ring:
 			for d: int in 6:

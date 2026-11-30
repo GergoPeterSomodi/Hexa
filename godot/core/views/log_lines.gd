@@ -34,7 +34,7 @@ static func line_of(game: Game, entry: Dictionary, viewer: StringName, memo: Dic
 	var line: Dictionary
 	match str(entry.get("kind", "")):
 		"work_started", "work_finished", "work_cancelled":
-			line = _work_line(game, entry, mine)
+			line = _work_line(game, entry, viewer, mine)
 		"owners_changed":
 			mine = mine or others.has(viewer)
 			line = _land_line(game, entry, viewer, tag, others)
@@ -341,7 +341,7 @@ static func _tags(value: Variant) -> Array[StringName]:
 # ----- works -----------------------------------------------------------------------------------------------------
 
 
-static func _work_line(game: Game, entry: Dictionary, mine: bool) -> Dictionary:
+static func _work_line(game: Game, entry: Dictionary, viewer: StringName, mine: bool) -> Dictionary:
 	var work_value: Variant = entry.get("work", null)
 	if not (work_value is Dictionary):
 		return {}
@@ -357,8 +357,8 @@ static func _work_line(game: Game, entry: Dictionary, mine: bool) -> Dictionary:
 			"work_started":
 				line.merge({"keyword": "Begun", "tone": "plain",
 					"floating": ("Begun %s" % Words.signed(-work.paid)) if work.paid > 0 else "Begun",
-					"text": "%s. Ready %s.%s" % [WorksView.headline(game, work, "begun", "Begun"),
-						ready_text(game, work, turn), _paid_text(entry)]}, true)
+					"text": "%s. %s.%s" % [WorksView.headline(game, work, "begun", "Begun"),
+						_when_text(ready_text(game, work, turn)), _paid_text(entry)]}, true)
 			"work_finished":
 				line.merge({"keyword": "Finished", "tone": "good", "floating": "Finished", "notify": true,
 					"text": "%s." % WorksView.headline(game, work, "finished", "Finished")}, true)
@@ -369,20 +369,25 @@ static func _work_line(game: Game, entry: Dictionary, mine: bool) -> Dictionary:
 					"text": cancelled_text(head, why, str(entry.get("reason", ""))) + _paid_text(entry)}, true)
 		return line
 	var who := short_name(game, StringName(str(entry.get("tag", ""))))
-	var at := "(%d, %d)" % [work.hex.x, work.hex.y]
+	var at := Words.at_known(game, viewer, work.hex)  # the place by name, as far as the viewer knows it (#504)
 	match kind:
 		"work_started":
 			line.merge({"keyword": "Begun", "tone": "muted",
-				"text": "%s began work on %s at %s." % [who, noun_of(work), at]}, true)
+				"text": "%s began work on %s %s." % [who, noun_of(work), at]}, true)
 		"work_finished":
 			var cleared := work.action == Works.CLEAR
 			var word := "Cleared" if cleared else "Built"
 			line.merge({"keyword": word, "tone": "muted", "floating": word,
-				"text": "%s %s %s at %s." % [who, "cleared" if cleared else "finished", noun_of(work), at]}, true)
+				"text": "%s %s %s %s." % [who, "cleared" if cleared else "finished", noun_of(work), at]}, true)
 		_:
 			line.merge({"keyword": "Cancelled", "tone": "muted",
-				"text": "%s cancelled work on %s at %s." % [who, noun_of(work), at]}, true)
+				"text": "%s cancelled work on %s %s." % [who, noun_of(work), at]}, true)
 	return line
+
+
+## A begun work's date as its sentence: "Ready Spring 1481", or "Halted by war" (no date: ready_text gave the war words).
+static func _when_text(ready: String) -> String:
+	return capital(ready) if ready == Works.WAR_WORDS else "Ready " + ready
 
 
 ## The money a work line adds when the viewer's own ducats moved: " (−40 ducats)" for a begun work that was paid,
@@ -415,7 +420,7 @@ static func cancelled_text(head: String, why: String, reason: String) -> String:
 ## which walks from the current turn; an old entry needs the walk from its own).
 static func ready_text(game: Game, work: Work, turn: int) -> String:
 	if Occupation.is_occupied(game, work.hex) or Occupation.besieged(game, work.hex):
-		return "halted by war"
+		return Works.WAR_WORDS
 	var left := work.seasons
 	var t := turn
 	for n: int in Works.HORIZON:
@@ -601,7 +606,7 @@ static func _raised_line(game: Game, entry: Dictionary, viewer: StringName, mine
 			"text": LogLinesQueue.ready_text(game, entry, count)}
 	var who := _told_name(game, viewer, entry)
 	return {"keyword": "Raised", "tone": "warn", "hex": hex, "notify": _notifies_raise(game, entry, viewer), "floating": "",
-		"text": "%s raised %s %s: %s." % [who, Words.plural(count, "company", "companies"), Words.at(game, hex),
+		"text": "%s raised %s %s: %s." % [who, Words.plural(count, "company", "companies"), Words.at_known(game, viewer, hex),
 			Words.men(int(entry.get("men", 0)))]}
 
 
@@ -616,7 +621,7 @@ static func _disbanded_line(game: Game, entry: Dictionary, viewer: StringName, m
 			"text": "You disbanded %s%s." % [companies, _of_the_army(entry)]}
 	var who := _told_name(game, viewer, entry)
 	return {"keyword": "Disbanded", "tone": "muted", "hex": hex, "notify": false, "floating": "",
-		"text": "%s disbanded %s %s." % [who, Words.men(int(entry.get("men", 0))), Words.at(game, hex)]}
+		"text": "%s disbanded %s %s." % [who, Words.men(int(entry.get("men", 0))), Words.at_known(game, viewer, hex)]}
 
 
 ## A halt: the player's own line only (the walk's witnesses are its country alone). A winter wait names the pass.
@@ -646,7 +651,8 @@ static func _starved_line(game: Game, entry: Dictionary, viewer: StringName, min
 	if not mine:
 		var army_tag := StringName(str(entry.get("tag", "")))
 		return {"keyword": "Hunger", "tone": "muted", "hex": hex, "notify": false, "floating": "",
-			"text": "%s lost men to hunger %s." % [Words.army_of(game, _told_tag(game, viewer, army_tag)), Words.at(game, hex)]}
+			"text": "%s lost men to hunger %s." % [Words.army_of(game, _told_tag(game, viewer, army_tag)),
+				Words.at_known(game, viewer, hex)]}
 	var lost := int(entry.get("lost", 0))
 	var cause := "out of supply" if why == "out_of_supply" else "the stores are empty"
 	return {"keyword": "Hunger", "tone": "bad", "hex": hex, "notify": true, "floating": "Hunger " + Words.signed(-lost),
@@ -661,7 +667,8 @@ static func _lost_line(game: Game, entry: Dictionary, viewer: StringName, mine: 
 	if not mine:
 		var company_tag := StringName(str(entry.get("tag", "")))
 		return {"keyword": "Lost", "tone": "muted", "hex": hex, "notify": false, "floating": "",
-			"text": "%s starved %s." % [Words.company_of(game, _told_tag(game, viewer, company_tag)), Words.at(game, hex)]}
+			"text": "%s starved %s." % [Words.company_of(game, _told_tag(game, viewer, company_tag)),
+				Words.at_known(game, viewer, hex)]}
 	var def := _unit_def(game, entry)
 	var company := capital(Words.with_article(def.one)) if def != null else "A company"
 	return {"keyword": "Lost", "tone": "bad", "hex": hex, "notify": true, "floating": "",
@@ -679,7 +686,7 @@ static func _land_line(game: Game, entry: Dictionary, viewer: StringName, tag: S
 	var gained := tag == viewer and viewer != &""
 	var lost := others.has(viewer) and viewer != &""
 	var districts := Words.plural(hexes.size(), "district", "districts")
-	var places := _places(game, hexes)
+	var places := _places(game, viewer, hexes)
 	if tag == &"" and others.is_empty():
 		return {}  # land that nobody gave and nobody got: nothing to say
 	var names: Array[String] = []
@@ -691,7 +698,7 @@ static func _land_line(game: Game, entry: Dictionary, viewer: StringName, tag: S
 	var from := Words.list(names)
 	var line := {"hex": hexes[0], "notify": gained or lost, "floating": ""}
 	# Only the taker and a sole loser are told of a barracks (recruitment-queue.md 6: otherwise a fact of sight).
-	var barracks := _barracks_clause(game, entry, hexes) if gained or (lost and others.size() == 1) else ""
+	var barracks := _barracks_clause(game, viewer, entry, hexes) if gained or (lost and others.size() == 1) else ""
 	if gained:
 		var text := "Took %s" % districts + ((" from %s" % from) if not names.is_empty() else "")
 		line.merge({"keyword": "Gained", "tone": "good", "floating": "Gained",
@@ -714,12 +721,12 @@ static func _land_line(game: Game, entry: Dictionary, viewer: StringName, tag: S
 
 ## The barracks among the entry's hexes: ", with its barracks" for a single district that has one, else "; with the
 ## barracks at Asti (8, 10)" naming each district that has one; "" for none.
-static func _barracks_clause(game: Game, entry: Dictionary, hexes: Array[Vector2i]) -> String:
+static func _barracks_clause(game: Game, viewer: StringName, entry: Dictionary, hexes: Array[Vector2i]) -> String:
 	var held: Array[Vector2i] = _hexes(entry.get("barracks", []))
 	var items: Array[String] = []
 	for hex: Vector2i in held:
 		if hexes.has(hex):
-			items.append(Words.place(game, hex))
+			items.append(Words.place_known(game, viewer, hex))
 	if items.is_empty():
 		return ""
 	if hexes.size() == 1:
@@ -738,10 +745,10 @@ static func _hexes(value: Variant) -> Array[Vector2i]:
 
 
 ## "Bergamo (11, 8) and 2 more": only the first is looked up.
-static func _places(game: Game, hexes: Array[Vector2i]) -> String:
+static func _places(game: Game, viewer: StringName, hexes: Array[Vector2i]) -> String:
 	var items: Array[String] = []
 	for i: int in hexes.size():
-		items.append(Words.place(game, hexes[i]) if i < 1 else "")
+		items.append(Words.place_known(game, viewer, hexes[i]) if i < 1 else "")
 	return Words.list(items, 1)
 
 

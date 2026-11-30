@@ -1,5 +1,5 @@
 ## The job line of the hex panel (spec R10), moved out of the old hex panel in TW2 with its words and Cancel rule unchanged:
-## the work under way on the hex (its label, its progress and ready season, "stopped for the winter" while halted) and
+## the work under way on the hex (its label, its progress and ready season, why it is halted while it is) and
 ## Cancel the work for the player's own work only; another country's work has no button. This script is the WorkBox
 ## node of the tile window: Text and Progress children side by side, and the Actions box beside them (%Actions): the queue row at
 ## the foot of the window (issue 436, mockup v4: the work, its seasons, a small red Cancel at the right). The window gives it ask (see BuildRows.ask) and retired
@@ -28,7 +28,8 @@ func clear_actions() -> void:
 
 
 ## The Work section (spec 6.8): the work under way on the hex, its progress and ready season ("stopped for the winter"
-## while halted), and Cancel the work for the player's own work only; another country's work has no button.
+## or "halted by war" while halted), and Cancel the work for the player's own work only; another country's work has no
+## button.
 ## `viewer` is who the work is shown to (the window passes the player's tag); empty means game.player, as the old panel did.
 func refresh(game: Game, hex: Vector2i, viewer: StringName = &"") -> void:
 	PanelKit.clear_children(_actions, retired)
@@ -40,8 +41,7 @@ func refresh(game: Game, hex: Vector2i, viewer: StringName = &"") -> void:
 	if at.is_empty():
 		return
 	_text_label.text = str(at["label"])
-	var when := "stopped for the winter" if bool(at["halted"]) else str(at["progress"])
-	_progress_label.text = "%s, ready %s" % [when, str(at["ready"])]
+	_progress_label.text = WorksView.state_words(at)
 	_progress_label.tooltip_text = _progress_label.text
 	_progress_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	var tag: StringName = at["tag"]

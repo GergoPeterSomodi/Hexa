@@ -115,7 +115,7 @@ static func expected(game: Game, tag: StringName) -> Dictionary:
 ## p_next (the people of the hexes that differ from the game's, hex index -> people, at the season's start and end), view_p
 ## (the view the step ran on: the works landed by the season's end), view_p2 (after the people moved), view_next (after the
 ## level step: the next record's view), steps (hex index -> Vector2i(amount, flow) for each hex that changed), cands (the
-## settlements the level step looked at), towns_list, gone (the works finished by then), fed, grew, starved, left, people,
+## settlements the level step looked at), towns_list, gone (the works finished or lost by then), fed, grew, starved, left, people,
 ## towns, levels, and dirty (the hexes whose part of the land differs from the game's). Read-only.
 static func baseline(game: Game, tag: StringName, seasons: int, tax: int) -> Array:
 	var key: Array = [&"made", game.version, tag, tax]
@@ -168,7 +168,8 @@ static func _new_holder(game: Game, tag: StringName) -> Dictionary:
 	holder["profile"] = SeasonProfile.of(game, held, c.id)
 	holder["live"] = SeasonProfile.live(game, held, c.id)
 	holder["held"] = held_hexes(game, c)
-	holder["standing"] = _standing(game, c, MAX_SEASONS)
+	holder["gone"] = _lost_works(game)  # never finishing, never blocking
+	holder["standing"] = _standing(game, c, MAX_SEASONS, holder["gone"])
 	holder["stock"] = c.stock.duplicate()
 	var act: Dictionary = {}
 	for i: int in People.active(game, own, c.id):
@@ -393,6 +394,7 @@ static func _step_record(game: Game, holder: Dictionary, tax: int) -> void:
 	var gone: Dictionary = holder["gone"]
 	var built: Array[int] = []
 	var landing := _land_works(game, holder, turn, built)
+	var home := _garrisons_home(game, c, landing)
 	var view_p: StateView = rec["view"]
 	if not landing.is_empty():
 		view_p = view_p.with(landing)
@@ -421,20 +423,22 @@ static func _step_record(game: Game, holder: Dictionary, tax: int) -> void:
 			var ints := cache.ints_of(game, i)
 			settlement = ints[i * DistrictCache.FIELDS + Economy.F_FAMILY] == Economy.SETTLEMENTS
 			room = ints[i * DistrictCache.FIELDS + Economy.F_ROOM]
-		var people := int(p.get(i, state.people[i]))
+		var back := int(home.get(i, 0))
+		var people := int(p.get(i, state.people[i])) + back
 		if settlement:
 			towns.append(i)
 		var change := People.rule_of(defs, people, room, settlement, rates[mini(int(game.map.climate[i]), 2)], fed)
 		var after := people + change.x
 		if change.x != 0:
-			_note_moved(game, holder, i, change.x, after)
 			steps[i] = change
+			flows[change.y] += absi(change.x)
+		if change.x != 0 or back != 0:
+			_note_moved(game, holder, i, change.x + back, after)
 			moved[i] = after
 			p_next[i] = after
-			flows[change.y] += absi(change.x)
-			all_d += change.x
+			all_d += change.x + back
 			if settlement:
-				town_d += change.x
+				town_d += change.x + back
 		if not settlement and after == room:
 			act.erase(i)
 	var view_p2 := view_p.with_people(moved)
@@ -450,6 +454,7 @@ static func _step_record(game: Game, holder: Dictionary, tax: int) -> void:
 			view_cur = view_cur.with({i: change["pair"]})
 			lv[i] = change["pair"]
 			levels.append({"hex": change["hex"], "from": change["from"], "to": change["to"]})
+	rec["home"] = home
 	rec["fed"] = fed
 	rec["grew"] = flows[People.GREW]
 	rec["starved"] = flows[People.STARVED]
@@ -468,6 +473,23 @@ static func _step_record(game: Game, holder: Dictionary, tax: int) -> void:
 	holder["p"] = p_next
 	holder["view_next"] = view_cur
 	holder["stepped"] = int(holder["stepped"]) + 1
+
+
+## The men a landing work sends from its hex's garrison back to its people before the people step (Occupation.trim_garrison,
+## #499), on the country's own hexes: hex index -> men. The garrison is the game's own: the preview foresees no levy.
+static func _garrisons_home(game: Game, c: Country, landing: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	var war := game.defs.war
+	if war == null:
+		return out
+	for key: Variant in landing:
+		var i := int(key)
+		var pair: Vector2i = landing[key]
+		var full := Occupation.fortress_of(game, pair.x, pair.y) * war.garrison_per_level
+		var over := (int(game.state.garrison[i]) if i < game.state.garrison.size() else 0) - full
+		if over > 0 and int(game.state.owner[i]) == c.id:
+			out[i] = over
+	return out
 
 
 ## One settlement's level step (4.5) on the view: {} when it neither grows nor falls, else {hex, from, to, pair}.
@@ -541,6 +563,7 @@ static func _option_people(game: Game, c: Country, rec: Dictionary, run: Diction
 	var base_p: StateView = rec["view_p"]
 	var view_p := base_p.with(lam).with_people(delta)
 	var rates := _rates3(defs, int(rec["season"]), tax)
+	var home: Dictionary = rec["home"]
 	var p_start: Dictionary = rec["p_start"]
 	var p_next: Dictionary = rec["p_next"]
 	var b_steps: Dictionary = rec["steps"]
@@ -551,7 +574,7 @@ static func _option_people(game: Game, c: Country, rec: Dictionary, run: Diction
 	var next_delta: Dictionary = {}
 	for key: Variant in keys:
 		var i := int(key)
-		var people := int(delta.get(i, p_start.get(i, state.people[i])))
+		var people := int(delta.get(i, p_start.get(i, state.people[i]))) + int(home.get(i, 0))
 		var settlement := view_p.main_use_at(i) == Economy.SETTLEMENTS
 		var change := People.rule_of(defs, people, People.room_i(game, view_p, i), settlement,
 			rates[mini(int(game.map.climate[i]), 2)], fed)
@@ -611,14 +634,25 @@ static func _option_people(game: Game, c: Country, rec: Dictionary, run: Diction
 	entry["levels"] = levels
 
 
+## The works whose country no longer holds the hex (a cession): the next works phase drops them as lost (Works.season), so
+## in every previewed season they put no piece and block no level change. Work -> true, the form of `gone`.
+static func _lost_works(game: Game) -> Dictionary:
+	var out: Dictionary = {}
+	for work: Work in game.state.works:
+		if not bool(Territory.at_home_check(game, work.tag, work.hex)["ok"]):
+			out[work] = true
+	return out
+
+
 ## The works that touch the country's land (a hex it owns, or one beside), ready within the window (and the season after, for
-## the people step that follows the works phase), as {i, pair, ready, work} in ready order (ties: work id).
-static func _standing(game: Game, c: Country, seasons: int) -> Array[Dictionary]:
+## the people step that follows the works phase), as {i, pair, ready, work} in ready order (ties: work id). The `lost` works
+## (_lost_works) are left out.
+static func _standing(game: Game, c: Country, seasons: int, lost: Dictionary) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var last := game.turn + seasons
 	for work: Work in game.state.works:
 		var i := game.map.index_of(work.hex)
-		if i < 0:
+		if i < 0 or lost.has(work):
 			continue
 		if not _touches(game, i, c.id):
 			continue

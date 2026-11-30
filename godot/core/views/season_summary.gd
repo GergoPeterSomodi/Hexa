@@ -335,17 +335,19 @@ static func _land(game: Game, tag: StringName, turn: int) -> Dictionary:
 
 
 ## "Under way: <label>, <place>: 1 of 8 seasons. Ready Spring 1482." for the works begun in an earlier season; "stopped
-## for the winter" (warn) when the season that ended halted it.
+## for the winter" (warn) when the winter halted it in the season that ended; "halted by war" (warn, no date) when its
+## land is occupied or besieged.
 static func _under_way(game: Game, tag: StringName, turn: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for work: Work in game.state.works:
 		if work.tag != tag or work.started_turn >= turn:
 			continue
 		var info := WorksView.at(game, work.hex, tag)
-		var halted := Works.halted(game, work, turn)
-		var middle := "stopped for the winter" if halted else str(info["progress"])
-		var line := _line("Under way: %s: %s. Ready %s." % [WorksView.line(game, work), middle, info["ready"]],
-			"warn" if halted else "plain", work.seasons)
+		var halt := Works.halt_reason(game, work, turn)
+		var middle := Works.halt_words(halt) if halt != &"" else str(info["progress"])
+		var when := "" if halt == Works.HALT_WAR else " Ready %s." % info["ready"]
+		var line := _line("Under way: %s: %s.%s" % [WorksView.line(game, work), middle, when],
+			"warn" if halt != &"" else "plain", work.seasons)
 		line["hex"] = work.hex
 		out.append(line)
 	return out

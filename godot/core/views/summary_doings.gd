@@ -36,7 +36,7 @@ static func of(game: Game, tag: StringName, turn: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for actor: StringName in order:
 		var t := groups[actor] as Dictionary
-		var line := _line(_sentence(game, actor, t), "plain", int(t["events"]))
+		var line := _line(_sentence(game, tag, actor, t), "plain", int(t["events"]))
 		line["hex"] = t["hex"]
 		out.append(line)
 	return out
@@ -73,7 +73,7 @@ static func _count(t: Dictionary, entry: Dictionary, kind: String) -> void:
 
 ## "Milan began 2 works, raised 1,000 men at Novara (7, 8) and set taxes to Low." Every part is named (Words.list
 ## with all of them shown).
-static func _sentence(game: Game, actor: StringName, t: Dictionary) -> String:
+static func _sentence(game: Game, viewer: StringName, actor: StringName, t: Dictionary) -> String:
 	var parts: Array[String] = []
 	if int(t["started"]) > 0:
 		parts.append("began %s" % Words.plural(int(t["started"]), "work", "works"))
@@ -82,7 +82,8 @@ static func _sentence(game: Game, actor: StringName, t: Dictionary) -> String:
 	if int(t["cancelled"]) > 0:
 		parts.append("cancelled %s" % Words.plural(int(t["cancelled"]), "work", "works"))
 	if int(t["raised"]) > 0:
-		parts.append("raised %s %s" % [Words.men(int(t["raised_men"])), Words.at(game, t["raised_hex"] as Vector2i)])
+		parts.append("raised %s %s" % [Words.men(int(t["raised_men"])),
+			Words.at_known(game, viewer, t["raised_hex"] as Vector2i)])
 	if int(t["disbanded"]) > 0:
 		parts.append("disbanded %s" % Words.men(int(t["disbanded_men"])))
 	if str(t["tax"]) != "":

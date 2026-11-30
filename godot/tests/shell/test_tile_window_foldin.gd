@@ -168,6 +168,21 @@ func test_a_work_halted_in_a_snow_winter_says_stopped_for_the_winter() -> void:
 		"the window says it stopped for the winter (season_ended refreshes it)")
 
 
+## A work whose land is occupied is halted by war, not by the winter, in the window's job line (#496).
+func test_a_work_halted_by_war_says_so_in_the_window() -> void:
+	var args := _buildable_for(&"GEN", [])
+	assert_false(args.is_empty(), "Genoa can start a build")
+	assert_true(bool(Session.act("build", args)["ok"]), "the build is accepted")
+	var hex: Vector2i = args["hex"]
+	var enemy := WarFixture.neighbour_of(Session.game, &"GEN")
+	WarFixture.at_war(Session.game, enemy, &"GEN")
+	Occupation.capture(Session.game, hex, enemy, &"walk", {})
+	Session.game.version += 1
+	_window.show_hex(hex)
+	await _settle()
+	assert_eq((_job().get_node("Progress") as Label).text, "halted by war")
+
+
 func test_cancel_asks_the_app_for_the_cancel_with_its_refund() -> void:
 	var args := _buildable_for(&"GEN", [])
 	assert_false(args.is_empty(), "Genoa can start a build")

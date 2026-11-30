@@ -143,7 +143,7 @@ static func _sight(game: Game, tag: StringName) -> Array[Dictionary]:
 		if a == null or not ArmyView.visible(game, tag, a) or a.tag == tag:
 			continue
 		var line := _line("%s of %s stands %s." % [Words.army_of(game, a.tag), Words.men(a.men()),
-			Words.at(game, a.hex)], "plain", 0)
+			Words.at_known(game, tag, a.hex)], "plain", 0)
 		line["hex"] = a.hex
 		line["action"] = [&"look_at", a.hex]
 		out.append(line)

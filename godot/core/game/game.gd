@@ -183,17 +183,23 @@ func watch() -> bool:
 	return true
 
 
-## Developer transfer of land (logged for the replay): Territory.transfer plus its action log record.
+## Developer transfer of land (logged for the replay): Territory.transfer plus its action log record. As at a peace, the
+## sieges it leaves without a war with the owner lift first (Sieges.end_for_transfer), and armies on land it closes to
+## them go home (Wars.send_armies_home).
 func dev_transfer(hexes: Array[Vector2i], to_id: int) -> int:
 	# M7 (5.4): the land that will change owner is released from any occupation first (one controllers_changed); a refused
 	# or no-op transfer releases nothing.
 	var moving: Array[Vector2i] = Occupation.changing_hexes.call(self, hexes, to_id)
 	if not moving.is_empty():
+		var heir: Country = Countries.by_id.call(self, to_id)
+		Sieges.end_for_transfer.call(self, moving, heir.tag if heir != null else &"")
 		Occupation.release.call(self, moving)  # the capitals follow once, after the transfer (below)
 		Occupation.flush.call(self)
 	# Called by reference: a typed call would make Game and Territory need each other to parse.
 	var changed: int = Territory.transfer.call(self, hexes, to_id)  # a capital it takes moves at once (Capitals.follow)
 	Capitals.follow.call(self)  # a capital the release freed moves now too, once
+	if changed > 0:
+		Wars.send_armies_home.call(self)  # by reference, as above
 	action_log.append({"turn": turn, "action": "dev_transfer", "args": Chronicle.plain({"hexes": hexes, "to_id": to_id})})
 	Sight.refresh.call(self)
 	if changed > 0:

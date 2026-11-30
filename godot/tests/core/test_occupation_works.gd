@@ -137,3 +137,50 @@ func test_a_work_under_siege_has_no_date() -> void:
 	g.wars.append(w)
 	assert_eq(Works.ready_turn(g, work), Works.NO_DATE)
 	assert_eq(Works.ready_words(g, work), "halted by war")
+
+
+## Clearing a fortress leaves no garrison behind (#499): its men go home to the hex's people in the works phase that takes
+## the piece off, and the soak's invariants hold after that season. The two passes of the issue: Milan's and Savoy's.
+func test_a_cleared_fortress_keeps_no_garrison() -> void:
+	for row: Array in [[Vector2i(11, 13), &"MLO"], [Vector2i(3, 7), &"SAV"]]:
+		var hex: Vector2i = row[0]
+		var tag: StringName = row[1]
+		var g := _fresh()
+		assert_true(bool(g.act("choose_country", {"tag": tag})["ok"]))
+		var i := g.map.index_of(hex)
+		var men := int(g.state.garrison[i])
+		assert_gt(men, 0, "%s: a garrisoned fortress" % str(hex))
+		var begun := g.act("clear", {"hex": hex, "tag": tag})
+		assert_true(bool(begun["ok"]), str(begun["reason"]))
+		var broken := PackedStringArray()
+		var returned := 0
+		for n: int in 24:
+			var before := Invariants.before(g)
+			assert_true(bool(Season.run(g)["ok"]))
+			for line: String in Invariants.check(g, before):
+				if line.begins_with("garrisons:") or line.begins_with("men:"):
+					broken.append(line)
+			if g.state.work_at(hex) == null:
+				returned = Countries.by_tag(g, tag).people_closed["flows"][People.FLOWS.find(&"returned")]
+				break
+		assert_eq(Occupation.fortress_level(g, hex), 0, "%s: the fortress is gone" % str(hex))
+		assert_eq(int(g.state.garrison[i]), 0, "%s: and its garrison with it" % str(hex))
+		assert_eq(returned, men, "%s: the men are the people's again" % str(hex))
+		assert_eq(broken, PackedStringArray(), "%s: the garrison and men invariants hold" % str(hex))
+
+
+## A save made before the fix, with men on a hex that is no fortress, still loads, and the next season gives them back.
+func test_a_save_with_a_garrison_on_no_fortress_loads() -> void:
+	var g := _fresh()
+	assert_true(bool(g.act("choose_country", {"tag": &"MLO"})["ok"]))
+	var hex := Vector2i(11, 13)
+	var i := g.map.index_of(hex)
+	var men := int(g.state.garrison[i])
+	g.improvement.put_piece(hex, ImproveRules.NONE, 0)  # the old clearing: the piece went, the garrison stayed
+	assert_eq(int(g.state.garrison[i]), men)
+	var restored := Snapshot.restore(bytes_to_var(var_to_bytes(Snapshot.of(g))), g.map, g.defs)
+	assert_eq(str(restored["problem"]), "", "the save loads")
+	var back: Game = restored["game"]
+	assert_eq(int(back.state.garrison[i]), men, "as it was saved")
+	assert_true(bool(Season.run(back)["ok"]))
+	assert_eq(int(back.state.garrison[i]), 0, "the sieges phase gives the men back")

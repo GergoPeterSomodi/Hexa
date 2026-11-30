@@ -358,10 +358,7 @@ static func end_war(game: Game, war: War, terms: StringName, actor: StringName) 
 	if not moved.is_empty():
 		Territory.transfer(game, moved, Countries.by_tag(game, winner).id)
 	Capitals.follow.call(game)  # after the release and the transfer: a capital freed or ceded moves once (4.4)
-	var later: Array[Dictionary] = []
-	_send_armies_home(game, later)
-	for event: Dictionary in later:
-		game.emit(event)
+	send_armies_home(game)
 	Occupation.flush(game)
 	Sight.refresh(game)
 
@@ -414,11 +411,12 @@ static func _occupied_between(game: Game, a: StringName, b: StringName) -> Array
 	return out
 
 
-## Every army that stands on land now closed to it (4.9): the two countries', and a third country's on land that changed hands
-## (issue #467). In army id order, each goes to its nearest own hex (hex distance, ties by index) where its companies fit the
-## stack limit, or home when there is none. Their halts and disbands are queued in `later`, so their events come after the
-## owners change.
-static func _send_armies_home(game: Game, later: Array[Dictionary]) -> void:
+## Every army that stands on land now closed to it, after a peace (4.9) or a developer transfer (#500): the two countries',
+## and a third country's on land that changed hands (issue #467). In army id order, each goes to its nearest own hex (hex
+## distance, ties by index) where its companies fit the stack limit, or home when there is none. Their halts and disbands
+## are emitted when all have gone; the caller moves the owners first.
+static func send_armies_home(game: Game) -> void:
+	var later: Array[Dictionary] = []
 	var limit := Military.stack_limit(game, &"")
 	var armies: Array[Army] = []
 	armies.assign(game.armies)  # a copy: a disband removes an army
@@ -431,6 +429,8 @@ static func _send_armies_home(game: Game, later: Array[Dictionary]) -> void:
 			_disband_home(game, army, later)
 		else:
 			_march_home(game, army, at, later)
+	for event: Dictionary in later:
+		game.emit(event)
 
 
 ## An army set down on hex `at`: its order cleared; a march or a storm halts with why peace, and that halt is queued.

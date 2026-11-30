@@ -381,8 +381,12 @@ Wars table and the truce read them.
 (`Occupation.setup`). In the `sieges` phase a fortress its owner holds (occupier 0), with no siege and no hostile army on it,
 regrows `garrison_regen_per_level x level` men up to full: `People.levy(..., why &"garrisoned")` on the hex, then on its ring
 hexes its owner holds and controls, in direction order, each up to `People.available` (M5). A fortress whose level falls
-(a clear work, a sack does not) gives its excess men back (`People.give_back`, flow `returned`). A captured fortress's
-garrison is lost (booked as garrison losses, 4.14) and an occupied fortress keeps none.
+(a clear work, a sack does not) gives its excess men back (`People.give_back`, flow `returned`) at once, in the works phase
+that takes the piece off (`Occupation.trim_garrison`), so no season ends with men above the full or on a hex that is no
+fortress; clearing a fortress is never refused for its garrison. The regrowth gives back any excess an older save holds.
+The economy preview counts these men as the hex's people from the season a work under way lands (a works card's "if it
+stood" figures do not count them). A captured fortress's garrison is lost (booked as
+garrison losses, 4.14) and an occupied fortress keeps none.
 
 **Areas** (`Occupation.area_of(game, hex)`, the derived `WarCache`). For each fortress in hex index order, a walk over its
 owner's land (`owner` equal to the fortress's owner), never across a crest edge without a pass (M6's `StepCosts` BLOCKED by
@@ -1366,7 +1370,8 @@ func emit(event: Dictionary) -> void      # M6's, plus: Sight.SIGHTED kinds get 
 	# owners_changed calls war_cache.forget_areas() and forget_control(); controllers_changed calls war_cache.forget_control(),
 	# supplies.forget and sight.forget_land for tag and others; hex_changed of a hex whose fortress level changed calls
 	# war_cache.forget_areas()
-# new_scenario: after People.setup: Occupation.setup (garrisons full). dev_transfer: Occupation.release(hexes) first.
+# new_scenario: after People.setup: Occupation.setup (garrisons full). dev_transfer: Occupation.release(hexes) first, and
+# after the owners moved Wars.send_armies_home, as a peace (armies leave land now closed to them).
 # digest(): M6's string + "|" + Wars.digest(game) + "|" + Battles.digest(game) + "|" + Sieges.digest(game)
 
 # core/game/actions.gd  (M3 to M6, edit)

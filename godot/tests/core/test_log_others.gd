@@ -6,6 +6,7 @@ extends GutTest
 const MAP_PATH := "res://data/maps/north_italy.tres"
 const DEFS_PATH := "res://data/defs/game_defs.tres"
 const SAVONA := Vector2i(7, 12)
+const GENOA := Vector2i(8, 13)
 
 var _g: Game
 
@@ -154,3 +155,141 @@ func test_a_capture_between_others_names_only_the_hexes_the_viewer_discovered() 
 	var alone := _g.chronicle.entries[_g.chronicle.entries.size() - 1]
 	assert_true(LogLines.line_of(_g, alone, &"GEN").is_empty(), "P: no discovered hex, no line")
 	assert_true(LogLines.filters_of(_g, alone, &"GEN").is_empty(), "and no filter")
+
+
+# ----- #504: another country's work names its place only as far as the viewer knows it ---------------------------------
+
+
+## The line of another's finished vineyard on `hex`, told to Genoa by its knowing the actor (an entry with no land flag and
+## no witness list, as an old save holds), so Genoa may read it of a hex it has not discovered.
+func _others_work_text(who: StringName, hex: Vector2i) -> String:
+	var w := _work(Works.BUILD, ImproveRules.VINEYARD, 1, hex, 4, who)
+	var entry := {"kind": "work_finished", "tag": String(who), "hex": hex, "work": w.to_dict(), "turn": _g.turn}
+	return str(LogLines.line_of(_g, entry, &"GEN").get("text", ""))
+
+
+func test_others_work_on_a_named_town_names_it() -> void:
+	var other := _known()
+	var who := LogLines.short_name(_g, other)
+	var genoa := Vector2i(8, 13)
+	assert_eq(_others_work_text(other, genoa), "%s finished a vineyard at Genoa (8, 13)." % who)
+	assert_eq(_others_work_text(other, SAVONA), "%s finished a vineyard at (7, 12) near Savona." % who)
+
+
+## No new fact (#504): on an undiscovered hex (its own town unknown, or a known town near it), and beside a town the
+## viewer has not discovered, only the coordinates.
+func test_others_work_tells_no_name_the_viewer_has_not_discovered() -> void:
+	FogFixture.thin(_g, &"GEN", 0)
+	var other := _known()
+	var who := LogLines.short_name(_g, other)
+	var unseen_town := Vector2i(-1, -1)
+	var beside := Vector2i(-1, -1)  # a discovered hex whose nearest named place is undiscovered
+	for place: Dictionary in _g.map.places:
+		var at: Vector2i = place.get("hex", Vector2i(-1, -1))
+		if Improve.entry_name(_g, place) == "" or Knowledge.discovered(_g, &"GEN", at):
+			continue
+		if unseen_town.x < 0:
+			unseen_town = at
+		for d: int in 6:
+			var n := ImproveRules.neighbour(at, d)
+			if beside.x < 0 and _g.map.is_land(n) and Knowledge.discovered(_g, &"GEN", n) \
+					and Words.at(_g, n).ends_with(" near " + Improve.entry_name(_g, place)):
+				beside = n
+	var unseen_beside := Vector2i(-1, -1)  # an undiscovered hex whose nearest named place is discovered
+	for i: int in _g.map.hex_count():
+		var hex := _g.map.hex_of(i)
+		if unseen_beside.x >= 0 or not _g.map.is_land(hex) or Knowledge.discovered(_g, &"GEN", hex):
+			continue
+		for place: Dictionary in _g.map.places:
+			var name := Improve.entry_name(_g, place)
+			if name != "" and Knowledge.discovered(_g, &"GEN", place.get("hex", Vector2i(-1, -1)) as Vector2i) 					and Words.at(_g, hex).ends_with(" near " + name):
+				unseen_beside = hex
+	assert_ne(unseen_beside, Vector2i(-1, -1), "an undiscovered hex near a town Genoa knows")
+	assert_ne(unseen_town, Vector2i(-1, -1), "a named town Genoa has not discovered")
+	assert_ne(beside, Vector2i(-1, -1), "a discovered hex beside such a town")
+	assert_eq(_others_work_text(other, unseen_town), "%s finished a vineyard at (%d, %d)." % [who, unseen_town.x,
+		unseen_town.y])
+	assert_eq(_others_work_text(other, beside), "%s finished a vineyard at (%d, %d)." % [who, beside.x, beside.y])
+	assert_eq(_others_work_text(other, unseen_beside), "%s finished a vineyard at (%d, %d)." % [who, unseen_beside.x,
+		unseen_beside.y])
+
+
+## An undiscovered named town with a discovered land hex beside it whose line would say "near" it, under thin fog:
+## [that hex, the town's name].
+func _beside_an_unseen_town() -> Array:
+	FogFixture.thin(_g, &"GEN", 0)
+	for place: Dictionary in _g.map.places:
+		var at: Vector2i = place.get("hex", Vector2i(-1, -1))
+		var name := Improve.entry_name(_g, place)
+		if name == "" or Knowledge.discovered(_g, &"GEN", at):
+			continue
+		for d: int in 6:
+			var n := ImproveRules.neighbour(at, d)
+			if _g.map.is_land(n) and Knowledge.discovered(_g, &"GEN", n) and Words.at(_g, n).ends_with(" near " + name):
+				return [n, name]
+	return [Vector2i(-1, -1), ""]
+
+
+## The text Genoa reads of a hand-made entry of `kind` on `hex` (as the chronicle stores it).
+func _read(kind: String, who: StringName, hex: Vector2i, extra: Dictionary = {}) -> String:
+	var entry := {"kind": kind, "tag": String(who), "hex": hex, "turn": _g.turn, "witnesses": ["GEN", String(who)]}
+	entry.merge(extra, true)
+	return str(LogLines.line_of(_g, entry, &"GEN").get("text", ""))
+
+
+func test_foreign_army_lines_name_no_undiscovered_town() -> void:
+	var found := _beside_an_unseen_town()
+	var hex: Vector2i = found[0]
+	assert_ne(hex, Vector2i(-1, -1))
+	var other := _known()
+	var coords := "at (%d, %d)" % [hex.x, hex.y]
+	var texts: Array[String] = [
+		_read("army_raised", other, hex, {"count": 1, "men": 500}),
+		_read("army_disbanded", other, hex, {"men": 500}),
+		_read("army_starved", other, hex, {"why": "out_of_supply", "lost": 10}),
+		_read("unit_lost", other, hex, {"why": "starved"}),
+	]
+	var told := 0
+	for text: String in texts:
+		told += 1 if text.contains(coords) and not text.contains(str(found[1])) else 0
+	assert_eq(told, 4, str(texts))
+
+
+func test_land_war_and_capital_lines_name_no_undiscovered_town() -> void:
+	var found := _beside_an_unseen_town()
+	var hex: Vector2i = found[0]
+	var other := _known()
+	var coords := "(%d, %d)" % [hex.x, hex.y]
+	var land := {"land": true}
+	var texts: Array[String] = [
+		_read("owners_changed", other, hex, {"hexes": [hex], "others": [], "land": true}),
+		_read("owners_changed", &"GEN", hex, {"hexes": [hex, GENOA], "others": [String(other)], "barracks": [hex],
+			"land": true}),
+		_read("district_captured", other, hex, land.merged({"by": "walk", "others": []})),
+		_read("district_captured", &"GEN", hex, land.merged({"by": "walk", "others": [String(other)]})),
+		_read("capital_moved", &"GEN", hex, {"from": hex, "by": ""}),
+	]
+	var told := 0
+	for text: String in texts:
+		told += 1 if text.contains(coords) and not text.contains(str(found[1])) else 0
+	assert_eq(told, texts.size(), str(texts))
+
+
+## The season report's "What befell" raise and the foreign army in sight tell no such name either.
+func test_the_report_names_no_undiscovered_town_for_others() -> void:
+	var found := _beside_an_unseen_town()
+	var hex: Vector2i = found[0]
+	var other := _known()
+	_g.emit({"kind": "army_raised", "tag": other, "hex": hex, "army": 1, "units": [], "kind_id": 0, "count": 1,
+		"men": 500, "ducats": 0, "goods": {}, "name": "Army", "witnesses": ["GEN", String(other)]})
+	ArmyFixture.army(_g, other, hex, 0, 1)
+	var turn := _g.turn
+	assert_true(bool(Season.run(_g)["ok"]))
+	var lines := SummaryDoings.of(_g, &"GEN", turn)
+	lines.append_array(SummaryArmies.of(_g, &"GEN", turn)["sight"] as Array[Dictionary])
+	var told: Array[String] = []
+	for line: Dictionary in lines:
+		var text := str(line["text"])
+		if text.contains("at (%d, %d)" % [hex.x, hex.y]) and not text.contains(str(found[1])):
+			told.append(text)
+	assert_eq(told.size(), 2, str(lines.map(func(l: Dictionary) -> String: return l["text"])))

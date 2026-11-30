@@ -368,7 +368,10 @@ static func _build_districts(game: Game, tag: StringName) -> Dictionary:
 		var work := WorksView.at(game, hex, game.player)
 		var what := _piece_words_at(game, i)
 		if not work.is_empty():
-			what += " · under way: %s, ready %s" % [work_words(game, game.state.work_at(hex)), work["ready"]]
+			var when := str(work["ready"])
+			if when != Works.WAR_WORDS:
+				when = "ready " + when
+			what += " · under way: %s, %s" % [work_words(game, game.state.work_at(hex)), when]
 		rows.append({
 			"id": i, "hex": hex, "place": Words.place(game, hex), "what": what, "work": work,
 			"gives": gives_words(game, made, due), "season": seasons[0], "year": year, "upkeep": -cost, "seasons": seasons,

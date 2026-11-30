@@ -416,13 +416,13 @@ static func food_text_of(game: Game, hex: Vector2i) -> String:
 
 
 ## The hover card's Work line: "vineyard, first stage: 1 of 4 seasons, ready Spring 1481" (": stopped for the winter,
-## ready Autumn 1481" when halted this season); "" when no work stands on `hex`.
+## ready Autumn 1481" when the winter halts it this season, ": halted by war" when war does); "" when no work stands on
+## `hex`.
 static func work_text(game: Game, hex: Vector2i) -> String:
 	var work := WorksView.at(game, hex, game.player)
 	if work.is_empty():
 		return ""
-	var middle := "stopped for the winter" if bool(work["halted"]) else str(work["progress"])
-	return "%s: %s, ready %s" % [work["label"], middle, work["ready"]]
+	return "%s: %s" % [work["label"], WorksView.state_words(work)]
 
 
 ## The hover card's Gives line for an owned land hex (spec 6.10): the district's good with the season it peaks in

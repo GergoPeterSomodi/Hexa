@@ -244,7 +244,7 @@ static func _district(game: Game, entry: Dictionary, viewer: StringName, mine_no
 	var old := others[0] if not others.is_empty() else &""
 	var gained := tag == viewer
 	var lost := not gained and others.has(viewer)
-	var place := Words.place(game, hex)
+	var place := Words.place_known(game, viewer, hex)
 	if by == "siege" and str(entry.get("name", "")) != "":
 		place = _named(entry, hex)
 	if by == "siege":
@@ -311,15 +311,18 @@ static func capital_line(game: Game, entry: Dictionary, mine: bool) -> Dictionar
 	var to: Vector2i = entry.get("hex", WorksView.NO_HEX) if entry.get("hex") is Vector2i else WorksView.NO_HEX
 	var from: Vector2i = entry.get("from", WorksView.NO_HEX) if entry.get("from") is Vector2i else WorksView.NO_HEX
 	var by := StringName(str(entry.get("by", "")))
+	var owner := StringName(str(entry.get("tag", "")))  # the viewer of this line
 	var text := ""
 	if to == WorksView.NO_HEX:
 		text = "You hold no settlement: you have no capital."
 	elif from == WorksView.NO_HEX:
-		text = "Your capital is now %s." % Words.place(game, to)
+		text = "Your capital is now %s." % Words.place_known(game, owner, to)
 	elif by != &"":
-		text = "Your capital moved to %s: %s is held by %s." % [Words.place(game, to), Words.place(game, from), _real(game, by)]
+		text = "Your capital moved to %s: %s is held by %s." % [Words.place_known(game, owner, to),
+			Words.place_known(game, owner, from), _real(game, by)]
 	else:
-		text = "Your capital moved to %s: %s is no longer yours." % [Words.place(game, to), Words.place(game, from)]
+		text = "Your capital moved to %s: %s is no longer yours." % [Words.place_known(game, owner, to),
+			Words.place_known(game, owner, from)]
 	return _line("Capital", "bad", text, to, true, "Capital moved")
 
 

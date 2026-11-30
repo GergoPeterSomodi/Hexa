@@ -285,6 +285,9 @@ func test_an_unknown_country_at_war_with_the_player_is_named() -> void:
 		"killed": {String(stranger): 120, "GEN": 410}, "wounded": {}}))
 	assert_eq(battle["text"], "Battle of Alessandria, 1480: you lost in 4 days. You lost 410 men, %s 120."
 		% Words.country_the(_g, stranger), "the opponent is named by its real name in the player's battle")
+	var lost_at := _g.map.index_of(HEX_B)  # its owner had discovered it (#504: a name is told of discovered land only)
+	var genoa := Countries.by_tag(_g, &"GEN")
+	genoa.explored[lost_at >> 3] = genoa.explored[lost_at >> 3] | (1 << (lost_at & 7))
 	var taken := _line("district_captured", {"tag": stranger, "hex": HEX_B, "others": [&"GEN"], "owner": &"GEN",
 		"by": "walk", "witnesses": _living()})
 	assert_eq(taken["text"], "Lost: %s to %s." % [Words.place(_g, HEX_B), Words.country_the(_g, stranger)],

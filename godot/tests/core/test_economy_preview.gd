@@ -543,3 +543,51 @@ func test_an_army_on_foreign_land_forages_the_foreign_people_not_ours() -> void:
 	assert_true(foreign != ArmyFixture.NO_HEX, "a land hex another country holds")
 	ArmyFixture.army(g, ArmyFixture.TAG, foreign, 0, 2)
 	_check_armed_against_play(g, 6, {}, "foreign")
+
+
+## A work whose hex was ceded (#493): the next works phase drops it as lost, so no country's preview counts its piece or
+## its upkeep.
+func test_a_work_on_a_ceded_hex_is_left_out_as_play_drops_it() -> void:
+	var g := EconomyFixture.game(&"GEN", true)
+	var hex := EconomyFixture.VINEYARD_HEX
+	assert_true(bool(g.act("build", {"hex": hex, "family": VINEYARD, "tag": &"GEN"})["ok"]))
+	var winner := Countries.by_tag(g, Knowledge.known(g, &"GEN")[0])
+	assert_eq(g.dev_transfer([hex] as Array[Vector2i], winner.id), 1, "the hex is ceded")
+	_check_against_play(g, 8, "ceded")
+	assert_null(g.state.work_at(hex), "play dropped the work as lost")
+
+
+## The lost work blocks no level change either (#493): the village that fills its room grows in the preview when it does in
+## play, with the loser's work still listed on it.
+func test_a_lost_work_blocks_no_level_change_in_the_preview() -> void:
+	var village := Vector2i(6, 11)
+	var g := PeopleFixture.genoa(PeopleFixture.always_fed(EconomyFixture.committed()))
+	PeopleFixture.play(g, 27)
+	var loser := Territory.owner_tag(g, village)
+	g.dev_money(loser, 5000)
+	var begun := g.act("upgrade", {"hex": village, "tag": loser})
+	assert_true(bool(begun["ok"]), str(begun["reason"]))
+	var winner := &"GEN" if loser != &"GEN" else Knowledge.known(g, &"GEN")[0]
+	assert_eq(g.dev_transfer([village] as Array[Vector2i], Countries.by_tag(g, winner).id), 1, "the village is ceded")
+	var score := _check_people_against_play(g, 8, "ceded village")
+	assert_gt(score % 1000, 0, "a level change happened in the window")
+
+
+## A clearing that takes a fortress off sends its garrison home in the season it lands (#499): the preview counts those men
+## from then on, in the plain run and in a run that steps the fortress hex itself.
+func test_a_cleared_fortress_gives_its_garrison_back_in_the_preview_as_in_play() -> void:
+	var fort := Vector2i(11, 13)
+	var g := EconomyFixture.game(&"GEN", false, true, EconomyFixture.SEED, false)
+	var i := g.map.index_of(fort)
+	var men := int(g.state.garrison[i])
+	assert_gt(men, 0, "a garrisoned fortress")
+	var begun := g.act("clear", {"hex": fort, "tag": &"MLO"})
+	assert_true(bool(begun["ok"]), str(begun["reason"]))
+	var plain: Array = EconomyPreview.with(g, &"MLO", {}, 8)["seasons"]
+	var here := Vector2i(int(g.state.main_use[i]), int(g.state.level[i]))
+	var stepped: Array = EconomyPreview.with(g, &"MLO", {"hexes": {i: here}}, 8)["seasons"]
+	var first := g.state.work_at(fort).seasons_left - 1
+	assert_eq(int((stepped[first] as Dictionary)["people"]), int((plain[first] as Dictionary)["people"]),
+		"the run that steps the hex counts the returned men too")
+	_check_people_against_play(g, 8, "cleared fortress")
+	assert_eq(int(g.state.garrison[i]), 0, "the work landed in the window")

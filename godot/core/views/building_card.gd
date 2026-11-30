@@ -17,7 +17,6 @@ const HEAD_YEAR := "Each year it would"
 const HEAD_BUILT_YEAR := "Each year it makes"
 const HEAD_COST := "To build"
 const BUILT_TEXT := "It stands here."
-const SEASONS_A_YEAR := 4
 
 
 ## {title, kind, sections, verdict {ok, text, tone}}; {} for a hex the viewer may not see here, or a hex with nothing to show.
@@ -94,10 +93,7 @@ static func _barracks(game: Game, tag: StringName, hex: Vector2i) -> Dictionary:
 
 ## "Being built: 1 of 4 seasons, ready Spring 1481.", with "stopped for the winter" or "halted by war" while halted.
 static func _being_built(work: Dictionary) -> String:
-	var ready := str(work["ready"])
-	if ready == "halted by war":
-		return "Being built: halted by war."
-	return "Being built: %s, ready %s." % ["stopped for the winter" if bool(work["halted"]) else str(work["progress"]), ready]
+	return "Being built: %s." % WorksView.state_words(work)
 
 
 ## The card of a standing piece: what it makes and its upkeep (the clearing card, turned round), no cost.
@@ -175,7 +171,7 @@ static func _year_lines(game: Game, preview: Dictionary, built: bool) -> Array:
 	if built:
 		gain = -gain
 	out.append(["Profit a year", _tone(gain), Words.signed_ducats(gain)])
-	var upkeep := int(lands["upkeep"]) * SEASONS_A_YEAR
+	var upkeep := int(lands["upkeep"])  # already a year's sum (ImprovePreview)
 	if built:
 		upkeep = -upkeep
 	out.append(["Upkeep a year", _tone(-upkeep), Words.signed_ducats(-upkeep)])

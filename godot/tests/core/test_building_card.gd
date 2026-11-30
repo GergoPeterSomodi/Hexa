@@ -105,3 +105,25 @@ func test_standing_piece_has_what_it_makes_and_no_cost() -> void:
 	var verdict: Dictionary = card["verdict"]
 	assert_eq(verdict["ok"], true)
 	assert_eq(verdict["tone"], &"good")
+
+
+## The upkeep of a card is the year's sum once (#495): the first stage of a vineyard costs 1 ducat a season, 4 a year, on
+## the offer card and on the standing piece's card.
+func test_the_upkeep_is_shown_once_a_year() -> void:
+	var g := _game()
+	var hex := EconomyFixture.VINEYARD_HEX
+	var offer := BuildingCard.of(g, GEN, hex, _vineyard_option())
+	assert_eq(_upkeep(offer, "Each year it would"), Words.signed_ducats(-4))
+	assert_true(bool(g.act("build", {"hex": hex, "family": ImproveRules.VINEYARD, "tag": GEN})["ok"]))
+	for n: int in 12:
+		if not Improve.piece_at(g, hex).is_empty():
+			break
+		assert_true(bool(Season.run(g)["ok"]))
+	assert_eq(_upkeep(BuildingCard.of(g, GEN, hex, {}), "Each year it makes"), Words.signed_ducats(-4))
+
+
+func _upkeep(card: Dictionary, head: String) -> String:
+	for line: Variant in _lines(card, head):
+		if str((line as Array)[0]) == "Upkeep a year":
+			return str((line as Array)[2])
+	return ""

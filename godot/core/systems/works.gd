@@ -15,6 +15,11 @@ const BARRACKS := &"barracks"
 const HORIZON := 1024
 ## ready_turn's answer when occupation or a siege halts the work now: no date can be given (the halt may end, or not).
 const NO_DATE := -1
+## Why a season halts a work (halt_reason).
+const HALT_WAR := &"war"
+const HALT_WINTER := &"winter"
+## The words of a work halted by war: said where its date would stand, and as its halt (halt_words).
+const WAR_WORDS := "halted by war"
 
 
 # ----- the checks ------------------------------------------------------------------------------------------------
@@ -63,7 +68,7 @@ static func _begin_check(game: Game, action: StringName, hex: Vector2i, tag: Str
 	var under_way := game.state.work_at(hex)
 	if under_way != null:
 		var when := ready_words(game, under_way)
-		if when != "halted by war":
+		if when != WAR_WORDS:
 			when = "ready " + when
 		return _refusal("a work is under way here: %s, %s" % [_label(under_way), when])
 	var held := _occupation_clash(game, hex)
@@ -240,6 +245,7 @@ static func season(game: Game) -> void:
 		var put := _put_piece(game, work)
 		gone[work] = true
 		if bool(put["ok"]):
+			Occupation.trim_garrison(game, work.hex)  # a clearing that took a fortress off: its men go home (#499)
 			game.emit({"kind": "work_finished", "tag": work.tag, "hex": work.hex, "work": work.to_dict()})
 		else:
 			_cancelled(game, work, &"blocked", str(put["reason"]), 0)
@@ -343,15 +349,28 @@ static func in_use(game: Game, tag: StringName) -> int:
 	return n
 
 
-## The winter rule: the season `turn` is Winter, the hex's climate is snow, and the rule is on; M7 (5.3): a work on
-## occupied or besieged land halts too.
+## Whether the season `turn` halts the work (halt_reason).
 static func halted(game: Game, work: Work, turn: int) -> bool:
+	return halt_reason(game, work, turn) != &""
+
+
+## Why the season `turn` halts the work, "" when it does not. HALT_WAR: its land is occupied or besieged now (M7 5.3),
+## whatever the season. Else HALT_WINTER, the winter rule: the season `turn` is Winter, the hex's climate is snow, and
+## the rule is on.
+static func halt_reason(game: Game, work: Work, turn: int) -> StringName:
 	if Occupation.is_occupied(game, work.hex) or Occupation.besieged(game, work.hex):
-		return true
+		return HALT_WAR
 	if game.defs == null or not game.defs.works_halt_in_snow_winter or not Calendar.is_winter(turn):
-		return false
+		return &""
 	var i := game.map.index_of(work.hex)
-	return i >= 0 and int(game.map.climate[i]) == 0
+	return HALT_WINTER if i >= 0 and int(game.map.climate[i]) == 0 else &""
+
+
+## "halted by war", "stopped for the winter", or "" for no reason.
+static func halt_words(reason: StringName) -> String:
+	if reason == HALT_WAR:
+		return WAR_WORDS
+	return "stopped for the winter" if reason == HALT_WINTER else ""
 
 
 ## "" or the words of the first pair rule the target (family, level_value) breaks against a work under way within two
@@ -437,10 +456,10 @@ static func ready_turn(game: Game, work: Work) -> int:
 	return t
 
 
-## "Spring 1481", or "halted by war" when the work has no date (ready_turn is NO_DATE).
+## "Spring 1481", or WAR_WORDS when the work has no date (ready_turn is NO_DATE).
 static func ready_words(game: Game, work: Work) -> String:
 	var ready := ready_turn(game, work)
-	return "halted by war" if ready == NO_DATE else Calendar.date_text(ready, game.start_year)
+	return WAR_WORDS if ready == NO_DATE else Calendar.date_text(ready, game.start_year)
 
 
 # ----- words -----------------------------------------------------------------------------------------------------

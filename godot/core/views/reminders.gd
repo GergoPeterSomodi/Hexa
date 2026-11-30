@@ -476,14 +476,14 @@ static func _country(game: Game, tag: StringName) -> Country:
 
 
 ## {} when it does not apply: the current season is Autumn and some work of `tag` stands on a hex that the coming winter
-## stops (snow climate, the rule on in the definitions).
+## stops (snow climate, the rule on in the definitions). A work that war halts is not the winter's: it is left out.
 static func winter_halt(game: Game, tag: StringName) -> Dictionary:
 	if game == null or game.state == null or Calendar.season_of(game.turn) != Calendar.AUTUMN:
 		return {}
 	var items: Array[String] = []
 	var first := WorksView.NO_HEX
 	for work: Work in game.state.works:
-		if work.tag != tag or not Works.halted(game, work, game.turn + 1):
+		if work.tag != tag or Works.halt_reason(game, work, game.turn + 1) != Works.HALT_WINTER:
 			continue
 		if items.is_empty():
 			first = work.hex

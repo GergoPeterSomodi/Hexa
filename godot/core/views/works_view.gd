@@ -44,8 +44,9 @@ static func headline(game: Game, work: Work, verb: String, lead: String) -> Stri
 
 
 ## The work on `hex` as {label, action, tag, progress ("1 of 4 seasons"), ready ("Spring 1481"), ready_turn, halted
-## (halted in the current season), started_turn, family}; {} when none or when the viewer is not told of it (`told`). The
-## progress counts the season under way. The viewer "" (the default) sees all.
+## (halted in the current season), halt (why: Works.halt_reason, "" when not halted), started_turn, family}; {} when none
+## or when the viewer is not told of it (`told`). The progress counts the season under way. The viewer "" (the default)
+## sees all.
 static func at(game: Game, hex: Vector2i, viewer: StringName = &"") -> Dictionary:
 	if game == null or game.state == null:
 		return {}
@@ -122,8 +123,19 @@ static func last_begun(game: Game, tag: StringName) -> Vector2i:
 	return NO_HEX if best == null else best.hex
 
 
+## What a work's line says after its label, from an entry of `at`: "1 of 4 seasons, ready Spring 1481", "stopped for the
+## winter, ready Winter 1481", or "halted by war" alone (a work halted by war has no date).
+static func state_words(entry: Dictionary) -> String:
+	var halt := StringName(str(entry.get("halt", "")))
+	if halt == Works.HALT_WAR:
+		return Works.halt_words(halt)
+	var middle := Works.halt_words(halt) if halt != &"" else str(entry.get("progress", ""))
+	return "%s, ready %s" % [middle, str(entry.get("ready", ""))]
+
+
 static func _entry(game: Game, work: Work) -> Dictionary:
 	var ready := Works.ready_turn(game, work)
+	var halt := Works.halt_reason(game, work, game.turn)
 	var done := clampi(work.seasons - work.seasons_left + 1, 1, maxi(work.seasons, 1))
 	return {
 		"label": label(game, work),
@@ -132,7 +144,8 @@ static func _entry(game: Game, work: Work) -> Dictionary:
 		"progress": "%d of %s" % [done, Words.seasons(work.seasons)],
 		"ready": Works.ready_words(game, work),
 		"ready_turn": ready,
-		"halted": Works.halted(game, work, game.turn),
+		"halted": halt != &"",
+		"halt": halt,
 		"started_turn": work.started_turn,
 		"family": work.family,
 	}

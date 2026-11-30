@@ -272,11 +272,25 @@ static func end_between(game: Game, a: StringName, b: StringName) -> void:
 		var pair := (s.besieger == a and owner == b) or (s.besieger == b and owner == a)
 		if not pair:
 			continue
-		game.sieges.erase(s)
-		var others: Array[StringName] = [owner]
-		game.emit({"kind": SIEGE_LIFTED, "hex": s.hex, "tag": s.besieger, "others": others, "why": &"peace",
-			"name": s.name, "progress": s.progress, "need": Occupation.siege_need(game, s.hex), "seasons": s.seasons})
+		_lift_by_peace(game, s, owner)
 	Occupation.flush(game)
+
+
+## A developer transfer of `hexes` to `owner` (&"": the land is freed), before the owners move (#500): a siege of one of
+## them lifts as at a peace when its besieger is that owner or is not at war with it, which a save must hold (_row_problem).
+static func end_for_transfer(game: Game, hexes: Array[Vector2i], owner: StringName) -> void:
+	for s: Siege in game.sieges.duplicate():
+		if not hexes.has(s.hex) or (s.besieger != owner and Wars.at_war(game, s.besieger, owner)):
+			continue
+		_lift_by_peace(game, s, _tag_of_owner(game, s.hex))
+
+
+## Removes a siege with why peace, telling `owner`, the hex's owner now.
+static func _lift_by_peace(game: Game, s: Siege, owner: StringName) -> void:
+	game.sieges.erase(s)
+	var others: Array[StringName] = [owner]
+	game.emit({"kind": SIEGE_LIFTED, "hex": s.hex, "tag": s.besieger, "others": others, "why": &"peace",
+		"name": s.name, "progress": s.progress, "need": Occupation.siege_need(game, s.hex), "seasons": s.seasons})
 
 
 static func _emit_progress(game: Game, s: Siege, holder: StringName, rate: int, hunger: int, need: int) -> void:

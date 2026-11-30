@@ -332,7 +332,9 @@ func test_a_goal_walled_off_by_land_is_no_way() -> void:
 func test_an_army_on_land_closed_to_it_marches_out() -> void:
 	var a := _sav(TURIN)
 	var hexes: Array[Vector2i] = [TURIN]
-	assert_eq(_g.dev_transfer(hexes, ArmyFixture.id_of(_g, ArmyFixture.TAG)), 1, "its own hex passes to another country")
+	assert_eq(Territory.transfer(_g, hexes, ArmyFixture.id_of(_g, ArmyFixture.TAG)), 1, "its own hex passes to another country")
+	_g.version += 1  # a state edit that leaves the army there (dev_transfer sends it home, #500)
+	Sight.refresh(_g)
 	assert_false(Movement.open_to(_g, SAV, TURIN), "its hex is no longer open to it")
 	var verdict := Movement.march_check(_g, {"army": a.id, "tag": SAV, "goal": VERCELLI})
 	assert_true(bool(verdict.ok), "it still marches out to its neighbour")
