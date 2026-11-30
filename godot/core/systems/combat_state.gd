@@ -1,17 +1,14 @@
 @warning_ignore_start("integer_division")
 ## The working state of one battle while Combat fights it (docs/architecture/m7-build-spec.md 4.6 and 5.3): the fighters, each
-## side's three lanes, what has held or broken, the day's dawn and losses, the orders given and the end. CombatInput builds
-## it, CombatOrders, CombatHit and CombatDay work on it, and Combat returns the frames; it is never saved (the record
-## keeps the frames and the orders). Fighters are
-## dictionaries read and written with brackets, so a morale is never a dotted field. Pure: no engine calls.
+## side's lanes (3, 5 or 7, the input's width: battle-board-build-spec.md 1.5), what has held or broken, the day's dawn and
+## losses, the orders given and the end. CombatInput builds it, CombatOrders, CombatHit and CombatDay work on it, and Combat
+## returns the frames; it is never saved (the record keeps the frames and the orders). Fighters are dictionaries read and
+## written with brackets, so a morale is never a dotted field. Pure: no engine calls.
 class_name CombatState
 extends RefCounted
 
 const EMPTY := -2
 const GARRISON := -1
-const CENTRE := 1
-const LANE_COUNT := 3
-const FILL_ORDER: PackedInt32Array = [1, 0, 2]
 const ATTACKER := 0
 const DEFENDER := 1
 const NARROW_LANE := 2
@@ -36,9 +33,13 @@ var can_retreat: Array = [false, false]
 var fighters: Array[Dictionary] = []
 ## fighter key -> its position in fighters.
 var index: Dictionary = {}
-## Per side: an Array of 3 keys (EMPTY, GARRISON or a unit id).
+## The lanes of each side's front (W1): odd, and fixed for the battle. Set by open_front alone.
+var width := WarDef.MIN_WIDTH
+## The lanes from the centre out (order_of): the order they fill in and a shot looks for its target. Set by open_front.
+var lane_order: PackedInt32Array = PackedInt32Array()
+## Per side: an Array of `width` keys (EMPTY, GARRISON or a unit id).
 var lanes: Array = []
-## Per side: an Array of 3 flags, 1 once a company has stood in that lane.
+## Per side: an Array of `width` flags, 1 once a company has stood in that lane.
 var held: Array = []
 ## Per side: the open lanes broken at the last dawn.
 var broken: Array = []
@@ -76,6 +77,39 @@ var tracing := false
 ## Traced only: one entry a hit (CombatHit.hit), and one entry a day, the moment after the deploy (CombatDay.dawn_shot).
 var hits_traced: Array[Dictionary] = []
 var dawns_traced: Array[Dictionary] = []
+
+
+## The order the lanes of a front fill in from the centre out: the centre, then left and right of it, nearer first.
+static func order_of(lanes_wide: int) -> PackedInt32Array:
+	var middle := lanes_wide / 2
+	var out := PackedInt32Array([middle])
+	for step: int in range(1, middle + 1):
+		out.append(middle - step)
+		out.append(middle + step)
+	return out
+
+
+## Makes both sides' front of `lanes_wide` lanes, empty, with nothing held or broken. Before the first day only.
+func open_front(lanes_wide: int) -> void:
+	width = lanes_wide
+	lane_order = order_of(lanes_wide)
+	lanes = [[], []]
+	held = [[], []]
+	broken = [[], []]
+	for side: int in 2:
+		for lane: int in lanes_wide:
+			(lanes[side] as Array).append(EMPTY)
+			(held[side] as Array).append(0)
+
+
+## The centre lane.
+func centre() -> int:
+	return width / 2
+
+
+## The lanes from the centre out.
+func order() -> PackedInt32Array:
+	return lane_order
 
 
 ## No day is left to fight: the battle has ended, or its last day is fought.
@@ -159,7 +193,7 @@ func has_men(side: int) -> bool:
 func front_morale(side: int) -> int:
 	var men_total: int = 0
 	var weighted: int = 0
-	for lane: int in LANE_COUNT:
+	for lane: int in width:
 		var key: int = int((lanes[side] as Array)[lane])
 		if key == EMPTY or not index.has(key):
 			continue

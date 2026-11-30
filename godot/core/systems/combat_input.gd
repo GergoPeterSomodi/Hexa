@@ -1,7 +1,8 @@
+@warning_ignore_start("integer_division")
 ## The input of one battle (docs/architecture/m7-build-spec.md 5.3, Combat): the plain snapshot that Battles builds from the live
-## state, checked by validate(), and the working state CombatState that Combat fights it with. The input is read, never
-## written: fight never changes it, so the record keeps it as it was given. Every type is checked before its value is used:
-## a hostile snapshot gives messages from validate() and never an error. Pure.
+## state, checked by validate(), the width of its front (front_width), and the working state CombatState that Combat fights
+## it with. The input is read, never written: fight never changes it, so the record keeps it as it was given. Every type is
+## checked before its value is used: a hostile snapshot gives messages from validate() and never an error. Pure.
 class_name CombatInput
 extends RefCounted
 
@@ -14,6 +15,29 @@ const GROUND_KEYS: Array[String] = ["defence", "relief", "rough", "narrow", "key
 const MAX_MEN := WarDef.MAX_COUNT
 ## The most defence of a ground: a cover's 1,000 plus the highest relief addition (WarDef.relief_defence_add, 500).
 const MAX_GROUND_DEFENCE := 1500
+
+
+## The lanes of a battle's front (battle-board-build-spec.md 1.5, W2) from the companies of each side (the garrison not
+## counted), the input's ground and whether it is an assault: 3, 5 or 7 by the mean of the two sides, rounded up
+## (war.width_steps), never wider than the largest odd number at or under the smaller side's companies, than the ground or an
+## assault allows (war.width_caps), or than war.width_max; and never under 3.
+static func front_width(war: WarDef, attackers: int, defenders: int, ground: Dictionary, assault: bool) -> int:
+	var mean: int = (attackers + defenders + 1) / 2
+	var width: int = WarDef.MIN_WIDTH
+	for from: int in war.width_steps:
+		if mean >= from:
+			width += 2
+	var smaller: int = mini(attackers, defenders)
+	width = mini(width, smaller if smaller % 2 == 1 else smaller - 1)
+	var kind: StringName = &"open"
+	if bool(ground["narrow"]):
+		kind = &"narrow"
+	elif bool(ground["rough"]):
+		kind = &"rough"
+	width = mini(width, war.width_caps[kind])
+	if assault:
+		width = mini(width, war.width_caps[&"assault"])
+	return maxi(mini(width, war.width_max), WarDef.MIN_WIDTH)
 
 
 ## Problems found in an input, empty when it is valid. Each value's type is checked before any use of it, so a bad input
@@ -32,6 +56,7 @@ static func validate(war: WarDef, input: Dictionary, unit_count: int = -1) -> Ar
 		_check_flag(errors, input[flag], flag)
 	var assault: bool = typeof(input["assault"]) == TYPE_BOOL and bool(input["assault"])
 	_check_ground(errors, input["ground"])
+	_check_width(errors, input)
 	_check_stance(errors, input["stance"], input["can_retreat"])
 	_check_fighters(errors, war, input["fighters"], assault, unit_count)
 	_check_garrison(errors, war, input["garrison"], assault)
@@ -67,6 +92,19 @@ static func _check_ground(errors: Array[String], value: Variant) -> void:
 	_check_flag(errors, g["narrow"], "ground narrow")
 	if typeof(g["key"]) != TYPE_STRING:
 		errors.append("input: ground key must be text")
+
+
+## `width` is optional (3 when absent); narrow ground fights on 3 lanes, the third closed (W1).
+static func _check_width(errors: Array[String], input: Dictionary) -> void:
+	var width: int = BattleRecord.width_in(input)
+	if width == 0:
+		errors.append("input: width must be 3, 5 or 7")
+		return
+	var ground: Variant = input["ground"]
+	if width != WarDef.MIN_WIDTH and ground is Dictionary:
+		var narrow: Variant = (ground as Dictionary).get("narrow", false)
+		if typeof(narrow) == TYPE_BOOL and bool(narrow):
+			errors.append("input: narrow ground fights on 3 lanes")
 
 
 static func _check_stance(errors: Array[String], stance: Variant, retreat: Variant) -> void:
@@ -208,10 +246,7 @@ static func state(war: WarDef, input: Dictionary, rng: Rng) -> CombatState:
 			"attack": war.garrison_attack, "defence": war.garrison_defence + war.garrison_defence_per_level * level,
 			"fire": 0, "rank": 0, "morale": int(g.get("morale", 1000)), "hungry": false,
 		})
-	st.lanes = [[CombatState.EMPTY, CombatState.EMPTY, CombatState.EMPTY],
-			[CombatState.EMPTY, CombatState.EMPTY, CombatState.EMPTY]]
-	st.held = [[0, 0, 0], [0, 0, 0]]
-	st.broken = [[], []]
+	st.open_front(BattleRecord.width_in(input))
 	return st
 
 

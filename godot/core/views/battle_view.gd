@@ -12,9 +12,7 @@ extends RefCounted
 const SIDE_ATTACKER := 0
 const SIDE_DEFENDER := 1
 const SIDE_WORDS: Array[String] = ["attacker", "defender"]
-const LANES := 3
-const CENTRE := 1
-const NARROW_CLOSED_LANE := 2
+const NARROW_CLOSED_LANE := CombatState.NARROW_LANE
 const GARRISON := -1
 const EMPTY := -2
 const TONE_GOOD := &"good"
@@ -222,9 +220,9 @@ static func _stance_text(r: BattleRecord, side: int) -> String:
 	return "Fought on: %s" % STANCE_WORDS.get(word, word)
 
 
-## The three lanes of a side at a day: a company (kind, name, figure, men, full, morale, routed, shaken, fires), or an empty,
-## closed (the right lane on narrow ground) or broken lane (it held a company before and stands empty today). A fogged view
-## carries no key; its men and morale are exact (R22).
+## The lanes of a side at a day, one entry a lane: a company (kind, name, figure, men, full, morale, routed, shaken,
+## fires), or an empty, closed (the third lane on narrow ground) or broken lane (it held a company before and stands empty
+## today). A fogged view carries no key; its men and morale are exact (R22).
 static func _lanes(game: Game, r: BattleRecord, side: int, idx: int, seen: bool) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var lanes: Array = (r.frames[idx]["lanes"] as Array)
@@ -667,17 +665,10 @@ static func well_formed(r: BattleRecord) -> bool:
 	return true
 
 
-## The width of a record's front in lanes: the input's `width` when it names one, else the lanes of its first frame (today's
-## records have LANES). 0 when that is not an odd number from LANES up.
+## The width of a record's front in lanes (BattleRecord.width_in): 3, 5 or 7, 3 when its input names none; 0 when its input
+## names anything else.
 static func width_of(r: BattleRecord) -> int:
-	var width := 0
-	if r.input.has("width"):
-		width = int_of(r.input["width"])
-	elif not r.frames.is_empty():
-		var lanes: Variant = r.frames[0].get("lanes", null)
-		if lanes is Array and not (lanes as Array).is_empty() and typeof((lanes as Array)[0]) == TYPE_PACKED_INT32_ARRAY:
-			width = ((lanes as Array)[0] as PackedInt32Array).size()
-	return width if width >= LANES and width % 2 == 1 else 0
+	return BattleRecord.width_in(r.input)
 
 
 static func _frame_ok(f: Dictionary, width: int) -> bool:

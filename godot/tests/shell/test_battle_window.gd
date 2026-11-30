@@ -403,6 +403,25 @@ func test_fronts_of_three_five_and_seven_lanes_stand_inside_the_window() -> void
 	assert_true(_window.result_card().visible)
 
 
+## A fought battle of seven lanes, with its signs and arrows (a hand-made record has none).
+func test_a_fought_front_of_seven_lanes_stands_inside_the_window() -> void:
+	await _open_screen()
+	var input := BattleSample.front_input(_g, BattleSample.TWELVE, BattleSample.TWELVE)
+	await _shown(BattleSample.fought(_g, input, _hex, GEN, SAV, 1476))
+	var arrows := 0
+	var signs := 0
+	for day: int in _window.day_count() + 1:
+		await _frames(2)
+		assert_eq([_window.board().lanes(), bool(_window.view()["replayed"])], [7, true])
+		assert_eq(_layout_faults(), [] as Array[String], "round %d" % _window.shown_day())
+		arrows += _window.board().flank_arrows().size()
+		signs += (_window.view()["signs"] as Array).size()
+		_window.fight_round()
+	assert_true(arrows > 0 and signs > 0, "precondition: arrows %d, signs %d" % [arrows, signs])
+	assert_true(_window.result_card().visible)
+	assert_eq(_window.pane().size, Vector2(860, 578))
+
+
 func test_a_lone_garrison_and_an_empty_lane() -> void:
 	await _open_screen()
 	var input := CombatFixture.assault_input(_g.defs.war, BattleSample.fighters(_g, ["pikemen", "pikemen"], []), 800, 2)

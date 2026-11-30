@@ -246,23 +246,26 @@ static func apply(st: CombatState, hits: Array) -> void:
 static func cull(st: CombatState, key: int) -> void:
 	var side: int = st.side_of(key)
 	var ln: Array = st.lanes[side]
-	for lane: int in CombatState.LANE_COUNT:
+	for lane: int in st.width:
 		if int(ln[lane]) == key:
 			ln[lane] = CombatState.EMPTY
 	st.routed.erase(key)
 
 
-## The enemy target of a shot at lane: the lane, else the first filled lane in fill order; EMPTY when none.
+## The enemy target of a shot at lane: the lane, else the first filled lane from the centre out; EMPTY when none.
 static func target_at(st: CombatState, side: int, lane: int) -> int:
 	var ln: Array = st.lanes[side]
-	for pick: int in [lane, 1, 0, 2]:
+	if int(ln[lane]) != CombatState.EMPTY:
+		return int(ln[lane])
+	for pick: int in st.order():
 		if int(ln[pick]) != CombatState.EMPTY:
 			return int(ln[pick])
 	return CombatState.EMPTY
 
 
-## Fire (4.6): each ranged company in the reserve shoots. Bombards hit the enemy centre; other ranged companies (crossbowmen)
-## take the k-th of their side at lane FILL_ORDER[k mod 3]. The base is the company's fire permille.
+## Fire (4.6, W5): each ranged company in the reserve shoots. Bombards aim at the enemy centre; the k-th of a side's other
+## ranged companies (crossbowmen) aims at the k-th lane from the centre out (round again past the last). An empty lane passes
+## the shot to the first filled one from the centre out. The base is the company's fire permille.
 static func fire(st: CombatState) -> void:
 	st.phase = PHASE_FIRE
 	var hits: Array = []
@@ -276,9 +279,9 @@ static func fire(st: CombatState) -> void:
 				continue
 			var target: int
 			if str(f["branch"]) == "artillery":
-				target = target_at(st, enemy, CombatState.CENTRE)
+				target = target_at(st, enemy, st.centre())
 			else:
-				target = target_at(st, enemy, CombatState.FILL_ORDER[k % 3])
+				target = target_at(st, enemy, st.order()[k % st.width])
 				k += 1
 			if target == CombatState.EMPTY:
 				continue
@@ -292,7 +295,7 @@ static func backline(st: CombatState) -> void:
 	var hits: Array = []
 	for side: int in 2:
 		var enemy: int = 1 - side
-		if int((st.lanes[enemy] as Array)[CombatState.CENTRE]) != CombatState.EMPTY:
+		if int((st.lanes[enemy] as Array)[st.centre()]) != CombatState.EMPTY:
 			continue
 		var exposed: Array = st.reserve(enemy)
 		if exposed.is_empty():
@@ -311,7 +314,7 @@ static func shock(st: CombatState) -> void:
 	var war := st.war
 	var att: Array = st.lanes[CombatState.ATTACKER]
 	var dfn: Array = st.lanes[CombatState.DEFENDER]
-	for lane: int in CombatState.LANE_COUNT:
+	for lane: int in st.width:
 		var a: int = int(att[lane])
 		var d: int = int(dfn[lane])
 		if a == CombatState.EMPTY or d == CombatState.EMPTY:
@@ -325,15 +328,17 @@ static func shock(st: CombatState) -> void:
 	apply(st, hits)
 
 
-## Flanks (4.6): an enemy company with nobody opposite in its flank lane strikes this side's centre, or the nearest filled
-## lane (centre first, then the nearer flank, then the lower index), at the flank bonus.
+## Flanks (4.6, W4): an enemy company with nobody opposite, in any lane but the centre, strikes this side's centre, or else
+## the filled lane nearest to its own (the lower index on a tie), at the flank bonus.
 static func flanks(st: CombatState) -> void:
 	st.phase = PHASE_FLANK
 	var hits: Array = []
 	var war := st.war
 	for side: int in 2:
 		var enemy: int = 1 - side
-		for lane: int in [0, 2]:
+		for lane: int in st.width:
+			if lane == st.centre():
+				continue
 			var runner: int = int((st.lanes[enemy] as Array)[lane])
 			if runner == CombatState.EMPTY or int((st.lanes[side] as Array)[lane]) != CombatState.EMPTY:
 				continue
@@ -346,13 +351,14 @@ static func flanks(st: CombatState) -> void:
 	apply(st, hits)
 
 
-## The lane a flank runner strikes in: the centre when filled, else the nearest filled flank; -1 when none stands.
+## The lane a flank runner of `lane` strikes in: the centre when filled, else the nearest filled one; -1 when none stands.
 static func nearest_filled(st: CombatState, side: int, lane: int) -> int:
 	var ln: Array = st.lanes[side]
-	if int(ln[CombatState.CENTRE]) != CombatState.EMPTY:
-		return CombatState.CENTRE
+	var centre := st.centre()
+	if int(ln[centre]) != CombatState.EMPTY:
+		return centre
 	var best: int = -1
-	for i: int in [0, 2]:
+	for i: int in st.width:
 		if int(ln[i]) == CombatState.EMPTY:
 			continue
 		if best < 0 or absi(i - lane) < absi(best - lane):

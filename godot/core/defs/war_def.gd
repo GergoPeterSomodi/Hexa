@@ -23,6 +23,11 @@ const MAX_FIGHT := 4000
 const MAX_BATTLE_DAYS := 8
 ## The ceiling of a count of men or of a large number in the war (the ranges below).
 const MAX_COUNT := 100000
+## The narrowest and widest front of a battle, in lanes (battle-board-build-spec.md W1): the odd numbers between them.
+const MIN_WIDTH := 3
+const MAX_WIDTH := 7
+## The keys of width_caps (W2): the three grounds, and an assault.
+const WIDTH_KINDS: Array[StringName] = [&"open", &"rough", &"narrow", &"assault"]
 
 # The fight: the bases of a hit and the fight's shares (4.6).
 @export var shock_permille := 80
@@ -37,6 +42,11 @@ const MAX_COUNT := 100000
 @export var stance_taken: Dictionary[StringName, int] = {}
 @export var dice_permille: PackedInt32Array = PackedInt32Array()
 @export var hit_spread_permille := 500
+# The front's width (W2, CombatInput.front_width): the widest any battle is fought; the mean of the two sides' companies
+# from which a front is 5 and then 7 lanes; and the widest front each ground, and an assault, allows.
+@export var width_max := 3
+@export var width_steps: PackedInt32Array = PackedInt32Array([7, 11])
+@export var width_caps: Dictionary[StringName, int] = {&"open": 7, &"rough": 5, &"narrow": 3, &"assault": 3}
 # Morale and the days of a battle.
 @export var morale_per_loss := 5
 @export var front_drain := 20
@@ -110,6 +120,11 @@ const MAX_COUNT := 100000
 @export var garrison_odds_alone: PackedInt32Array = PackedInt32Array()
 
 
+## Whether a front may have this many lanes: an odd number from MIN_WIDTH to MAX_WIDTH.
+static func is_width(lanes: int) -> bool:
+	return lanes >= MIN_WIDTH and lanes <= MAX_WIDTH and lanes % 2 == 1
+
+
 ## Problems found, empty when valid. Every entry is type-checked before it is used, so a bad value gives a message and never
 ## an exception: the fight tables (every branch, 3 entries 1 to 4,000), the stances, six rising dice, the days (1 to
 ## MAX_BATTLE_DAYS), the arrays' sizes and ranges, the odds words (dictionaries with text and whole numbers) and the six
@@ -121,6 +136,7 @@ func validate() -> Array[String]:
 	_check_stances(errors)
 	_check_dice(errors)
 	_check_days(errors)
+	_check_width(errors)
 	_check_arrays(errors)
 	_check_odds(errors)
 	_check_ranges(errors)
@@ -174,6 +190,30 @@ func _check_days(errors: Array[String]) -> void:
 	_range(errors, "withdraw_day", withdraw_day, 1, MAX_BATTLE_DAYS)
 	if withdraw_day >= battle_days:
 		errors.append("war: withdraw_day %d should be under battle_days %d" % [withdraw_day, battle_days])
+
+
+## The front's width (W2): the widest is 3, 5 or 7; one rising step for each width above 3; a cap of 3, 5 or 7 for every
+## key of WIDTH_KINDS, and 3 on narrow ground (it closes the third lane).
+func _check_width(errors: Array[String]) -> void:
+	if not is_width(width_max):
+		errors.append("war: width_max is %d, expected 3, 5 or 7" % width_max)
+	@warning_ignore("integer_division")
+	var steps: int = (MAX_WIDTH - MIN_WIDTH) / 2
+	_size(errors, "width_steps", width_steps.size(), steps)
+	if width_steps.size() == steps:
+		_ascending(errors, "width_steps", width_steps)
+		for index: int in steps:
+			_range(errors, "width_steps[%d]" % index, width_steps[index], 1, MAX_COUNT)
+	if width_caps.size() != WIDTH_KINDS.size():
+		errors.append("war: width_caps has %d keys, expected %d" % [width_caps.size(), WIDTH_KINDS.size()])
+	for kind: StringName in WIDTH_KINDS:
+		if not width_caps.has(kind):
+			errors.append("war: width_caps has no key '%s'" % String(kind))
+		elif not is_width(width_caps[kind]):
+			errors.append("war: width_caps %s is %d, expected 3, 5 or 7" % [String(kind), width_caps[kind]])
+	var narrow: int = width_caps.get(&"narrow", MIN_WIDTH)
+	if narrow != MIN_WIDTH:
+		errors.append("war: width_caps narrow is %d, expected 3 (narrow ground closes the third lane)" % narrow)
 
 
 ## The per-level and per-rank arrays: their sizes, then their ranges. Each range is checked only once its size is right, so

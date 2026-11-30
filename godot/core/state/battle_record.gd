@@ -2,6 +2,8 @@
 ## state: written only by Battles (B8, through the record of a fought battle) and read back by from_dict.
 ## `orders` holds the days' orders that were not the default (battle-board-build-spec.md R7); the saved dict has the key
 ## only when there is one, so a record with none reads, saves and digests as before the key existed.
+## The front's width (battle-board-build-spec.md W1: 3, 5 or 7 lanes) is the input's `width`, 3 when absent (width_in);
+## every frame's lanes have that length.
 ## Plain form: the saved dict has text keys for every map keyed by unit id, army id or input key (JSON has no int keys),
 ## packed arrays as lists, StringName as text, Vector2i as a pair, the luck state as canonical int64 text. Every map of the
 ## saved form is written with its keys sorted, because a JSON round trip returns keys sorted and digest() reads bytes.
@@ -47,6 +49,16 @@ var end: Dictionary = {}
 var witnesses: PackedStringArray = PackedStringArray()
 
 
+## The lanes of the front an input names: 3 when it has no `width`, 0 when its `width` is not 3, 5 or 7 as a whole number.
+static func width_in(of_input: Dictionary) -> int:
+	if not of_input.has("width"):
+		return WarDef.MIN_WIDTH
+	var value: Variant = of_input["width"]
+	if typeof(value) != TYPE_INT or not WarDef.is_width(value as int):
+		return 0
+	return value
+
+
 ## The plain form of a value: sorted text keys, text for StringName, lists for packed arrays, pairs for hexes, whole
 ## floats as ints.
 static func plain(value: Variant) -> Variant:
@@ -90,8 +102,8 @@ func to_dict() -> Dictionary:
 
 
 ## Null on a wrong schema, a damaged frame, end or order, or a missing or mistyped field (`orders` alone may be missing).
-## The frames must be as many as the end's days (1 to 8), in day order; the loser must be one of the two sides; every
-## count is an int32.
+## The frames must be as many as the end's days (1 to 8), in day order, their lanes as wide as the input's front; the loser
+## must be one of the two sides; every count is an int32.
 static func from_dict(d: Dictionary) -> BattleRecord:
 	refusal = ""
 	if str(d.get("schema", "")) != SCHEMA:
@@ -122,10 +134,13 @@ static func from_dict(d: Dictionary) -> BattleRecord:
 	var input_plain: Variant = _plain_read(d.get("input", null))
 	if not (input_plain is Dictionary):
 		return null
+	var width := width_in(input_plain as Dictionary)
+	if width == 0:
+		return null
 	var end_value: Variant = _end_from(d.get("end", null), texts["attacker"], texts["defender"])
 	if end_value == null:
 		return null
-	var frame_list: Variant = _frames_from(d.get("frames", null), int((end_value as Dictionary)["days"]))
+	var frame_list: Variant = _frames_from(d.get("frames", null), int((end_value as Dictionary)["days"]), width)
 	var marks: Variant = _witnesses_from(d.get("witnesses", null))
 	var played: Variant = _orders_from(d.get("orders", []), int((end_value as Dictionary)["days"]))
 	if frame_list == null or marks == null or played == null:
@@ -280,8 +295,8 @@ static func _canonical_int(text: String) -> Variant:
 	return text.to_int()
 
 
-## One frame in the in-memory form, or null for a damaged one.
-static func _frame_from(d: Dictionary) -> Variant:
+## One frame in the in-memory form, or null for a damaged one (its lanes not `width` long among them).
+static func _frame_from(d: Dictionary, width: int) -> Variant:
 	for key: Variant in d:
 		if not FRAME_KEYS.has(str(key)):
 			return null
@@ -305,7 +320,7 @@ static func _frame_from(d: Dictionary) -> Variant:
 		return null
 	var men: Variant = _int_map(d["men"], -1, 0, -1)
 	var morale: Variant = _int_map(d["morale"], -1, 0, Unit.MAX_MORALE)
-	var lanes: Variant = _lanes_from(d["lanes"])
+	var lanes: Variant = _lanes_from(d["lanes"], width)
 	if men == null or morale == null or lanes == null:
 		return null
 	return {
@@ -316,7 +331,7 @@ static func _frame_from(d: Dictionary) -> Variant:
 
 
 ## The frames of a record: a list of exactly `days` frames, in strictly rising day order.
-static func _frames_from(value: Variant, days: int) -> Variant:
+static func _frames_from(value: Variant, days: int, width: int) -> Variant:
 	if not (value is Array) or (value as Array).size() != days:
 		return null
 	var out: Array[Dictionary] = []
@@ -324,7 +339,7 @@ static func _frames_from(value: Variant, days: int) -> Variant:
 	for item: Variant in value as Array:
 		if not (item is Dictionary):
 			return null
-		var f: Variant = _frame_from(item as Dictionary)
+		var f: Variant = _frame_from(item as Dictionary, width)
 		if f == null or int((f as Dictionary)["day"]) <= last_day:
 			return null
 		last_day = int((f as Dictionary)["day"])
@@ -368,13 +383,13 @@ static func _one_stance(value: Variant) -> bool:
 	return (stance is String or stance is StringName) and ORDER_STANCES.has(str(stance))
 
 
-## Two lanes of three keys each: unit ids (0 and up), LANE_GARRISON or LANE_EMPTY.
-static func _lanes_from(value: Variant) -> Variant:
+## The two sides' lanes, `width` keys each: unit ids (0 and up), LANE_GARRISON or LANE_EMPTY.
+static func _lanes_from(value: Variant, width: int) -> Variant:
 	if not (value is Array) or (value as Array).size() != 2:
 		return null
 	var out: Array = []
 	for item: Variant in value as Array:
-		var lane: Variant = _ints_checked(item, 3, LANE_EMPTY)
+		var lane: Variant = _ints_checked(item, width, LANE_EMPTY)
 		if lane == null:
 			return null
 		out.append(lane)

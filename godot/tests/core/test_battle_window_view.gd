@@ -667,7 +667,7 @@ func test_a_front_of_seven_lanes() -> void:
 	assert_eq(int(old.ground.lanes_open), 7)
 	assert_eq(_list(old.side[String(SAV)].lanes).size(), 7)
 	assert_eq(BattleTiles.centre_out(7), PackedInt32Array([3, 2, 4, 1, 5, 0, 6]))
-	assert_eq(BattleTiles.centre_out(3), CombatState.FILL_ORDER, "three lanes fill as the fight fills them")
+	assert_eq(BattleTiles.centre_out(3), PackedInt32Array([1, 0, 2]), "three lanes fill the centre, left, right")
 
 
 ## The triangle's words follow the war's numbers: pikes count against horse.

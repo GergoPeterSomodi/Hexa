@@ -475,7 +475,7 @@ static func _fight(game: Game, b: Battle, now: bool = false) -> int:
 
 
 ## Combat.fight's input for a battle, from the live state (4.6, 5.3): the ground of its hex, the sides' companies, the stances
-## and whether each side can retreat, and the garrison. Reads only.
+## and whether each side can retreat, the garrison, and the width of the front (CombatInput.front_width). Reads only.
 static func input_of(game: Game, b: Battle) -> Dictionary:
 	var garrison := _garrison(game, b)
 	var attacker_armies := _battle_armies(game, b, b.attacker)
@@ -490,13 +490,20 @@ static func input_of(game: Game, b: Battle) -> Dictionary:
 			and BattleRetreat.has_spot(game, b.defender, defender_armies, def_reach, true):
 		stance_def = "withdraw"
 		def_can = true
-	return {
+	var out := {
 		"attacker": String(b.attacker), "defender": String(b.defender),
 		"assault": b.assault and not garrison.is_empty(), "ground": ground_at(game, b.hex),
 		"crossing": b.crossing, "uphill": b.uphill, "river": b.river,
 		"stance": {"att": "attack", "def": stance_def}, "can_retreat": {"att": att_can, "def": def_can},
 		"fighters": _fighters(game, b), "garrison": garrison,
 	}
+	var sides: Array = (out["fighters"] as Array).map(func(f: Dictionary) -> int: return f["side"])
+	var width := CombatInput.front_width(_war(game), sides.count(SIDE_ATTACKER), sides.count(SIDE_DEFENDER),
+		out["ground"] as Dictionary, bool(out["assault"]))
+	# A front of 3 is the absent key: such a battle's record reads, saves and digests as one from before the key existed.
+	if width != WarDef.MIN_WIDTH:
+		out["width"] = width
+	return out
 
 
 ## The standing order of a side: the lowest-id army's (Hold when it has none).

@@ -9,9 +9,6 @@ class_name Combat
 extends RefCounted
 
 const OWNS: Array[String] = []
-const LANES := CombatState.LANE_COUNT
-const CENTRE := CombatState.CENTRE
-const FILL_ORDER: PackedInt32Array = CombatState.FILL_ORDER
 const GARRISON := CombatState.GARRISON
 const EMPTY := CombatState.EMPTY
 ## The odds words run over this many permille (4.6).

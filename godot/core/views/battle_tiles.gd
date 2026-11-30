@@ -96,14 +96,9 @@ static func value_of(shot: Dictionary, field: String, key: int) -> int:
 	return BattleView.int_of((shot[field] as Dictionary).get(key, 0))
 
 
-## The order the lanes fill in from the centre out: the centre, then left and right of it, nearer first.
+## The order the lanes fill in from the centre out, as the fight fills them (CombatState.order_of).
 static func centre_out(width: int) -> PackedInt32Array:
-	var centre := width / 2
-	var out := PackedInt32Array([centre])
-	for step: int in range(1, centre + 1):
-		out.append(centre - step)
-		out.append(centre + step)
-	return out
+	return CombatState.order_of(width)
 
 
 ## Where a side's companies stand at a moment: {front: a key or BattleView.EMPTY a lane, back: the same, reserve: keys,

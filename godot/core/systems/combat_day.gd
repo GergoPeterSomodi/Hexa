@@ -20,21 +20,22 @@ static func begin(st: CombatState) -> void:
 ## Deploy both sides (4.6): the defender's centre is the garrison while it fights; each empty open lane takes a company of
 ## the reserve, centre first, and a company moved up after day 1 is shaken; then the lanes that held and stay empty break.
 static func deploy(st: CombatState) -> void:
+	var centre := st.centre()
 	for side: int in 2:
 		var ln: Array = st.lanes[side]
 		if side == CombatState.DEFENDER:
 			if st.garrison_fights():
-				ln[CombatState.CENTRE] = CombatState.GARRISON
-			elif int(ln[CombatState.CENTRE]) == CombatState.GARRISON:
-				ln[CombatState.CENTRE] = CombatState.EMPTY
-		for lane: int in CombatState.LANE_COUNT:
+				ln[centre] = CombatState.GARRISON
+			elif int(ln[centre]) == CombatState.GARRISON:
+				ln[centre] = CombatState.EMPTY
+		for lane: int in st.width:
 			var key: int = int(ln[lane])
 			if key == CombatState.EMPTY or key == CombatState.GARRISON:
 				continue
 			if not st.live(key) or st.is_routed(key) or not st.lane_open(lane):
 				ln[lane] = CombatState.EMPTY
 		var pool: Array = st.reserve(side)
-		for lane: int in CombatState.FILL_ORDER:
+		for lane: int in st.order():
 			if int(ln[lane]) != CombatState.EMPTY or not st.lane_open(lane) or pool.is_empty():
 				continue
 			var pick: int = _pick(st, side, pool, lane)
@@ -44,7 +45,7 @@ static func deploy(st: CombatState) -> void:
 			if st.day > 1:
 				st.shaken[key] = true
 		var hd: Array = st.held[side]
-		for lane: int in CombatState.LANE_COUNT:
+		for lane: int in st.width:
 			if int(ln[lane]) != CombatState.EMPTY:
 				hd[lane] = 1
 		if st.day > 1:
@@ -66,7 +67,7 @@ static func dawn_shot(st: CombatState) -> Dictionary:
 	}
 
 
-## The company that fills a lane (4.6): infantry first in the centre, cavalry on the flanks, crossbowmen and bombards last,
+## The company that fills a lane (4.6): infantry first in the centre, cavalry on the flanks (every other lane), crossbowmen and bombards last,
 ## then the best defence, then the lowest unit id.
 static func _pick(st: CombatState, side: int, pool: Array, lane: int) -> int:
 	var best: int = 0
@@ -85,9 +86,9 @@ static func _fill_key(st: CombatState, key: int, lane: int) -> Array:
 	var tier: int = 1
 	if branch == "artillery" or branch == "missile":
 		tier = 2
-	elif branch == "infantry" and lane == CombatState.CENTRE:
+	elif branch == "infantry" and lane == st.centre():
 		tier = 0
-	elif branch == "cavalry" and lane != CombatState.CENTRE:
+	elif branch == "cavalry" and lane != st.centre():
 		tier = 0
 	var table: PackedInt32Array = st.war.fight_defence[StringName(branch)]
 	var fight: int = 1 if st.rough() else 0
@@ -108,15 +109,16 @@ static func _breaks(st: CombatState, side: int) -> void:
 	var ln: Array = st.lanes[side]
 	var hd: Array = st.held[side]
 	var now: Array = []
-	for lane: int in CombatState.LANE_COUNT:
+	for lane: int in st.width:
 		if int(hd[lane]) == 1 and st.lane_open(lane) and int(ln[lane]) == CombatState.EMPTY:
 			now.append(lane)
 	var before: Array = st.broken[side]
 	st.broken[side] = now
-	if now.has(CombatState.CENTRE) and not before.has(CombatState.CENTRE):
+	var centre := st.centre()
+	if now.has(centre) and not before.has(centre):
 		_shock(st, side)
 	for lane: Variant in now:
-		if int(lane) != CombatState.CENTRE:
+		if int(lane) != centre:
 			_drain_centre(st, side, st.war.flank_morale)
 
 
@@ -127,7 +129,7 @@ static func _shock(st: CombatState, side: int) -> void:
 
 
 static func _drain_centre(st: CombatState, side: int, amount: int) -> void:
-	var key: int = int((st.lanes[side] as Array)[CombatState.CENTRE])
+	var key: int = int((st.lanes[side] as Array)[st.centre()])
 	if key != CombatState.EMPTY:
 		_drain(st, key, amount)
 
@@ -142,7 +144,7 @@ static func _drain(st: CombatState, key: int, amount: int) -> void:
 		return
 	var side: int = int(f["side"])
 	var ln: Array = st.lanes[side]
-	for lane: int in CombatState.LANE_COUNT:
+	for lane: int in st.width:
 		if int(ln[lane]) == key:
 			ln[lane] = CombatState.EMPTY
 	if key != CombatState.GARRISON:
@@ -168,8 +170,8 @@ static func morale(st: CombatState) -> void:
 			_drain(st, key, loss)
 
 
-## The lane cause of a side's break (4.6): with no reserve, its centre empty, or two open lanes empty (either one on narrow
-## ground); "" otherwise.
+## The lane cause of a side's break (4.6, W3): with no reserve, its centre empty, or half its open lanes, rounded up, empty
+## (2 of 3, 3 of 5, 4 of 7, either one of the 2 open on narrow ground); "" otherwise. Only a lane that held a company counts.
 static func _lane_cause(st: CombatState, side: int) -> String:
 	if not st.reserve(side).is_empty():
 		return ""
@@ -177,16 +179,16 @@ static func _lane_cause(st: CombatState, side: int) -> String:
 	var hd: Array = st.held[side]
 	var open_count: int = 0
 	var empty_held: Array = []
-	for lane: int in CombatState.LANE_COUNT:
+	for lane: int in st.width:
 		if st.lane_open(lane):
 			open_count += 1
 			if int(ln[lane]) == CombatState.EMPTY and int(hd[lane]) == 1:
 				empty_held.append(lane)
 	if empty_held.is_empty():
 		return ""
-	if empty_held.has(CombatState.CENTRE):
+	if empty_held.has(st.centre()):
 		return "centre"
-	if open_count == 2 or empty_held.size() >= 2:
+	if empty_held.size() >= (open_count + 1) / 2:
 		return "lanes"
 	return ""
 

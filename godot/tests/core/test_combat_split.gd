@@ -1,7 +1,43 @@
+@warning_ignore_start("integer_division")
 ## The identity of the fight (docs/architecture/battle-board-build-plan.md BB1, spec R1): with default orders, 500 varied
 ## battles on a frozen copy of the numbers give the frames, the end and the luck state recorded from the unsplit code, and
 ## so do the starting pairs of the bands. P: one extra luck draw a day. Never record the digests again to make this pass.
 extends GutTest
+
+
+## The seeds whose digest differs from the recorded one when each input is first changed by `change` (the input, in place)
+## and each state by `plant` (the state, before its first day).
+func _differing_with(change: Callable, plant: Callable) -> Array[int]:
+	var war := CombatSplitFixture.war()
+	var out: Array[int] = []
+	for seed_value: int in range(1, CombatSplitFixture.SEEDS + 1):
+		var rng := Rng.new()
+		rng.seed_with(seed_value)
+		var input := CombatSplitFixture.input(war, seed_value)
+		change.call(input)
+		var st := Combat.begin(war, input, rng)
+		plant.call(st)
+		var frames: Array = []
+		while not st.is_over():
+			frames.append(Combat.play_day(st, [{}, {}]))
+		var fought := {"frames": frames, "end": Combat.finish(st)}
+		if CombatSplitFixture.digest(fought, rng.get_state()) != CombatSplitDigests.BY_SEED[seed_value - 1]:
+			out.append(seed_value)
+	return out
+
+
+## BB19: a front of 3 named in the input is the front of an input that names none.
+func test_a_named_width_of_three_is_the_same_battle() -> void:
+	var differing := _differing_with(func(input: Dictionary) -> void: input["width"] = 3,
+			func(_st: CombatState) -> void: pass)
+	assert_eq(differing, [] as Array[int])
+
+
+## P (BB19): a width rule that moves a battle on 3 lanes is caught: the right lane before the left (the fill and the aim).
+func test_another_lane_order_is_caught() -> void:
+	var differing := _differing_with(func(_input: Dictionary) -> void: pass,
+			func(st: CombatState) -> void: st.lane_order = PackedInt32Array([1, 2, 0]))
+	assert_gt(differing.size(), CombatSplitFixture.SEEDS / 4, "battles moved: %d" % differing.size())
 
 
 ## The seeds whose digest differs from the recorded one, fought with a new stream of `stream` each.

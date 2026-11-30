@@ -67,6 +67,16 @@ static func fought(g: Game, input: Dictionary, hex: Vector2i, attacker: StringNa
 	return _keep(g, record, hex, attacker, defender, witnesses)
 
 
+## An input for the fight itself on a wider front, between two lists of unit keys: the width is W2's, with the widest
+## front raised to 7 (the game's own war keeps its number).
+static func front_input(g: Game, attacker: Array, defender: Array) -> Dictionary:
+	var war := EconomyFixture.war_copy(g.defs.war)
+	war.width_max = WarDef.MAX_WIDTH
+	var input := input_of(g, attacker, defender)
+	input["width"] = CombatInput.front_width(war, attacker.size(), defender.size(), input["ground"] as Dictionary, false)
+	return input
+
+
 ## A hand-made record of `width` lanes and `days` rounds between two lists of unit keys. The defender wins: the attacker
 ## pulls out in the last round.
 static func wide(g: Game, width: int, attacker_kinds: Array, defender_kinds: Array, days: int, hex: Vector2i,

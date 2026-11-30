@@ -64,6 +64,10 @@ static func war_copy(war: WarDef) -> WarDef:
 	for key: StringName in war.odds_ground:
 		ground[key] = war.odds_ground[key]
 	out.odds_ground = ground
+	var caps: Dictionary[StringName, int] = {}
+	for kind: StringName in war.width_caps:
+		caps[kind] = war.width_caps[kind]
+	out.width_caps = caps
 	var words: Array[Dictionary] = []
 	for entry: Dictionary in war.odds_words:
 		words.append(entry.duplicate())
