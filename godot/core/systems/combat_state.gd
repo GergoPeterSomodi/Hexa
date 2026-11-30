@@ -63,6 +63,14 @@ var winner := -1
 var broke := -1
 ## 0 for none, else the side that withdrew today plus 1.
 var withdrew := 0
+## The phase that is striking (CombatHit.PHASE_*).
+var phase: StringName = &""
+## Set for a traced replay (Combat.replay_traced): the fight then also notes what happened inside it. It changes no number
+## and no draw.
+var tracing := false
+## Traced only: one entry a hit (CombatHit.hit), and one entry a day, the lanes after the deploy [attacker, defender].
+var hits_traced: Array[Dictionary] = []
+var dawn_lanes: Array = []
 
 
 func fighter(key: int) -> Dictionary:

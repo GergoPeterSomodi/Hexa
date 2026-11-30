@@ -5,6 +5,24 @@
 class_name CombatHit
 extends RefCounted
 
+## The phases that strike (CombatState.phase while one runs).
+const PHASE_FIRE := &"fire"
+const PHASE_BACKLINE := &"backline"
+const PHASE_SHOCK := &"shock"
+const PHASE_FLANK := &"flank"
+## What a factor of a hit multiplies (factors): the striker's attack, the target's defence (a defence above 1,000 lowers
+## the hit), the hit itself, or the damage the target's side takes.
+const ON_ATTACK := &"attack"
+const ON_DEFENCE := &"defence"
+const ON_HIT := &"hit"
+const ON_TAKEN := &"taken"
+## The factors of a branch's place in the fight tables (open ground, rough ground or walls): its attack there, and its
+## defence there.
+const FIT_KINDS: Dictionary = {"infantry": &"fit_foot", "missile": &"fit_shot", "cavalry": &"fit_horse",
+		"artillery": &"fit_guns"}
+const GUARD_KINDS: Dictionary = {"infantry": &"guard_foot", "missile": &"guard_shot", "cavalry": &"guard_horse",
+		"artillery": &"guard_guns"}
+
 ## The fight column a side strikes in: the attacker is in an assault while the garrison fights, else open or rough.
 static func strike_fight(st: CombatState, side: int) -> int:
 	if side == CombatState.ATTACKER and st.garrison_fights():
@@ -20,8 +38,19 @@ static func struck_fight(st: CombatState, side: int) -> int:
 
 
 static func attack_value(war: WarDef, branch: String, fight: int, attack: int, rank: int) -> int:
+	return attack * fit_attack(war, branch, fight) * war.rank_permille[rank] / 1000
+
+
+## A branch's attack in a fight column (open, rough, assault), permille.
+static func fit_attack(war: WarDef, branch: String, fight: int) -> int:
 	var table: PackedInt32Array = war.fight_attack[StringName(branch)]
-	return attack * table[fight] * war.rank_permille[rank] / 1000
+	return table[fight]
+
+
+## A branch's defence in a fight column (open, rough, garrison), permille.
+static func fit_defence(war: WarDef, branch: String, fight: int) -> int:
+	var table: PackedInt32Array = war.fight_defence[StringName(branch)]
+	return table[fight]
 
 
 ## The defence of a target company against a striker of branch striker_branch (4.6): the fight column, its rank, the ground
@@ -30,41 +59,87 @@ static func defence_value(st: CombatState, target: Dictionary, striker_branch: S
 	var war := st.war
 	var branch: String = str(target["branch"])
 	var side: int = int(target["side"])
-	var table: PackedInt32Array = war.fight_defence[StringName(branch)]
-	var dfn: int = int(target["defence"]) * table[struck_fight(st, side)] * war.rank_permille[int(target["rank"])] / 1000
-	if side == CombatState.DEFENDER:
-		if st.garrison_fights():
-			if st.castle_level > 0:
-				dfn = dfn * (1000 + war.castle_defence_permille * st.castle_level) / 1000
-		else:
-			dfn = dfn * (1000 + int(st.ground["defence"])) / 1000
-	if branch == "infantry" and striker_branch == "cavalry":
-		dfn = dfn * war.pikes_vs_horse_permille / 1000
+	var fit: int = fit_defence(war, branch, struck_fight(st, side))
+	var dfn: int = int(target["defence"]) * fit * war.rank_permille[int(target["rank"])] / 1000
+	dfn = dfn * castle_permille(st, side) / 1000
+	dfn = dfn * cover_permille(st, side) / 1000
+	dfn = dfn * pikes_defence_permille(war, branch, striker_branch) / 1000
 	return maxi(dfn, 1)
+
+
+## The walls' share of a side's defence: the defender's, per castle level, while the garrison fights; else 1,000.
+static func castle_permille(st: CombatState, side: int) -> int:
+	if side == CombatState.DEFENDER and st.garrison_fights() and st.castle_level > 0:
+		return 1000 + st.war.castle_defence_permille * st.castle_level
+	return 1000
+
+
+## The ground's cover of a side's defence: the defender's, outside an assault's walls; else 1,000.
+static func cover_permille(st: CombatState, side: int) -> int:
+	if side == CombatState.DEFENDER and not st.garrison_fights():
+		return 1000 + int(st.ground["defence"])
+	return 1000
+
+
+## An infantry company's defence against cavalry (pikes), else 1,000.
+static func pikes_defence_permille(war: WarDef, branch: String, striker_branch: String) -> int:
+	if branch == "infantry" and striker_branch == "cavalry":
+		return war.pikes_vs_horse_permille
+	return 1000
+
+
+## What the extra of a hit is: &"flank", &"pikes" (an infantry company against cavalry) or &"" for none.
+static func extra_kind(striker_branch: String, target_branch: String, flank: bool) -> StringName:
+	if flank:
+		return &"flank"
+	if striker_branch == "infantry" and target_branch == "cavalry":
+		return &"pikes"
+	return &""
 
 
 ## The extra of a hit: a flank's, an infantry company's against cavalry (pikes), else 1,000.
 static func extra_of(war: WarDef, striker_branch: String, target_branch: String, flank: bool) -> int:
-	if flank:
-		return war.flank_permille
-	if striker_branch == "infantry" and target_branch == "cavalry":
-		return war.pikes_vs_horse_permille
+	match extra_kind(striker_branch, target_branch, flank):
+		&"flank":
+			return war.flank_permille
+		&"pikes":
+			return war.pikes_vs_horse_permille
 	return 1000
 
 
 ## The attacker's ground penalties: uphill all battle, a pass and a river on day 1 (multiplied). The defender has none.
 static func ground_mult(st: CombatState, side: int) -> int:
-	if side != CombatState.ATTACKER:
-		return 1000
-	var war := st.war
 	var g: int = 1000
-	if st.uphill:
-		g = g * (1000 - war.uphill_penalty_permille) / 1000
-	if st.day == 1 and st.crossing:
-		g = g * (1000 - war.crossing_penalty_permille) / 1000
-	if st.day == 1 and st.river:
-		g = g * (1000 - war.river_penalty_permille) / 1000
+	g = g * uphill_permille(st, side) / 1000
+	g = g * crossing_permille(st, side) / 1000
+	g = g * river_permille(st, side) / 1000
 	return g
+
+
+## The attacker's uphill penalty as a multiplier (all battle), else 1,000.
+static func uphill_permille(st: CombatState, side: int) -> int:
+	if side == CombatState.ATTACKER and st.uphill:
+		return 1000 - st.war.uphill_penalty_permille
+	return 1000
+
+
+## The attacker's pass penalty as a multiplier (day 1), else 1,000.
+static func crossing_permille(st: CombatState, side: int) -> int:
+	if side == CombatState.ATTACKER and st.day == 1 and st.crossing:
+		return 1000 - st.war.crossing_penalty_permille
+	return 1000
+
+
+## The attacker's river penalty as a multiplier (day 1), else 1,000.
+static func river_permille(st: CombatState, side: int) -> int:
+	if side == CombatState.ATTACKER and st.day == 1 and st.river:
+		return 1000 - st.war.river_penalty_permille
+	return 1000
+
+
+## The multiplier of the hits of a company moved up today, else 1,000.
+static func shaken_permille(st: CombatState, striker_key: int) -> int:
+	return st.war.reserve_shaken_permille if st.shaken.has(striker_key) else 1000
 
 
 ## One hit in men (4.6): the target's full men times the base, the values, the men and the stances, the extra, the shaken
@@ -84,13 +159,62 @@ static func hit(st: CombatState, striker_key: int, target_key: int, base: int, e
 	x = x * int(war.stance_dealt[StringName(st.stance[ss])]) / 1000
 	x = x * int(war.stance_taken[StringName(st.stance[ts])]) / 1000
 	x = x * extra / 1000
-	if st.shaken.has(striker_key):
-		x = x * war.reserve_shaken_permille / 1000
+	x = x * shaken_permille(st, striker_key) / 1000
 	x = x * ground_mult(st, ss) / 1000
 	x = x * int(war.dice_permille[st.rolls[ss] - 1]) / 1000
 	var spread: int = st.rng.randi_range(1000 - war.hit_spread_permille, 1000 + war.hit_spread_permille)
 	x = x * spread / 1000
+	if st.tracing:
+		st.hits_traced.append({"day": st.day, "phase": st.phase, "striker": striker_key, "target": target_key,
+			"base": base, "striker_men": int(s["men"]), "spread": spread, "men": x / 1000,
+			"factors": factors(st, striker_key, target_key, extra)})
 	return x / 1000
+
+
+## The named multipliers of a hit as the state stands, each {kind, side (whose it is: 0 attacker, 1 defender), on (ON_*),
+## permille, fight (the fight column, for a fit)}; only those that change something (not 1,000). They are the hit's own:
+## every multiplier of hit() but the men, the base values and the spread draw is read here through the same function hit()
+## uses. A new rule that multiplies a hit gets its line here. Draws nothing.
+static func factors(st: CombatState, striker_key: int, target_key: int, extra: int) -> Array[Dictionary]:
+	var war := st.war
+	var s: Dictionary = st.fighter(striker_key)
+	var t: Dictionary = st.fighter(target_key)
+	var ss: int = int(s["side"])
+	var ts: int = int(t["side"])
+	var bs: String = str(s["branch"])
+	var bt: String = str(t["branch"])
+	var sf: int = strike_fight(st, ss)
+	var tf: int = struck_fight(st, ts)
+	var out: Array[Dictionary] = []
+	_factor(out, FIT_KINDS[bs], ss, ON_ATTACK, fit_attack(war, bs, sf), sf)
+	_factor(out, _rank_kind(s), ss, ON_ATTACK, war.rank_permille[int(s["rank"])])
+	_factor(out, GUARD_KINDS[bt], ts, ON_DEFENCE, fit_defence(war, bt, tf), tf)
+	_factor(out, _rank_kind(t), ts, ON_DEFENCE, war.rank_permille[int(t["rank"])])
+	_factor(out, &"walls", ts, ON_DEFENCE, castle_permille(st, ts))
+	_factor(out, &"cover", ts, ON_DEFENCE, cover_permille(st, ts))
+	_factor(out, &"pikes", ts, ON_DEFENCE, pikes_defence_permille(war, bt, bs))
+	var kind: StringName = extra_kind(bs, bt, st.phase == PHASE_FLANK)
+	if kind != &"":
+		_factor(out, kind, ss, ON_HIT, extra)
+	_factor(out, &"moved_up", ss, ON_HIT, shaken_permille(st, striker_key))
+	_factor(out, &"uphill", ss, ON_HIT, uphill_permille(st, ss))
+	_factor(out, &"crossing", ss, ON_HIT, crossing_permille(st, ss))
+	_factor(out, &"river", ss, ON_HIT, river_permille(st, ss))
+	_factor(out, &"stance", ss, ON_HIT, int(war.stance_dealt[StringName(st.stance[ss])]))
+	_factor(out, &"stance_taken", ts, ON_TAKEN, int(war.stance_taken[StringName(st.stance[ts])]))
+	_factor(out, &"die", ss, ON_HIT, int(war.dice_permille[st.rolls[ss] - 1]))
+	return out
+
+
+## The rank's factor kind of a fighter (rank 0 multiplies by 1,000 and is left out).
+static func _rank_kind(f: Dictionary) -> StringName:
+	return &"elite" if int(f["rank"]) >= 2 else &"veteran"
+
+
+static func _factor(out: Array[Dictionary], kind: StringName, side: int, on: StringName, permille: int,
+		fight: int = 0) -> void:
+	if permille != 1000:
+		out.append({"kind": kind, "side": side, "on": on, "permille": permille, "fight": fight})
 
 
 ## Applies hits, each [target key, men, wounded permille], in order: a hit never takes more than the target has left, the
@@ -140,6 +264,7 @@ static func target_at(st: CombatState, side: int, lane: int) -> int:
 ## Fire (4.6): each ranged company in the reserve shoots. Bombards hit the enemy centre; other ranged companies (crossbowmen)
 ## take the k-th of their side at lane FILL_ORDER[k mod 3]. The base is the company's fire permille.
 static func fire(st: CombatState) -> void:
+	st.phase = PHASE_FIRE
 	var hits: Array = []
 	for side: int in 2:
 		var enemy: int = 1 - side
@@ -163,6 +288,7 @@ static func fire(st: CombatState) -> void:
 
 ## Back line (4.6): a side whose centre is empty exposes its reserve; the enemy's reserve hits it at the back-line base.
 static func backline(st: CombatState) -> void:
+	st.phase = PHASE_BACKLINE
 	var hits: Array = []
 	for side: int in 2:
 		var enemy: int = 1 - side
@@ -180,6 +306,7 @@ static func backline(st: CombatState) -> void:
 
 ## Shock (4.6): each lane fights the same lane of the enemy, both ways at once.
 static func shock(st: CombatState) -> void:
+	st.phase = PHASE_SHOCK
 	var hits: Array = []
 	var war := st.war
 	var att: Array = st.lanes[CombatState.ATTACKER]
@@ -201,6 +328,7 @@ static func shock(st: CombatState) -> void:
 ## Flanks (4.6): an enemy company with nobody opposite in its flank lane strikes this side's centre, or the nearest filled
 ## lane (centre first, then the nearer flank, then the lower index), at the flank bonus.
 static func flanks(st: CombatState) -> void:
+	st.phase = PHASE_FLANK
 	var hits: Array = []
 	var war := st.war
 	for side: int in 2:

@@ -1,0 +1,559 @@
+## BattleWindowView, BattleTiles and BattleSigns (docs/architecture/battle-board-build-plan.md 0, BB23): the battle window's
+## model of a kept battle. Genoa (GEN, the player), Savoy (SAV) and Milan (MLO) fight in made records. Planted faults (P):
+## a witness given a company key, a rank, a stance or the make-up of a reserve; a sign that the day's hits did not carry; a
+## factor of a hit that the list leaves out; a company counted twice or not at all; a traced replay that fights differently.
+extends GutTest
+
+const SAV := &"SAV"
+const MLO := &"MLO"
+const KINDS: Array[String] = ["pikemen", "crossbowmen", "knights", "bombards"]
+## What a witness never reads of a company or a blow.
+const SECRET_KEYS: Array[String] = ["key", "rank", "rank_name", "attack", "defence", "hungry", "army"]
+
+var _g: Game
+var _hex: Vector2i
+
+
+func before_each() -> void:
+	_g = ArmyFixture.game()
+	_hex = ArmyFixture.find_town(_g)
+
+
+func _company(kind: String, key: int, side: int) -> Dictionary:
+	match kind:
+		"crossbowmen":
+			return CombatFixture.crossbowmen(key, side)
+		"knights":
+			return CombatFixture.knights(key, side)
+		"bombards":
+			return CombatFixture.bombards(key, side)
+	return CombatFixture.pikemen(key, side)
+
+
+## Fighters of the given kinds, the attacker's keys from 101 and the defender's from 201.
+func _fighters(att: Array, dfn: Array) -> Array:
+	var out: Array = []
+	for i: int in att.size():
+		out.append(_company(str(att[i]), 101 + i, 0))
+	for i: int in dfn.size():
+		out.append(_company(str(dfn[i]), 201 + i, 1))
+	return out
+
+
+func _battle_input(att: Array, dfn: Array) -> Dictionary:
+	return CombatFixture.input_of(_g.defs.war, _fighters(att, dfn))
+
+
+## Fights an input and keeps the record in the game.
+func _keep(input: Dictionary, luck_seed: int = 1480, attacker: StringName = ArmyFixture.TAG, defender: StringName = SAV,
+		witnesses: PackedStringArray = PackedStringArray()) -> BattleRecord:
+	input["attacker"] = String(attacker)
+	input["defender"] = String(defender)
+	var r := CombatFixture.record_of(_g.defs.war, input, luck_seed)
+	r.id = _g.next_record_id
+	_g.next_record_id += 1
+	r.turn = _g.turn
+	r.hex = _hex
+	r.attacker = attacker
+	r.defender = defender
+	r.witnesses = witnesses
+	_g.battle_records.append(r)
+	return r
+
+
+## A battle of up to nine companies a side with every rule that may apply, from a seed.
+func _random_input(seed_value: int) -> Dictionary:
+	var rng := Rng.new()
+	rng.seed_with(seed_value * 7919)
+	var fighters: Array = []
+	for side: int in 2:
+		for i: int in rng.randi_range(1, 9):
+			var f := _company(KINDS[rng.randi_range(0, 3)], 101 + side * 100 + i, side)
+			f["rank"] = rng.randi_range(0, 2)
+			f["men"] = rng.randi_range(1, int(f["full"]))
+			f["morale"] = rng.randi_range(150, 1000)
+			fighters.append(f)
+	var war := _g.defs.war
+	var input := CombatFixture.input_of(war, fighters, rng.randi_range(0, 4) * 250, rng.randi_range(0, 3) == 0,
+		rng.randi_range(0, 4) == 0, rng.randi_range(0, 6))
+	input["crossing"] = rng.randi_range(0, 2) == 0
+	input["river"] = rng.randi_range(0, 2) == 0
+	input["uphill"] = rng.randi_range(0, 2) == 0
+	input["stance"]["def"] = "withdraw" if rng.randi_range(0, 3) == 0 else "hold"
+	input["can_retreat"] = {"att": rng.randi_range(0, 1) == 0, "def": rng.randi_range(0, 1) == 0}
+	if rng.randi_range(0, 3) == 0:
+		input["assault"] = true
+		input["garrison"] = {"men": rng.randi_range(1, 800), "full": 800, "level": rng.randi_range(1, 3), "morale": 1000}
+	return input
+
+
+## A list of a model, typed.
+func _list(value: Variant) -> Array:
+	return value
+
+
+func _view(r: BattleRecord, day: int = -1, viewer: StringName = ArmyFixture.TAG) -> Dictionary:
+	return BattleWindowView.of(_g, viewer, r.id, day)
+
+
+## The company tiles of a side's board (gone ones too), in row order.
+func _companies(side: Dictionary) -> Array:
+	var out: Array = []
+	for row: String in ["front_row", "back_row", "reserve", "ran", "gone"]:
+		for tile: Dictionary in side.get(row, []):
+			if tile.state == &"company":
+				out.append(tile)
+	return out
+
+
+func _kinds_of(signs: Array) -> Array:
+	return signs.map(func(s: Dictionary) -> StringName: return s.kind)
+
+
+func _sign(v: Dictionary, kind: StringName, side: StringName) -> Dictionary:
+	for s: Dictionary in v.signs:
+		if s.kind == kind and s.side == side:
+			return s
+	return {}
+
+
+## True when a key of this name appears anywhere in a view.
+func _has_key(value: Variant, name: String) -> bool:
+	if value is Dictionary:
+		for k: Variant in value:
+			if str(k) == name or _has_key((value as Dictionary)[k], name):
+				return true
+	elif value is Array:
+		for item: Variant in value:
+			if _has_key(item, name):
+				return true
+	return false
+
+
+func test_a_traced_replay_is_the_fight_and_its_factors_make_every_hit() -> void:
+	var war := _g.defs.war
+	var seen_kinds := {}
+	var checked := 0
+	var told: Array = BattleSigns.NOT_SIGNS.duplicate()
+	for entry: Dictionary in BattleSigns.SIGNS:
+		told.append(entry.kind)
+	for seed_value: int in range(1, 401):
+		var r := CombatFixture.record_of(war, _random_input(seed_value), seed_value)
+		var plain := Combat.replay(war, r)
+		var traced := Combat.replay_traced(war, r)
+		assert_eq(traced.frames, plain.frames, "P: seed %d: tracing changes no frame" % seed_value)
+		assert_eq(traced.end, plain.end, "P: seed %d: nor the end" % seed_value)
+		assert_eq((traced.dawns as Array).size(), (traced.frames as Array).size())
+		var full := {}
+		var stats := {}
+		for f: Dictionary in r.input.fighters:
+			full[int(f.key)] = int(f.full)
+			stats[int(f.key)] = f
+		if not (r.input.garrison as Dictionary).is_empty():
+			var level := int(r.input.garrison.level)
+			full[-1] = int(r.input.garrison.full)
+			stats[-1] = {"attack": war.garrison_attack,
+				"defence": war.garrison_defence + war.garrison_defence_per_level * level}
+		for hit: Dictionary in traced.hits:
+			var s: Dictionary = stats[int(hit.striker)]
+			var t: Dictionary = stats[int(hit.target)]
+			var want := float(full[int(hit.target)]) * float(hit.base) * float(s.attack) / float(t.defence)
+			want *= float(hit.striker_men) / float(full[int(hit.striker)]) * float(hit.spread) / 1000000.0
+			for factor: Dictionary in hit.factors:
+				seen_kinds[factor.kind] = true
+				assert_true(told.has(factor.kind), "P: the factor %s is a sign or is named as none" % factor.kind)
+				if factor.on == CombatHit.ON_DEFENCE:
+					want /= float(factor.permille) / 1000.0
+				else:
+					want *= float(factor.permille) / 1000.0
+			checked += 1
+			# Whole-number floors lose under one part in a hundred and one man.
+			if absf(want - float(hit.men)) > 1.5 + want * 0.02:
+				assert_almost_eq(float(hit.men), want, 1.5 + want * 0.02,
+					"P: seed %d: the factors listed make the hit %s" % [seed_value, hit])
+				return
+	assert_gt(checked, 3000, "enough hits were checked")
+	for entry: Dictionary in BattleSigns.SIGNS:
+		if entry.kind != BattleSigns.PULLING_OUT:
+			assert_true(seen_kinds.has(entry.kind), "the random battles met the factor %s" % entry.kind)
+
+
+func test_every_company_stands_once_and_the_losses_add_up() -> void:
+	for seed_value: int in range(1, 81):
+		var r := _keep(_random_input(seed_value), seed_value)
+		var alive := {}
+		for f: Dictionary in r.input.fighters:
+			alive[int(f.key)] = int(f.side)
+		if not (r.input.garrison as Dictionary).is_empty():
+			alive[-1] = 1
+		for day: int in range(0, r.frames.size() + 1):
+			var v := _view(r, day)
+			assert_true(v.replayed, "seed %d replays" % seed_value)
+			assert_eq(int(v.day), day)
+			for side: int in 2:
+				var s: Dictionary = v.sides[BattleWindowView.ROLES[side]]
+				var keys: Array = []
+				var men := 0
+				var lost := 0
+				for tile: Dictionary in _companies(s):
+					keys.append(int(tile.key))
+					men += int(tile.men)
+					lost += int(tile.lost)
+				var want: Array = []
+				for key: int in alive:
+					var now: int = 1
+					var was: int = 1
+					if day > 0:
+						now = int(r.frames[day - 1].men[key])
+					if day > 1:
+						was = int(r.frames[day - 2].men[key])
+					if alive[key] == side and (now > 0 or was > 0):
+						want.append(key)
+				keys.sort()
+				want.sort()
+				assert_eq(keys, want, "P: seed %d day %d side %d: each company once" % [seed_value, day, side])
+				assert_eq(men, int(s.men), "the tiles hold the side's men")
+				assert_eq(lost, int(s.round.lost), "P: seed %d day %d: the tiles' losses are the round's" % [seed_value, day])
+				var family_men := 0
+				for family: Dictionary in s.families:
+					family_men += int(family.men)
+				assert_eq(family_men, int(s.men), "the arms add up")
+				assert_eq((s.front_row as Array).size(), 3)
+				assert_eq((s.back_row as Array).size(), 3)
+				if day > 0:
+					assert_eq(int(s.front), int(r.frames[day - 1].front[side]))
+					assert_eq(int(s.die.roll), int(r.frames[day - 1].rolls[side]))
+
+
+func test_header_line_up_and_the_back_row() -> void:
+	var r := _keep(_battle_input(["pikemen", "pikemen", "pikemen", "pikemen", "crossbowmen", "bombards", "knights", "pikemen"],
+		["pikemen", "pikemen"]))
+	var v := _view(r, 0)
+	assert_true(v.line_up and v.has_line_up and v.detail)
+	assert_eq(int(v.width), 3)
+	assert_eq(int(v.centre), 1)
+	assert_eq(int(v.flee_morale), 100)
+	assert_eq(v.signs, [] as Array[Dictionary], "nothing has happened yet")
+	assert_eq(v.card, {})
+	var s: Dictionary = v.sides.attacker
+	assert_eq(s.general, {}, "the place for a general is empty")
+	assert_eq(int(s.men), 5 * 500 + 500 + 100 + 250)
+	assert_eq(int(s.companies), 8)
+	assert_eq(int(s.round.lost), 0)
+	assert_eq(int(s.die.roll), 0)
+	assert_eq(s.stance, &"attack")
+	assert_eq(_list(s.families).map(func(f: Dictionary) -> StringName: return f.family),
+		[&"foot", &"shot", &"horse", &"guns"] as Array)
+	assert_eq(int(s.families[0].men), 2500)
+	assert_eq(int(s.families[0].companies), 5)
+	# The line: knights on a flank, pikemen the rest; behind it guns first at the centre, then shot, then by id.
+	assert_eq(_list(s.front_row).map(func(t: Dictionary) -> int: return t.key), [107, 101, 102] as Array)
+	assert_eq(_list(s.back_row).map(func(t: Dictionary) -> int: return t.key), [105, 106, 103] as Array)
+	assert_eq(_list(s.reserve).map(func(t: Dictionary) -> int: return t.key), [104, 108] as Array)
+	var tile: Dictionary = s.front_row[1]
+	assert_eq([tile.state, tile.row, tile.lane, tile.family, tile.name], [&"company", &"front", 1, &"foot", "Pikemen"])
+	assert_eq([tile.men, tile.full, tile.morale, tile.attack, tile.defence, tile.rank], [500, 500, 1000, 4, 5, 0])
+	var hover: Array = _list(tile.hover).map(func(h: Dictionary) -> String: return h.text)
+	assert_true(str(hover[0]).begins_with("Pikemen · "), str(hover))
+	assert_eq(hover.slice(1), ["Front line, lane 2 of 3.", "500 of 500 men · morale 100 %", "Attack 4 · Defence 5",
+		"Strong against horse", "Weak against shot and guns from the back"])
+	assert_eq(str(s.back_row[1].hover[1].text), "Back row, lane 2 of 3: shoots from here.")
+	assert_eq(str(s.back_row[2].hover[1].text), "Back row, lane 3 of 3: waits to step up.")
+
+
+func test_the_dawn_and_the_round() -> void:
+	var r := _keep(_battle_input(["pikemen", "crossbowmen", "pikemen", "bombards"], ["pikemen", "pikemen", "pikemen", "knights"]))
+	var v := _view(r, 1)
+	assert_false((v.dawn as Dictionary).is_empty())
+	var dawn: Dictionary = v.dawn.attacker
+	assert_eq(int(dawn.front_row[1].men), 500, "the dawn has the men before the blows")
+	assert_eq(int(dawn.front_row[1].lost), 0)
+	assert_gt(_list(v.strikes).size(), 0)
+	var shock := 0
+	for strike: Dictionary in v.strikes:
+		if strike.phase == CombatHit.PHASE_SHOCK:
+			shock += 1
+			assert_eq(strike.from.lane, strike.to.lane, "a shock goes across its lane")
+			assert_ne(strike.from.side, strike.to.side)
+	assert_eq(shock, 6, "three lanes, both ways")
+	assert_eq(_list(v.fire).size(), 1, "one gun fired, from the back")
+	assert_eq([v.fire[0].side, v.fire[0].row, v.fire[0].family, v.fire[0].key], [&"attacker", &"back", &"guns", 104])
+	var gunner: Dictionary = {}
+	for tile: Dictionary in _companies(v.sides.attacker):
+		if tile.key == 104:
+			gunner = tile
+		if tile.key == 102:
+			assert_false(tile.fired, "crossbows make no smoke")
+	assert_true(gunner.fired and gunner.struck)
+	assert_eq((v.log as Array).size(), 1)
+
+
+func test_pikes_horse_flank_and_river_signs() -> void:
+	var input := _battle_input(["knights", "knights"], ["pikemen", "pikemen", "pikemen"])
+	input["river"] = true
+	var r := _keep(input)
+	var v := _view(r, 1)
+	var kinds := _kinds_of(v.signs)
+	assert_eq(str(_sign(v, &"river", &"attacker").label), "River " + Words.MINUS + "20 %")
+	assert_false(bool(_sign(v, &"river", &"attacker").good))
+	assert_eq(str(_sign(v, &"fit_horse", &"attacker").label), "Horse +40 %")
+	assert_true(bool(_sign(v, &"fit_horse", &"attacker").good))
+	assert_true(str(_sign(v, &"fit_horse", &"attacker").explanation).contains("on open ground"))
+	assert_eq(str(_sign(v, &"pikes", &"defender").label), "Pikes +25 %")
+	assert_eq(kinds.count(&"pikes"), 1, "one sign for attack and defence")
+	assert_eq(str(_sign(v, &"flank", &"defender").label), "Flank +25 %")
+	assert_true(str(_sign(v, &"flank", &"defender").explanation).contains("nobody stood in front"))
+	assert_true(kinds.find(&"flank") < kinds.find(&"river"), "the table's order")
+	assert_true(kinds.find(&"river") < kinds.find(&"fit_horse"))
+	for s: Dictionary in v.signs:
+		assert_false(BattleSigns.NOT_SIGNS.has(s.kind))
+		assert_eq(s.side_index, 0 if s.side == &"attacker" else 1)
+		assert_false(str(s.explanation).contains("{"), str(s.explanation))
+	if r.frames.size() > 1:
+		assert_false(_kinds_of(_view(r, 2).signs).has(&"river"), "P: the river counts in round 1 only")
+
+
+func test_ground_rank_and_walls_signs() -> void:
+	var war := _g.defs.war
+	var fighters := _fighters(["knights", "knights", "knights"], ["pikemen"])
+	fighters[3]["rank"] = 1
+	var input := CombatFixture.input_of(war, fighters, 0, true)
+	input["uphill"] = true
+	input["crossing"] = true
+	var v := _view(_keep(input), 1)
+	assert_eq(str(_sign(v, &"fit_horse", &"attacker").label), "Horse " + Words.MINUS + "30 %")
+	assert_eq(_kinds_of(v.signs).count(&"fit_horse"), 1, "P: horse's defence in rough ground is not told as its attack")
+	assert_eq(str(_sign(v, &"uphill", &"attacker").label), "Uphill " + Words.MINUS + "5 %")
+	assert_eq(str(_sign(v, &"crossing", &"attacker").label), "Pass " + Words.MINUS + "30 %")
+	assert_eq(str(_sign(v, &"veteran", &"defender").label), "Veteran +10 %")
+	var assault := CombatFixture.assault_input(war, _fighters(["pikemen", "pikemen"], []), 800, 2)
+	var storm := _keep(assault)
+	var first := _view(storm, 1)
+	assert_eq(str(_sign(first, &"walls", &"defender").label), "Walls +50 %")
+	var garrison: Dictionary = first.sides.defender.front_row[1]
+	assert_eq([garrison.name, garrison.key, garrison.kind, garrison.family], ["The garrison", -1, -1, &"foot"])
+	assert_eq([garrison.attack, garrison.defence], [3, 7])
+
+
+func test_a_company_that_moves_up_and_one_that_withdraws() -> void:
+	var fighters := _fighters(["pikemen", "pikemen", "pikemen"], ["pikemen", "pikemen", "pikemen", "pikemen"])
+	fighters[3]["morale"] = 20
+	var input := CombatFixture.input_of(_g.defs.war, fighters)
+	input["stance"]["def"] = "withdraw"
+	input["can_retreat"]["def"] = true
+	var r := _keep(input)
+	assert_eq(r.frames.size(), 2, "the defender leaves at day 2")
+	var one := _view(r, 1)
+	assert_eq(_list(one.sides.defender.ran).size(), 1)
+	assert_true(one.sides.defender.ran[0].ran_now)
+	var two := _view(r, 2)
+	assert_false(two.sides.defender.ran[0].ran_now)
+	assert_eq(str(_sign(two, &"moved_up", &"defender").label), "Moved up " + Words.MINUS + "50 %")
+	var up: Array = _companies(two.sides.defender).filter(func(t: Dictionary) -> bool: return t.moved_up)
+	assert_eq(up.size(), 1)
+	var out_sign: Dictionary = two.signs[0]
+	assert_eq([out_sign.kind, out_sign.side, out_sign.tone, out_sign.good], [&"pulling_out", &"defender", &"warn", false])
+	assert_true(str(out_sign.explanation).contains("5 % of its men"), str(out_sign.explanation))
+	assert_true(two.sides.defender.pulled_out)
+	assert_false(two.sides.attacker.pulled_out)
+	var card: Dictionary = two.card
+	assert_eq(card.outcome, &"victory")
+	assert_true(str(card.title).begins_with("Victory "), str(card.title))
+	assert_true(str(card.how).ends_with("pulled out · round 2"), str(card.how))
+	assert_eq(card.winner, &"attacker")
+	assert_eq(one.card, {}, "the card belongs to the last round")
+	for side: int in 2:
+		var start: int = int(two.sides[BattleWindowView.ROLES[side]].start)
+		assert_eq(int(card.lost[side]) + int(card.left[side]), start, "lost and left make the army")
+
+
+func test_the_card_of_a_retreat_a_surrender_and_a_watcher() -> void:
+	var r := _keep(_battle_input(["pikemen", "pikemen"], ["pikemen"]), 3, SAV, MLO, PackedStringArray([String(ArmyFixture.TAG)]))
+	r.end["winner"] = 0
+	r.end["how"] = "broke"
+	r.end["cause"] = "morale"
+	r.end["retreat"] = {4: _hex}
+	var watched: Dictionary = _view(r).card
+	assert_eq(watched.outcome, &"watched")
+	assert_true(str(watched.title).contains(" wins "), str(watched.title))
+	assert_true(str(watched.how).contains(" fled · round "), str(watched.how))
+	assert_eq(watched.retreat_hex, _hex)
+	assert_true(str(watched.where).contains(" falls back to "), str(watched.where))
+	_g.view_cache.clear()
+	assert_eq(_view(r, -1, MLO).card.outcome, &"defeat")
+	var last: Dictionary = r.frames[r.frames.size() - 1].men
+	r.end["how"] = "surrendered"
+	r.end["surrendered"] = PackedInt32Array([201])
+	r.end["retreat"] = {}
+	_g.view_cache.clear()
+	var taken: Dictionary = _view(r, -1, MLO).card
+	assert_eq(int(taken.captured[1]), int(last[201]))
+	assert_eq(int(taken.left[1]), 0)
+	assert_true(str(taken.where).ends_with("had no hex to fall back to."), str(taken.where))
+
+
+func test_broken_empty_and_closed_lanes() -> void:
+	var input := CombatFixture.input_of(_g.defs.war, _fighters(["pikemen", "pikemen"], ["pikemen", "pikemen"]), 0, false, true)
+	input["fighters"][2]["morale"] = 1000
+	input["fighters"][3]["men"] = 3
+	input["fighters"][3]["morale"] = 10
+	var r := _keep(input)
+	var v := _view(r, 1)
+	assert_eq(v.sides.defender.front_row[2].state, &"closed")
+	assert_eq(v.sides.defender.front_row[0].state, &"broken", "P: a held lane with no one to fill it")
+	assert_eq(str(v.sides.defender.front_row[0].hover[0].text), "Broken lane")
+	var lone := _view(_keep(_battle_input(["pikemen"], ["pikemen"])), 0)
+	assert_eq(lone.sides.attacker.front_row[0].state, &"empty", "no one ever stood there")
+
+
+func test_a_witness_reads_the_lines_and_no_company_detail() -> void:
+	var met := {}
+	for seed_value: int in range(1, 81):
+		var r := _keep(_random_input(seed_value), seed_value, SAV, MLO, PackedStringArray([String(ArmyFixture.TAG)]))
+		for day: int in range(0, r.frames.size() + 1):
+			var v := _view(r, day)
+			var exact := _view(r, day, SAV)
+			assert_eq(v.access, &"seen")
+			assert_false(v.detail)
+			for name: String in SECRET_KEYS:
+				assert_false(_has_key(v, name), "P: seed %d day %d: a witness given '%s'" % [seed_value, day, name])
+			for role: StringName in BattleWindowView.ROLES:
+				var s: Dictionary = v.sides[role]
+				assert_eq(s.families, [], "P: no make-up of an army")
+				assert_eq([s.stance, s.stance_text, s.companies, s.ran_count], [&"", "", -1, -1], "P: no stance, no counts")
+				assert_eq(s.back_row, [], "P: no back row")
+				assert_eq(s.gone, [])
+				assert_true(_list(s.reserve).size() <= 1 and _list(s.ran).size() <= 1, "P: one tile for the reserve, one for the ran")
+				assert_eq(int(s.men), int(exact.sides[role].men), "the exact men")
+				assert_eq(int(s.round.lost), int(exact.sides[role].round.lost))
+				var waiting := 0
+				for tile: Dictionary in exact.sides[role].back_row + exact.sides[role].reserve:
+					waiting += int(tile.get("men", 0))
+				var shown := 0
+				for tile: Dictionary in s.reserve:
+					shown += int(tile.men)
+				assert_eq(shown, waiting, "the reserve's men together")
+				for tile: Dictionary in _companies(s):
+					for line: Dictionary in tile.hover:
+						assert_false(str(line.text).begins_with("Attack "), "P: no attack in a witness's hover")
+			if day > 0:
+				for rows: Dictionary in (v.dawn as Dictionary).values():
+					assert_eq(rows.back_row, [])
+			for blow: Dictionary in v.strikes:
+				assert_eq([blow.from.row, blow.to.row], [&"front", &"front"], "P: only blows between the lines")
+			for s: Dictionary in v.signs:
+				met[s.kind] = true
+				assert_false(BattleSigns.RANK_SIGNS.has(s.kind), "P: a witness told a rank")
+				assert_false(str(s.explanation).contains("from the back"), str(s.explanation))
+	assert_true(met.has(&"flank") and met.has(&"fit_horse"), "a witness still reads what the lines show")
+
+
+func test_a_hidden_viewer_and_a_battle_no_longer_kept() -> void:
+	var r := _keep(_battle_input(["pikemen"], ["pikemen"]), 1, SAV, MLO)
+	assert_eq(_view(r), {}, "P: an unseen battle is nothing")
+	assert_eq(BattleWindowView.of(_g, &"", 9999), {})
+	_g.battle_records.erase(r)
+	_g.chronicle.entries.append({"kind": "battle_ended", "turn": _g.turn, "tag": "SAV", "attacker": "SAV",
+		"defender": "MLO", "winner": "SAV", "how": "broke", "cause": "centre", "days": 2, "record": r.id,
+		"name": "Battle of Test, 1480", "year": 1480, "hex": _hex, "killed": {}, "wounded": {},
+		"witnesses": PackedStringArray(["SAV"])})
+	_g.view_cache.clear()
+	var gone := BattleWindowView.of(_g, SAV, r.id)
+	assert_false(bool(gone.kept))
+	assert_eq(str(gone.note), BattleView.GONE_NOTE)
+
+
+func test_a_record_that_no_longer_replays_shows_its_frames_only() -> void:
+	var r := _keep(_battle_input(["pikemen", "knights"], ["pikemen", "pikemen"]))
+	r.luck_before += 1
+	var v := _view(r, 0)
+	assert_false(v.replayed or v.line_up or v.has_line_up)
+	assert_eq(int(v.day), 1, "with no line-up, day 0 is round 1")
+	assert_eq(_list(v.log).size(), 1)
+	assert_eq(v.signs, [] as Array[Dictionary], "P: no sign from a fight that is not this one")
+	assert_eq([v.strikes, v.fire, v.dawn], [[], [], {}])
+	assert_eq(int(v.sides.attacker.men), int(r.frames[0].men[101]) + int(r.frames[0].men[102]))
+	assert_gt(int(v.sides.attacker.round.lost), 0)
+	var odd := _keep(_battle_input(["pikemen"], ["pikemen"]))
+	(odd.input["fighters"] as Array).append("junk")
+	assert_false(_view(odd).replayed, "a damaged input is not fought")
+
+
+func test_a_saved_record_replays() -> void:
+	var made := _keep(_random_input(12), 12)
+	var back := BattleRecord.from_dict(JSON.parse_string(JSON.stringify(made.to_dict())) as Dictionary)
+	_g.battle_records.erase(made)
+	_g.battle_records.append(back)
+	_g.view_cache.clear()
+	assert_true(_view(back).replayed)
+
+
+func test_a_hostile_record_gives_a_model_or_nothing() -> void:
+	var odd := _keep(_battle_input(["pikemen", "pikemen"], ["pikemen", "knights"]))
+	var fighters: Array = odd.input["fighters"]
+	(fighters[0] as Dictionary)["kind"] = {"not": "a number"}
+	fighters[1] = "junk"
+	fighters.append(7)
+	var huge := _keep(_battle_input(["pikemen"], ["pikemen"]))
+	for f: Variant in huge.input["fighters"]:
+		(f as Dictionary)["men"] = 9223372036854775807
+	huge.frames[0]["rolls"] = PackedInt32Array([2147483647, -2147483648])
+	var bogus := _keep(_battle_input(["pikemen"], ["pikemen"]))
+	bogus.input["fighters"] = "bogus"
+	for r: BattleRecord in [odd, huge, bogus]:
+		for day: int in [-1, 0, 1]:
+			var v := _view(r, day)
+			assert_false(v.is_empty())
+			assert_false(v.replayed)
+	var missing := _keep(_battle_input(["pikemen"], ["pikemen"]))
+	missing.frames[0].erase("men")
+	assert_eq(_view(missing), {}, "a frame without its fields gives nothing")
+
+
+## A front of seven lanes, as a later build's record will hold it: the model follows the record's width.
+func test_a_front_of_seven_lanes() -> void:
+	var kinds := ["pikemen", "pikemen", "pikemen", "pikemen", "pikemen", "pikemen", "pikemen", "bombards",
+		"crossbowmen", "knights"]
+	var input := _battle_input(kinds, kinds)
+	input["width"] = 7
+	var r := _keep(input)
+	var men := {}
+	var morale := {}
+	for f: Dictionary in input.fighters:
+		men[int(f.key)] = int(f.men)
+		morale[int(f.key)] = 800
+	var lanes := [PackedInt32Array([101, 102, 103, 104, 105, 106, -2]), PackedInt32Array([201, 202, 203, 204, 205, 206, 207])]
+	r.frames.assign([{"day": 1, "rolls": PackedInt32Array([4, 2]), "lanes": lanes, "men": men, "morale": morale,
+		"routed": PackedInt32Array(), "shaken": PackedInt32Array(), "killed": PackedInt32Array([0, 0]),
+		"wounded": PackedInt32Array([0, 0]), "front": PackedInt32Array([800, 800]), "broke": -1, "cause": "",
+		"withdrew": 0}])
+	r.end["days"] = 1
+	var v := _view(r)
+	assert_eq([v.width, v.centre, v.replayed], [7, 3, false])
+	var s: Dictionary = v.sides.attacker
+	assert_eq(_list(s.front_row).size(), 7)
+	assert_eq(_list(s.back_row).size(), 7)
+	assert_eq(s.front_row[6].state, &"empty")
+	assert_eq(_list(s.back_row).map(func(t: Dictionary) -> int: return int(t.get("key", 0))), [0, 110, 109, 108, 107, 0, 0] as Array)
+	var old := BattleView.of(_g, ArmyFixture.TAG, r.id)
+	assert_eq(int(old.ground.lanes_open), 7)
+	assert_eq(_list(old.side[String(SAV)].lanes).size(), 7)
+	assert_eq(BattleTiles.centre_out(7), PackedInt32Array([3, 2, 4, 1, 5, 0, 6]))
+	assert_eq(BattleTiles.centre_out(3), CombatState.FILL_ORDER, "three lanes fill as the fight fills them")
+
+
+## The triangle's words follow the war's numbers: pikes count against horse.
+func test_the_families_cover_every_branch() -> void:
+	for branch: StringName in WarDef.BRANCHES:
+		assert_eq(str(BattleTiles.family_of(String(branch)).branch), String(branch))
+	assert_gt(_g.defs.war.pikes_vs_horse_permille, 1000, "foot is told as strong against horse")
+
+
+func test_the_model_changes_nothing() -> void:
+	var r := _keep(_random_input(5), 5)
+	var before := r.digest()
+	var luck: int = _g.luck.world.get_state()
+	_view(r, 0)
+	_view(r)
+	assert_eq(r.digest(), before)
+	assert_eq(_g.luck.world.get_state(), luck, "P: no draw on the game's luck")

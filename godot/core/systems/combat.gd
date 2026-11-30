@@ -21,7 +21,12 @@ const ODDS_UNIT := 1000
 ## (BattleRecord.FRAME_KEYS), end: the end (BattleRecord.END_KEYS, with retreat, surrendered, returned, stormed and sacked
 ## left for Battles to fill)}. The input is not changed.
 static func fight(war: WarDef, input: Dictionary, rng: Rng) -> Dictionary:
-	var st: CombatState = CombatInput.state(war, input, rng)
+	return _run(CombatInput.state(war, input, rng))
+
+
+## The day loop of fight, on a state made from an input.
+static func _run(st: CombatState) -> Dictionary:
+	var war := st.war
 	var frames: Array = []
 	for day: int in range(1, war.battle_days + 1):
 		st.day = day
@@ -40,9 +45,26 @@ static func replay(war: WarDef, record: BattleRecord) -> Dictionary:
 	return fight(war, record.input, rng)
 
 
+## replay with what happened inside the days, for the battle window: {frames, end, hits: one entry a hit {day, phase,
+## striker, target, base, striker_men, spread, men, factors (CombatHit.factors)}, dawns: one entry a day, the two sides'
+## lanes after the deploy}. The same fight as replay: tracing draws nothing and changes nothing. As fight, it takes a valid
+## input (CombatInput.validate).
+static func replay_traced(war: WarDef, record: BattleRecord) -> Dictionary:
+	var rng := Rng.new()
+	rng.set_state(record.luck_before)
+	var st: CombatState = CombatInput.state(war, record.input, rng)
+	st.tracing = true
+	var out := _run(st)
+	out["hits"] = st.hits_traced
+	out["dawns"] = st.dawn_lanes
+	return out
+
+
 static func _day(st: CombatState) -> void:
 	CombatDay.begin(st)
 	CombatDay.deploy(st)
+	if st.tracing:
+		st.dawn_lanes.append([PackedInt32Array(st.lanes[0] as Array), PackedInt32Array(st.lanes[1] as Array)])
 	st.rolls = PackedInt32Array([st.rng.randi_range(1, 6), st.rng.randi_range(1, 6)])
 	CombatHit.fire(st)
 	CombatHit.backline(st)

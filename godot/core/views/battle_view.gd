@@ -68,13 +68,13 @@ static func _make_of(game: Game, viewer: StringName, record_id: int, day: int) -
 	var r := Battles.record(game, record_id)
 	if r == null:
 		return _gone(game, viewer, record_id)
-	if not _well_formed(r):
+	if not well_formed(r):
 		return {}
 	var acc := access(game, viewer, r)
 	if acc == &"hidden" or r.frames.is_empty():
 		return {}
 	var seen := acc == &"seen"
-	var idx := _index_of_day(r, day)
+	var idx := index_of_day(r, day)
 	var frame: Dictionary = r.frames[idx]
 	var names := _names_of(game, viewer, r.attacker, r.defender)
 	var refs := _refs(game, viewer, r.attacker, r.defender)
@@ -84,7 +84,7 @@ static func _make_of(game: Game, viewer: StringName, record_id: int, day: int) -
 	sides[refs.defender] = _side(game, r, SIDE_DEFENDER, idx, seen, viewer_side, _name_of(names, r.defender), refs.named_defender)
 	return {
 		"access": acc, "kept": true, "id": r.id, "name": r.name, "year": r.year, "hex": r.hex,
-		"place": Words.place(game, r.hex), "days": _int(r.end.get("days", 0)), "day": _int(frame["day"]), "index": idx,
+		"place": Words.place(game, r.hex), "days": int_of(r.end.get("days", 0)), "day": int_of(frame["day"]), "index": idx,
 		"sides": {"attacker": [refs.attacker], "defender": [refs.defender]},
 		"viewer_side": viewer_side, "ground": _ground(game, r, refs.defender),
 		"side": sides, "log": _log(r, idx, names, viewer_side),
@@ -110,11 +110,11 @@ static func _gone(game: Game, viewer: StringName, record_id: int) -> Dictionary:
 	var killed := _pair_text(entry.get("killed", {}), attacker, defender, refs)
 	var wounded := _pair_text(entry.get("wounded", {}), attacker, defender, refs)
 	var result := _winner_ref(_result_text(names, attacker, defender, winner, str(entry.get("how", "")),
-		str(entry.get("cause", "")), _int(entry.get("days", 0)), Army.NO_HEX, own), attacker, defender, refs)
+		str(entry.get("cause", "")), int_of(entry.get("days", 0)), Army.NO_HEX, own), attacker, defender, refs)
 	return {
 		"access": acc, "kept": false, "id": record_id, "name": str(entry.get("name", "")),
-		"year": _int(entry.get("year", 0)), "hex": hex, "place": Words.place(game, hex),
-		"days": _int(entry.get("days", 0)), "day": 0, "index": -1,
+		"year": int_of(entry.get("year", 0)), "hex": hex, "place": Words.place(game, hex),
+		"days": int_of(entry.get("days", 0)), "day": 0, "index": -1,
 		"sides": {"attacker": [refs.attacker], "defender": [refs.defender]},
 		"viewer_side": own, "ground": {}, "side": {},
 		"totals": {"killed": killed, "wounded": wounded}, "log": [], "result": result, "note": GONE_NOTE,
@@ -125,7 +125,7 @@ static func _chronicle_entry(game: Game, record_id: int) -> Dictionary:
 	if record_id < 0:
 		return {}
 	for e: Dictionary in game.chronicle.entries:
-		if str(e.get("kind", "")) == "battle_ended" and _int(e.get("record", -1)) == record_id:
+		if str(e.get("kind", "")) == "battle_ended" and int_of(e.get("record", -1)) == record_id:
 			return e
 	return {}
 
@@ -133,8 +133,8 @@ static func _chronicle_entry(game: Game, record_id: int) -> Dictionary:
 static func _pair_text(value: Variant, attacker: StringName, defender: StringName, refs: Dictionary) -> Dictionary:
 	var out := {}
 	if value is Dictionary:
-		var n_a := _int((value as Dictionary).get(String(attacker), 0))
-		var n_d := _int((value as Dictionary).get(String(defender), 0))
+		var n_a := int_of((value as Dictionary).get(String(attacker), 0))
+		var n_d := int_of((value as Dictionary).get(String(defender), 0))
 		out[refs.attacker] = n_a
 		out[refs.defender] = n_d
 	return out
@@ -143,7 +143,7 @@ static func _pair_text(value: Variant, attacker: StringName, defender: StringNam
 static func _make_sites(game: Game, viewer: StringName) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for r: BattleRecord in game.battle_records:
-		if r.turn != game.turn - 1 or not _well_formed(r):
+		if r.turn != game.turn - 1 or not well_formed(r):
 			continue
 		var acc := access(game, viewer, r)
 		if acc == &"hidden" or r.frames.is_empty():
@@ -151,7 +151,7 @@ static func _make_sites(game: Game, viewer: StringName) -> Array[Dictionary]:
 		var front: PackedInt32Array = (r.frames[r.frames.size() - 1]["front"] as PackedInt32Array)
 		var shown := PackedInt32Array([front[0], front[1]])
 		out.append({
-			"record": r.id, "hex": r.hex, "name": r.name, "tone": _tone(_viewer_side(r, viewer), _int(r.end.get("winner", -1))),
+			"record": r.id, "hex": r.hex, "name": r.name, "tone": tone_for(_viewer_side(r, viewer), int_of(r.end.get("winner", -1))),
 			"front": shown, "attacker_colour_id": _colour(game, viewer, r, r.attacker), "defender_colour_id": _colour(game, viewer, r, r.defender),
 		})
 	return out
@@ -167,13 +167,13 @@ static func _side(game: Game, r: BattleRecord, side: int, idx: int, seen: bool, 
 	var keys := _side_keys(r, side)
 	var men_now := 0
 	for key: int in keys:
-		men_now += _int((frame["men"] as Dictionary).get(key, 0))
+		men_now += int_of((frame["men"] as Dictionary).get(key, 0))
 	var start := _start_men(r, side)
-	var roll := _int((frame["rolls"] as PackedInt32Array)[side])
-	var mult := _mult_of(game, roll)
-	var front := _int((frame["front"] as PackedInt32Array)[side])
-	var killed := _int((r.end["killed"] as PackedInt32Array)[side])
-	var wounded := _int((r.end["wounded_total"] as PackedInt32Array)[side])
+	var roll := int_of((frame["rolls"] as PackedInt32Array)[side])
+	var mult := mult_of(game, roll)
+	var front := int_of((frame["front"] as PackedInt32Array)[side])
+	var killed := int_of((r.end["killed"] as PackedInt32Array)[side])
+	var wounded := int_of((r.end["wounded_total"] as PackedInt32Array)[side])
 	var stance := ""
 	if not seen:
 		stance = _stance_text(r, side)
@@ -185,7 +185,7 @@ static func _side(game: Game, r: BattleRecord, side: int, idx: int, seen: bool, 
 		"role_text": role, "general_text": "No general",
 		"men": men_now, "start": start, "killed": killed,
 		"wounded": wounded, "roll": roll, "mult_text": "×%.1f" % (mult / 1000.0),
-		"mult_tone": _mult_tone(mult), "front": front,
+		"mult_tone": mult_tone(mult), "front": front,
 		"stance_text": stance, "lanes": _lanes(game, r, side, idx, seen), "reserve": _reserve(game, r, side, idx, seen),
 		"routed": _routed(game, r, side, idx, seen),
 	}
@@ -194,21 +194,21 @@ static func _side(game: Game, r: BattleRecord, side: int, idx: int, seen: bool, 
 ## The keys of a side's companies in the record's input (the garrison with the defender's centre).
 static func _side_keys(r: BattleRecord, side: int) -> Array[int]:
 	var out: Array[int] = []
-	for f: Dictionary in _fighters(r):
-		if _int(f.get("side", -1)) == side:
-			out.append(_int(f.get("key", 0)))
-	if side == SIDE_DEFENDER and not _garrison(r).is_empty():
+	for f: Dictionary in fighters_of(r):
+		if int_of(f.get("side", -1)) == side:
+			out.append(int_of(f.get("key", 0)))
+	if side == SIDE_DEFENDER and not garrison_input(r).is_empty():
 		out.append(GARRISON)
 	return out
 
 
 static func _start_men(r: BattleRecord, side: int) -> int:
 	var total := 0
-	for f: Dictionary in _fighters(r):
-		if _int(f.get("side", -1)) == side:
-			total += _int(f.get("men", 0))
+	for f: Dictionary in fighters_of(r):
+		if int_of(f.get("side", -1)) == side:
+			total += int_of(f.get("men", 0))
 	if side == SIDE_DEFENDER:
-		total += _int(_garrison(r).get("men", 0))
+		total += int_of(garrison_input(r).get("men", 0))
 	return total
 
 
@@ -227,10 +227,10 @@ static func _stance_text(r: BattleRecord, side: int) -> String:
 static func _lanes(game: Game, r: BattleRecord, side: int, idx: int, seen: bool) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var lanes: Array = (r.frames[idx]["lanes"] as Array)
-	var narrow := _flag(_ground_of(r).get("narrow", false))
+	var narrow := flag_of(ground_of(r).get("narrow", false))
 	var line: PackedInt32Array = lanes[side]
-	for i: int in LANES:
-		var key := _int(line[i])
+	for i: int in line.size():
+		var key := int_of(line[i])
 		var closed := narrow and i == NARROW_CLOSED_LANE
 		if key == EMPTY or key < -1:
 			out.append(_empty_lane(closed, not closed and _held_before(r, side, i, idx)))
@@ -247,7 +247,7 @@ static func _empty_lane(closed: bool, broken: bool) -> Dictionary:
 static func _held_before(r: BattleRecord, side: int, lane: int, idx: int) -> bool:
 	for j: int in idx:
 		var line: PackedInt32Array = (r.frames[j]["lanes"] as Array)[side]
-		if _int(line[lane]) != EMPTY and _int(line[lane]) >= -1:
+		if int_of(line[lane]) != EMPTY and int_of(line[lane]) >= -1:
 			return true
 	return false
 
@@ -255,16 +255,16 @@ static func _held_before(r: BattleRecord, side: int, lane: int, idx: int) -> boo
 ## One company's entry at a day. The key (its unit id) is given to the exact view only.
 static func _company(game: Game, r: BattleRecord, key: int, idx: int, seen: bool, closed: bool) -> Dictionary:
 	var frame: Dictionary = r.frames[idx]
-	var ud := _unit_of(game, r, key)
+	var ud := unit_of(game, r, key)
 	var routed := (frame["routed"] as PackedInt32Array).has(key)
 	var entry := {
 		"empty": false, "closed": closed, "broken": false,
 		"kind": ud.id if ud != null else -1,
 		"name": ud.name if ud != null else "the garrison",
 		"figure": ud.figure if ud != null else &"",
-		"men": _int((frame["men"] as Dictionary).get(key, 0)),
+		"men": int_of((frame["men"] as Dictionary).get(key, 0)),
 		"full": _fighter_full(r, key),
-		"morale": _int((frame["morale"] as Dictionary).get(key, 0)),
+		"morale": int_of((frame["morale"] as Dictionary).get(key, 0)),
 		"routed": routed, "shaken": (frame["shaken"] as PackedInt32Array).has(key),
 		"fires": not routed,
 	}
@@ -283,7 +283,7 @@ static func _reserve(game: Game, r: BattleRecord, side: int, idx: int, seen: boo
 	for key: int in _side_keys(r, side):
 		if key == GARRISON or in_lane.has(key) or (frame["routed"] as PackedInt32Array).has(key):
 			continue
-		if _int((frame["men"] as Dictionary).get(key, 0)) <= 0:
+		if int_of((frame["men"] as Dictionary).get(key, 0)) <= 0:
 			continue
 		out.append(_company(game, r, key, idx, false, false))
 	return _aggregate(out, true) if seen else out
@@ -302,11 +302,11 @@ static func _aggregate(entries: Array[Dictionary], fires: bool) -> Array[Diction
 	var kind_men := {}
 	var sample := {}
 	for e: Dictionary in entries:
-		var m := _int(e["men"])
+		var m := int_of(e["men"])
 		total += m
-		weighted += m * _int(e["morale"])
-		var k := _int(e["kind"])
-		kind_men[k] = _int(kind_men.get(k, 0)) + m
+		weighted += m * int_of(e["morale"])
+		var k := int_of(e["kind"])
+		kind_men[k] = int_of(kind_men.get(k, 0)) + m
 		if not sample.has(k):
 			sample[k] = e
 	var best := -1
@@ -314,9 +314,9 @@ static func _aggregate(entries: Array[Dictionary], fires: bool) -> Array[Diction
 	var kinds: Array = kind_men.keys()
 	kinds.sort()
 	for k: Variant in kinds:
-		if _int(kind_men[k]) > best_men:
-			best_men = _int(kind_men[k])
-			best = _int(k)
+		if int_of(kind_men[k]) > best_men:
+			best_men = int_of(kind_men[k])
+			best = int_of(k)
 	var morale := weighted / total if total > 0 else 0
 	var lead: Dictionary = sample[best]
 	out.append({"empty": false, "closed": false, "broken": false, "kind": best, "name": lead["name"],
@@ -337,27 +337,28 @@ static func _routed(game: Game, r: BattleRecord, side: int, idx: int, seen: bool
 
 
 static func _ground(game: Game, r: BattleRecord, helps: String) -> Dictionary:
-	var g := _ground_of(r)
+	var g := ground_of(r)
 	var i := game.map.index_of(r.hex)
 	var terrain_name := "Open ground"
 	if i >= 0:
-		var td := game.defs.terrain(_int(game.map.cover[i]))
+		var td := game.defs.terrain(int_of(game.map.cover[i]))
 		if td != null and not td.name.is_empty():
 			terrain_name = td.name
-	var narrow := _flag(g.get("narrow", false))
-	var lanes_open := LANES - 1 if narrow else LANES
+	var narrow := flag_of(g.get("narrow", false))
+	var width := width_of(r)
+	var lanes_open := width - 1 if narrow else width
 	var chips: Array[Dictionary] = []
 	var defender := helps
-	if _flag(r.input.get("crossing", false)):
+	if flag_of(r.input.get("crossing", false)):
 		chips.append({"text": "Pass crossing", "icon": &"pass", "helps": defender})
-	if _flag(r.input.get("river", false)):
+	if flag_of(r.input.get("river", false)):
 		chips.append({"text": "River crossing", "icon": &"river", "helps": defender})
-	if _flag(r.input.get("uphill", false)):
+	if flag_of(r.input.get("uphill", false)):
 		chips.append({"text": "Uphill", "icon": &"hill", "helps": defender})
-	var defence := _int(g.get("defence", 0))
+	var defence := int_of(g.get("defence", 0))
 	if defence > 0:
 		chips.append({"text": "Cover: defence +%d %%" % (defence / 10), "icon": &"shield", "helps": defender})
-	if _flag(r.input.get("assault", false)):
+	if flag_of(r.input.get("assault", false)):
 		chips.append({"text": "Assault on a fortress", "icon": &"walls", "helps": defender})
 	var text := "%s · %d lanes" % [terrain_name, lanes_open]
 	return {"text": text, "lanes_open": lanes_open, "chips": chips}
@@ -367,13 +368,13 @@ static func _log(r: BattleRecord, idx: int, names: Dictionary, viewer_side: Stri
 	var out: Array[Dictionary] = []
 	for j: int in range(0, idx + 1):
 		var frame: Dictionary = r.frames[j]
-		out.append({"day": _int(frame["day"]), "text": _line(r, frame, names),
+		out.append({"day": int_of(frame["day"]), "text": _line(r, frame, names),
 			"tone": _tone_of_day(frame, viewer_side)})
 	return out
 
 
 static func _tone_of_day(frame: Dictionary, viewer_side: StringName) -> StringName:
-	var broke := _int(frame["broke"])
+	var broke := int_of(frame["broke"])
 	if broke < 0 or viewer_side == &"":
 		return TONE_PLAIN
 	return TONE_BAD if SIDE_WORDS[broke] == viewer_side else TONE_GOOD
@@ -386,18 +387,18 @@ static func _line(r: BattleRecord, frame: Dictionary, names: Dictionary) -> Stri
 	var b := Words.number(wounded[0])
 	var c := Words.number(killed[1])
 	var d := Words.number(wounded[1])
-	var text := "Day %d: %s %s killed, %s wounded; %s %s killed, %s wounded." % [_int(frame["day"]),
+	var text := "Day %d: %s %s killed, %s wounded; %s %s killed, %s wounded." % [int_of(frame["day"]),
 		_name_of(names, r.attacker), a, b, _name_of(names, r.defender), c, d]
-	var broke := _int(frame["broke"])
+	var broke := int_of(frame["broke"])
 	if broke >= 0:
 		var loser := r.attacker if broke == SIDE_ATTACKER else r.defender
 		var cause := str(frame["cause"])
-		var who := _sentence(_name_of(names, loser))
+		var who := sentence(_name_of(names, loser))
 		text += " %s broke (%s)." % [who, cause] if cause != "" else " %s broke." % who
-	var withdrew := _int(frame["withdrew"])
+	var withdrew := int_of(frame["withdrew"])
 	if withdrew > 0:
 		var who := r.attacker if withdrew - 1 == SIDE_ATTACKER else r.defender
-		text += " %s withdrew." % _sentence(_name_of(names, who))
+		text += " %s withdrew." % sentence(_name_of(names, who))
 	return text
 
 
@@ -411,8 +412,8 @@ static func _result(names: Dictionary, attacker: StringName, defender: StringNam
 	keys.sort()
 	if not keys.is_empty() and typeof(spots[keys[0]]) == TYPE_VECTOR2I:
 		retreat = spots[keys[0]]
-	return _result_text(names, attacker, defender, _int(end.get("winner", -1)), str(end.get("how", "")),
-		str(end.get("cause", "")), _int(end.get("days", 0)), retreat, viewer_side)
+	return _result_text(names, attacker, defender, int_of(end.get("winner", -1)), str(end.get("how", "")),
+		str(end.get("cause", "")), int_of(end.get("days", 0)), retreat, viewer_side)
 
 
 static func _result_text(names: Dictionary, attacker: StringName, defender: StringName, winner: int, how: String,
@@ -439,17 +440,17 @@ static func _result_text(names: Dictionary, attacker: StringName, defender: Stri
 			tail = "%s was destroyed" % loser
 		_:
 			tail = "%s left the field" % loser
-	var text := "%s won in %s: %s." % [_sentence(_name_of(names, win_tag)), Words.plural(days, "day", "days"), tail]
-	return {"text": text, "tone": _tone(viewer_side, winner), "winner": String(win_tag), "how": how}
+	var text := "%s won in %s: %s." % [sentence(_name_of(names, win_tag)), Words.plural(days, "day", "days"), tail]
+	return {"text": text, "tone": tone_for(viewer_side, winner), "winner": String(win_tag), "how": how}
 
 
 # --- helpers ------------------------------------------------------------------------------------------------------
 
 
-static func _index_of_day(r: BattleRecord, day: int) -> int:
+static func index_of_day(r: BattleRecord, day: int) -> int:
 	if day >= 0:
 		for j: int in r.frames.size():
-			if _int(r.frames[j]["day"]) == day:
+			if int_of(r.frames[j]["day"]) == day:
 				return j
 	return r.frames.size() - 1
 
@@ -467,13 +468,13 @@ static func _viewer_side_of(attacker: StringName, defender: StringName, viewer: 
 
 
 ## A tone for the viewer's side from the winner side (0 attacker, 1 defender, -1 a draw).
-static func _tone(viewer_side: StringName, winner: int) -> StringName:
+static func tone_for(viewer_side: StringName, winner: int) -> StringName:
 	if viewer_side == &"" or winner < 0:
 		return TONE_PLAIN
 	return TONE_GOOD if SIDE_WORDS[winner] == viewer_side else TONE_BAD
 
 
-static func _mult_tone(mult: int) -> StringName:
+static func mult_tone(mult: int) -> StringName:
 	if mult > 1000:
 		return TONE_GOOD
 	if mult < 1000:
@@ -481,14 +482,14 @@ static func _mult_tone(mult: int) -> StringName:
 	return TONE_PLAIN
 
 
-static func _mult_of(game: Game, roll: int) -> int:
+static func mult_of(game: Game, roll: int) -> int:
 	var dice: PackedInt32Array = game.defs.war.dice_permille
 	if roll < 1 or roll > dice.size():
 		return 1000
 	return dice[roll - 1]
 
 
-static func _fighters(r: BattleRecord) -> Array:
+static func fighters_of(r: BattleRecord) -> Array:
 	var out: Array = []
 	var raw: Variant = r.input.get("fighters", [])
 	if not (raw is Array):
@@ -499,34 +500,34 @@ static func _fighters(r: BattleRecord) -> Array:
 	return out
 
 
-static func _garrison(r: BattleRecord) -> Dictionary:
+static func garrison_input(r: BattleRecord) -> Dictionary:
 	var g: Variant = r.input.get("garrison", {})
 	return g as Dictionary if g is Dictionary else {}
 
 
-static func _ground_of(r: BattleRecord) -> Dictionary:
+static func ground_of(r: BattleRecord) -> Dictionary:
 	var g: Variant = r.input.get("ground", {})
 	return g as Dictionary if g is Dictionary else {}
 
 
 static func _fighter_full(r: BattleRecord, key: int) -> int:
-	for f: Dictionary in _fighters(r):
-		if _int(f.get("key", -9)) == key:
-			return _int(f.get("full", 0))
-	return _int(_garrison(r).get("full", 0)) if key == GARRISON else 0
+	for f: Dictionary in fighters_of(r):
+		if int_of(f.get("key", -9)) == key:
+			return int_of(f.get("full", 0))
+	return int_of(garrison_input(r).get("full", 0)) if key == GARRISON else 0
 
 
 ## The unit def of a company: the fighter's `kind` (a UnitDef id, the record's input since B8) when it has one; else matched by
 ## its branch and its stats as the input gives them (records kept before B8); null for the garrison.
-static func _unit_of(game: Game, r: BattleRecord, key: int) -> UnitDef:
+static func unit_of(game: Game, r: BattleRecord, key: int) -> UnitDef:
 	if key == GARRISON:
 		return null
-	for f: Dictionary in _fighters(r):
-		if _int(f.get("key", -9)) != key:
+	for f: Dictionary in fighters_of(r):
+		if int_of(f.get("key", -9)) != key:
 			continue
 		var kind: Variant = f.get("kind", -1)
-		if typeof(kind) == TYPE_INT and _int(kind) >= 0 and game.defs.unit_def(_int(kind)) != null:
-			return game.defs.unit_def(_int(kind))
+		if typeof(kind) == TYPE_INT and int_of(kind) >= 0 and game.defs.unit_def(int_of(kind)) != null:
+			return game.defs.unit_def(int_of(kind))
 		var branch := str(f.get("branch", ""))
 		var fallback: UnitDef = null
 		for ud: UnitDef in game.defs.units:
@@ -534,8 +535,8 @@ static func _unit_of(game: Game, r: BattleRecord, key: int) -> UnitDef:
 				continue
 			if fallback == null:
 				fallback = ud
-			if ud.men == _int(f.get("full", -1)) and ud.attack == _int(f.get("attack", -1)) \
-					and ud.defence == _int(f.get("defence", -1)) and ud.fire_permille == _int(f.get("fire", -1)):
+			if ud.men == int_of(f.get("full", -1)) and ud.attack == int_of(f.get("attack", -1)) \
+					and ud.defence == int_of(f.get("defence", -1)) and ud.fire_permille == int_of(f.get("fire", -1)):
 				return ud
 		return fallback
 	return null
@@ -585,7 +586,7 @@ static func _colour(game: Game, viewer: StringName, r: BattleRecord, tag: String
 
 
 ## A name at the start of a sentence: its first letter capitalised ("a country" reads "A country").
-static func _sentence(text: String) -> String:
+static func sentence(text: String) -> String:
 	return text.substr(0, 1).to_upper() + text.substr(1)
 
 
@@ -619,7 +620,7 @@ static func _coords(hex: Vector2i) -> String:
 
 
 ## A whole number from a value of any type: ints as they are, floats rounded down, numeric text read; anything else 0.
-static func _int(value: Variant) -> int:
+static func int_of(value: Variant) -> int:
 	match typeof(value):
 		TYPE_INT:
 			return value
@@ -631,7 +632,7 @@ static func _int(value: Variant) -> int:
 
 
 ## A flag from a value of any type: true only for a bool true.
-static func _flag(value: Variant) -> bool:
+static func flag_of(value: Variant) -> bool:
 	return typeof(value) == TYPE_BOOL and value
 
 
@@ -646,7 +647,7 @@ static func _ints_of(value: Variant, size: int) -> bool:
 ## True when the record has the shape the view reads: a day list of full frames (every key, the sizes of the sides' pairs
 ## and of the lanes), an end with its counts and words, and an input dictionary. A record from outside the game that does
 ## not have this shape gives nothing, so no view reads a missing field or one of the wrong kind.
-static func _well_formed(r: BattleRecord) -> bool:
+static func well_formed(r: BattleRecord) -> bool:
 	if r.frames.is_empty() or typeof(r.input) != TYPE_DICTIONARY or typeof(r.end) != TYPE_DICTIONARY:
 		return false
 	var e: Dictionary = r.end
@@ -658,13 +659,27 @@ static func _well_formed(r: BattleRecord) -> bool:
 		return false
 	if typeof(e.get("retreat")) != TYPE_DICTIONARY:
 		return false
+	var width := width_of(r)
 	for f: Variant in r.frames:
-		if typeof(f) != TYPE_DICTIONARY or not _frame_ok(f as Dictionary):
+		if typeof(f) != TYPE_DICTIONARY or not _frame_ok(f as Dictionary, width):
 			return false
 	return true
 
 
-static func _frame_ok(f: Dictionary) -> bool:
+## The width of a record's front in lanes: the input's `width` when it names one, else the lanes of its first frame (today's
+## records have LANES). 0 when that is not an odd number from LANES up.
+static func width_of(r: BattleRecord) -> int:
+	var width := 0
+	if r.input.has("width"):
+		width = int_of(r.input["width"])
+	elif not r.frames.is_empty():
+		var lanes: Variant = r.frames[0].get("lanes", null)
+		if lanes is Array and not (lanes as Array).is_empty() and typeof((lanes as Array)[0]) == TYPE_PACKED_INT32_ARRAY:
+			width = ((lanes as Array)[0] as PackedInt32Array).size()
+	return width if width >= LANES and width % 2 == 1 else 0
+
+
+static func _frame_ok(f: Dictionary, width: int) -> bool:
 	for key: String in BattleRecord.FRAME_KEYS:
 		if not f.has(key):
 			return false
@@ -680,6 +695,6 @@ static func _frame_ok(f: Dictionary) -> bool:
 	if not (lanes is Array) or (lanes as Array).size() != 2:
 		return false
 	for line: Variant in lanes as Array:
-		if not _ints_of(line, LANES):
+		if width == 0 or not _ints_of(line, width):
 			return false
 	return true

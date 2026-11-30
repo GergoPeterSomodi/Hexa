@@ -97,6 +97,14 @@ static func place_known(game: Game, viewer: StringName, hex: Vector2i) -> String
 	return place(game, hex, viewer)
 
 
+## "at Cerano", "near Cerano" or "at (7, 12)": a hex by name alone, for a heading, read for `viewer` as `place`.
+static func heading_place(game: Game, hex: Vector2i, viewer: StringName = &"") -> String:
+	var found := _pick(game, hex, viewer)
+	if found.is_empty():
+		return "at (%d, %d)" % [hex.x, hex.y]
+	return "%s %s" % ["at" if int(found[1]) == 0 else "near", found[0]]
+
+
 ## "1,000 men".
 static func men(n: int) -> String:
 	return "%s men" % number(n)
