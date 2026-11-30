@@ -93,9 +93,15 @@ static func of_lost(side: Dictionary, line_up: bool) -> Dictionary:
 	var now: Dictionary = side["round"]
 	var all: Dictionary = side["total"]
 	return card("%s: men lost" % name_of(side), [
-		"This round: %s killed, %s wounded" % [Words.number(int(now["killed"])), Words.number(int(now["wounded"]))],
-		"The whole battle: %s killed, %s wounded" % [Words.number(int(all["killed"])),
-			Words.number(int(all["wounded"]))]])
+		"This round: %s" % _losses(now), "The whole battle: %s" % _losses(all)])
+
+
+## "40 killed, 31 wounded", and ", 12 captured" after a surrender.
+static func _losses(losses: Dictionary) -> String:
+	var out := "%s killed, %s wounded" % [Words.number(int(losses["killed"])), Words.number(int(losses["wounded"]))]
+	if int(losses.get("captured", 0)) > 0:
+		out += ", %s captured" % Words.number(int(losses["captured"]))
+	return out
 
 
 static func of_die(side: Dictionary) -> Dictionary:

@@ -53,6 +53,7 @@ func _ready() -> void:
 	var input := _scene.map_input()
 	_link(input.select_requested, _on_select)
 	_link(input.hover_changed, _on_hover)
+	_link(_scene.camera_rig().view_changed, _on_view_moved)
 	for sig: Signal in [Events.battle_started, Events.battle_joined, Events.battle_ended, Events.siege_started,
 			Events.district_captured, Events.controllers_changed, Events.owners_changed, Events.war_declared,
 			Events.peace_made, Events.season_ended, Events.game_started, Events.game_ended, Events.army_selected,
@@ -106,12 +107,21 @@ func _on_setting_changed(key: String, _value: Variant) -> void:
 		_marks.set_reduce_motion(_reduce_motion())
 
 
-func _process(_delta: float) -> void:
-	if _scene == null:
-		return
+## The camera moved: the marks take its zoom (also while the world is paused).
+func _on_view_moved(_zoom_now: float, _visible_rect: Rect2) -> void:
+	_sync_zoom()
+
+
+func _sync_zoom() -> void:
 	if not is_equal_approx(_scene.zoom(), _zoom):
 		_zoom = _scene.zoom()
 		_marks.set_zoom(_zoom)
+
+
+func _process(_delta: float) -> void:
+	if _scene == null:
+		return
+	_sync_zoom()
 	_sync_fog()
 	_sync_replay()
 	_build_areas()

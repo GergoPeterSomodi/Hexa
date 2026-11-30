@@ -304,6 +304,12 @@ func look_at(map_px: Vector2, new_zoom: float = -1.0, instant: bool = false) -> 
 		_snap_zoom_to_target()
 
 
+## Says view_changed now, if the view moved: for a camera put somewhere while the rig does not process (a modal screen
+## pauses the world).
+func announce_view() -> void:
+	_emit_view_if_changed()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not enabled or camera == null:
 		return

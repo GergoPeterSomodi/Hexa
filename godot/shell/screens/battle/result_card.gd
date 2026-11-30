@@ -16,6 +16,8 @@ const HEAD_PX := 17
 const CELL_PX := 21
 const TEXT_PX := 16
 const FIRST_COLUMN := 120.0
+## The type of the row of the armies' names.
+const HEAD := &"SectionHead"
 
 var high_contrast := false
 
@@ -60,7 +62,7 @@ func show_card(view: Dictionary, arms: Array[Dictionary], bottom: int, auto_from
 	var sides: Array[Dictionary] = []
 	for side: int in [bottom, 1 - bottom]:
 		sides.append((view["sides"] as Dictionary)[BattleWindowView.ROLES[side]] as Dictionary)
-	_column.add_child(_row("", [BattleWords.name_of(sides[0]), BattleWords.name_of(sides[1])], &"SectionHead", HEAD_PX,
+	_column.add_child(_row("", [BattleWords.name_of(sides[0]), BattleWords.name_of(sides[1])], HEAD, HEAD_PX,
 		card, sides))
 	for spec: Array in [["Men lost", "lost"], ["Men left", "left"]]:
 		var numbers: PackedInt32Array = card[spec[1]]
@@ -90,7 +92,7 @@ func show_totals(view: Dictionary) -> void:
 	for i: int in 2:
 		var role: String = ["attacker", "defender"][i]
 		heads.append(BattleView.sentence(str(names.get(role, role))))
-	_column.add_child(_row("", heads, &"SectionHead", HEAD_PX))
+	_column.add_child(_row("", heads, HEAD, HEAD_PX))
 	var totals: Dictionary = view.get("totals", {})
 	for key: String in ["killed", "wounded"]:
 		var pair: Dictionary = totals.get(key, {})
@@ -171,20 +173,23 @@ func _row(key: String, cells: Array, variation: StringName, px: int, card: Dicti
 		var label := PanelKit.label(str(cells[i]), variation)
 		label.add_theme_font_size_override(&"font_size", px)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.clip_text = true
-		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		label.custom_minimum_size.x = cell_w
+		if variation == HEAD:
+			# A country's name is shown whole: it wraps onto as many lines as it needs.
+			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		else:
+			label.clip_text = true
+			label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		_shown.append(label)
+		row.add_child(label)
 		if card.is_empty():
-			label.custom_minimum_size.x = cell_w
-			row.add_child(label)
 			continue
+		label.custom_minimum_size.y = px + 8.0
 		var spot := BattleSpot.new()
-		spot.custom_minimum_size = Vector2(cell_w, px + 8.0)
 		spot.high_contrast = high_contrast
-		label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		spot.add_child(label)
+		label.add_child(spot)
+		spot.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		spot.set_card(BattleWords.of_result(card, sides[i]))
-		row.add_child(spot)
 		_spots.append(spot)
 	return row
 

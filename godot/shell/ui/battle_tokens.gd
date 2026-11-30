@@ -20,12 +20,8 @@ const WHITE_FLAG := Color("#ffffff")
 const STRIP := Color("#00000040")
 const FRONT_LINE := Color("#c0755a99")
 const BROKEN := Color("#34140f")
-# Cannon fire: the muzzle flash, its edge, and powder smoke from light to dark.
-const FLASH := Color("#ffd646")
-const FLASH_EDGE := Color("#f0602c")
-const SMOKE_LIGHT := Color("#d8d2c4")
-const SMOKE := Color("#b9b2a4")
-const SMOKE_DARK := Color("#a8a194")
+# The arrow of a blow from the side.
+const FLANK := Color("#ffd646")
 
 ## What differs in the high-contrast set. A name that is not here nor in Tokens.HIGH_CONTRAST is as above.
 const HIGH_CONTRAST: Dictionary[String, Color] = {

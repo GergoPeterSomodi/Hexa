@@ -496,6 +496,46 @@ func test_the_castle_area_layer_follows_the_setting() -> void:
 	assert_true(wars.area_gate(), "and on again")
 
 
+## The window pauses the world and jumps the camera: everything that follows the camera shows the new view all the same.
+func test_the_map_under_the_battle_window_shows_the_view_the_camera_jumped_to() -> void:
+	var env := await _savoy()
+	var app := env["app"] as App
+	var game := Session.game
+	var record := BattleSample.fought(game, BattleSample.long_input(game), VERCELLI, MLO, SAV, BattleSample.LONG_SEED)
+	AppFlowHelpers.console_raise(app.context(), "raise 6 9 pikemen 2")
+	var scene := app.map_scene()
+	app.settings().set_value("map/place_names", true)
+	app.settings().set_value("accessibility/reduce_motion", false)  # the parchment cross-fades
+	var rig := scene.camera_rig()
+	var tokens := _armies_node(app).tokens()
+	scene.fit()
+	await _wait_frames(5)
+	scene.frame_at(scene.camera().position, 0.28)
+	var parchment := scene.parchment()
+	var solid := func() -> bool: return float(parchment.call("_alpha")) >= 1.0
+	assert_true(await _wait_until(solid), "precondition: zoomed out")
+	await _wait_frames(5)
+	assert_gt(tokens.tokens().size(), 0, "precondition: a token")
+	assert_gt(tokens.tokens()[0].scale.x, 1.5, "precondition: a token sized for the far view")
+	assert_true(app.requests().war.open_battle(record.id))
+	await _wait_frames(3)
+	assert_true(scene.get_parent().process_mode == Node.PROCESS_MODE_DISABLED, "precondition: the world is paused")
+	var z := scene.zoom()
+	assert_gt(z, 0.5, "precondition: the camera came closer")
+	assert_eq(float(parchment.call("_alpha")), 0.0, "P: the parchment stays over the close view")
+	var size := MapLabelSync.view_size(scene.get_viewport_rect().size)
+	assert_eq(scene.country_labels().get("_xform"), MapLabelSync.transform_of(scene.camera(), size),
+		"P: the country names at the old view")
+	assert_eq(scene.labels().get("_last_transform"), scene.get_viewport().get_canvas_transform(),
+		"P: the place plates at the old view")
+	assert_eq(app.hud().minimap().get("_view_rect"), rig.visible_map_rect(), "P: the minimap's frame at the old view")
+	for token: ArmyToken in tokens.tokens():
+		assert_eq(token.scale, Vector2.ONE, "P: an army token sized for the old zoom")
+	var marks := scene.get_node("WarMarks") as WarMarks
+	assert_eq(float(marks.get("_zoom")), z, "P: the war marks sized for the old zoom")
+	assert_eq(float(scene.work_marks().get("_zoom")), z, "P: the work marks sized for the old zoom")
+
+
 func test_a_battle_the_player_did_not_see_is_refused() -> void:
 	var env := await _savoy()
 	var app := env["app"] as App

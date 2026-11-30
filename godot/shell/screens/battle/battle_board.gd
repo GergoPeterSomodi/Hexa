@@ -28,7 +28,7 @@ const ROW_WORDS := {&"front": "Front", &"back": "Back", &"reserve": "Reserve"}
 const NEUTRAL := -1
 
 var high_contrast := false
-## The effects of a round, over the tiles.
+## The effects of a round, on the tiles.
 var effects: BattleEffects = null
 
 var _width := 0
@@ -87,9 +87,7 @@ func show_rows(view: Dictionary, rows: Dictionary, colours: Array[Color]) -> voi
 	_centre.high_contrast = high_contrast
 	_centre.set_card(BattleWords.of_centre(_width, narrow))
 	_show_flanks(view.get("strikes", []))
-	effects.high_contrast = high_contrast
 	move_child(_flanks, get_child_count() - 1)
-	move_child(effects, get_child_count() - 1)
 	queue_redraw()
 
 
@@ -180,24 +178,16 @@ func _flank_y(side: int) -> float:
 	return FRONT_Y[1] + 14.0 if place_of(side) == 1 else FRONT_Y[0] + 46.0
 
 
-## Starts the effects of the round on the tiles shown now (the dawn's): smoke at every tile the view says fired (guns
-## alone make fire in it), a pulse on every other tile that struck hand to hand. Nothing for crossbows.
+## Starts the effects of the round on the tiles shown now (the dawn's): a pulse on every tile that struck hand to hand.
+## Nothing for crossbows or guns.
 func play_round() -> void:
-	var shots: Array[Dictionary] = []
 	var strikers: Array[Dictionary] = []
 	for side: int in 2:
 		var toward := -1 if side == _bottom else 1
 		for tile: BattleCompanyTile in company_tiles(side):
-			if bool(tile.tile.get("fired", false)):
-				shots.append({"tile": tile, "toward": toward})
-			elif bool(tile.tile.get("struck", false)) and tile.family() != &"shot" and tile.family() != &"guns":
+			if bool(tile.tile.get("struck", false)) and tile.family() != &"shot" and tile.family() != &"guns":
 				strikers.append({"tile": tile, "toward": toward})
-	effects.start(shots, strikers, _origin_of)
-
-
-func _origin_of(tile: BattleCompanyTile) -> Vector2:
-	var parent := tile.get_parent() as Control
-	return tile.position if parent == self else parent.position + tile.position
+	effects.start(strikers)
 
 
 func _lanes_span() -> float:
@@ -249,8 +239,6 @@ func _build(width: int) -> void:
 	_flanks.size = size
 	add_child(_flanks)
 	effects = BattleEffects.new()
-	effects.size = size
-	add_child(effects)
 
 
 func _draw() -> void:
@@ -271,7 +259,7 @@ class FlankArrows:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
-		var gold := BattleTokens.colour(&"FLASH", high_contrast)
+		var gold := BattleTokens.colour(&"FLANK", high_contrast)
 		var edge := BattleTokens.colour(&"INK", high_contrast)
 		for arrow: PackedVector2Array in arrows:
 			var from := arrow[0]

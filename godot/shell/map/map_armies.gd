@@ -149,12 +149,7 @@ func _on_game_ended() -> void:
 func _process(_delta: float) -> void:
 	if _scene == null:
 		return
-	var z := _scene.zoom()
-	if not is_equal_approx(z, _zoom):
-		_zoom = z
-		_tokens.set_zoom(z)
-		_route.set_zoom(z)
-		_stored.set_zoom(z)
+	_sync_zoom()
 	var colour_blind := _scene.overlay().is_colour_blind()
 	if colour_blind != _colour_blind:
 		_colour_blind = colour_blind
@@ -567,9 +562,20 @@ func _on_command_key() -> void:
 		_menu.open_for(_scene.selected, _view.get_global_transform_with_canvas() * _view.centre_of(_scene.selected))
 
 
-## The camera moved: the hover is the hex under the resting pointer (issue 480).
+## The camera moved: the tokens and paths take its zoom (also while the world is paused), and the hover is the hex under
+## the resting pointer (issue 480).
 func _on_view_moved(_zoom_now: float, _visible_rect: Rect2) -> void:
+	_sync_zoom()
 	_scene.map_input().refresh_hover()
+
+
+func _sync_zoom() -> void:
+	var z := _scene.zoom()
+	if not is_equal_approx(z, _zoom):
+		_zoom = z
+		_tokens.set_zoom(z)
+		_route.set_zoom(z)
+		_stored.set_zoom(z)
 
 
 func _on_hover(hex: Vector2i) -> void:

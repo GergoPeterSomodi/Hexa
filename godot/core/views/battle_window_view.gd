@@ -1,16 +1,15 @@
-## What the battle window reads (docs/architecture/battle-board-build-plan.md 0, BB23): one kept battle, round by round, with
-## both sides' header numbers, every company's tile (BattleTiles), the day's modifier signs (BattleSigns), who struck whom,
-## which guns fired and the result card. The access, the names, the ground, the log and the result's sentence are
-## BattleView.of's, so the fog is the same: a side and the viewer "" read all, a witness reads men and morale and the front
-## lines but no company ids, ranks, stances or make-up of the reserve, any other viewer reads nothing.
+## What the battle window reads (docs/architecture/battle-board-build-plan.md 0, BB23): one kept battle, round by round,
+## with both sides' header numbers, every company's tile (BattleTiles), the day's modifier signs (BattleSigns), who
+## struck whom and the result card. The access, the names, the ground, the log and the result's sentence are
+## BattleView.of's, so the fog is the same: a side and the viewer "" read all, a witness reads men and morale and the
+## front lines but no company ids, ranks, stances or make-up of the reserve, any other viewer reads nothing.
 ## What a record's frames do not hold (the lanes, the routed and the morale at dawn, who hit whom and with what factors)
 ## comes from fighting it again from its input and luck state (Combat.replay_traced), and is used only when that gives the
 ## record's own frames; a record that no longer replays (the war's numbers changed since) says `replayed` false and has no
-## signs, strikes or line-up. A gun fired when it hit from behind the line (the fire and back-line phases), so a witness,
-## who reads only blows between the front lines, sees no smoke.
-## A side's `companies` and its families' `companies` are those still holding men, the garrison included. On the last round
-## of a surrender the header (men, companies, families, losses) counts the captured as gone and as killed, as the card
-## does; the tiles show the round as it was fought.
+## signs, strikes or line-up. A witness reads only blows between the front lines.
+## A side's `companies` and its families' `companies` are those still holding men, the garrison included. On the last
+## round of a surrender the header (men, companies, families, losses) counts the captured as gone, as the card does:
+## they are in `lost` and in `captured`, not in `killed`; the tiles show the round as it was fought.
 ## Pure core/views/ code: a function of the game and the viewer; no nodes, no engine calls; the game is not changed.
 @warning_ignore_start("integer_division")
 class_name BattleWindowView
@@ -24,10 +23,11 @@ const ROLES: Array[StringName] = [&"attacker", &"defender"]
 ## battle no longer kept gives BattleView.of's own totals (`kept` false). Cached in the view cache.
 ## {kept, access, id, name, year, hex, place, ground, viewer_side, note, result, log,
 ##  day, days, line_up, has_line_up, replayed, detail, width, centre, flee_morale,
-##  sides: {attacker: side, defender: side}, signs, strikes, fire, dawn, card}
+##  sides: {attacker: side, defender: side}, signs, strikes, dawn, card}
 ## A side: {side, role, ref, name, tag, arms, role_text, is_viewer, general, stance, stance_text, pulled_out, men, start,
 ##  companies, ran_count (the routed among them, the garrison not counted), families, front, front_before, round, total,
-##  die, front_row, back_row, reserve, ran, gone}.
+##  die, front_row, back_row, reserve, ran, gone}; `round` and `total` are {killed, wounded, captured, lost (all
+## three)}.
 static func of(game: Game, viewer: StringName, record_id: int, day: int = -1) -> Dictionary:
 	if game == null or game.map == null or record_id < 0:
 		return {}
@@ -113,7 +113,7 @@ static func _make(game: Game, viewer: StringName, record_id: int, day: int) -> D
 		"day": 0 if line_up else BattleView.int_of(now["day"]), "days": base["days"], "line_up": line_up,
 		"has_line_up": replayed, "replayed": replayed, "detail": not seen, "width": width, "centre": width / 2,
 		"flee_morale": war.flee_morale, "sides": sides, "signs": _signs(ctx, blows), "strikes": blows["strikes"],
-		"fire": blows["fire"], "dawn": dawn,
+		"dawn": dawn,
 		"card": _card(ctx, viewer) if not line_up and idx == r.frames.size() - 1 else {},
 	}
 
@@ -147,19 +147,18 @@ static func _tile_view(ctx: Dictionary, side: int, held: Array, blows: Dictionar
 	var r: BattleRecord = ctx["r"]
 	return {"war": ctx["war"], "known": ctx["known"], "width": ctx["width"], "seen": ctx["seen"],
 		"narrow": BattleView.flag_of(BattleView.ground_of(r).get("narrow", false)), "name": _name(ctx, side), "held": held,
-		"struck": blows["struck"], "fired": blows["fired"]}
+		"struck": blows["struck"]}
 
 
 # --- the day's hits --------------------------------------------------------------------------------------------------
 
 
-## The day's blows from the traced hits, as the viewer may read them: {strikes: [{phase, from: place, to: place}], fire:
-## [the places of the guns that fired: a hit of the fire or back-line phase, never one in the line], struck and fired (key
-## sets), signs (the hits in BattleSigns' form)}. A place is {side (role), row, lane (-1 in the reserve strip), kind,
-## family, name, key (never for a witness)}, where the company stood at dawn. A witness reads only blows between two front
-## lines, so no fire.
+## The day's blows from the traced hits, as the viewer may read them: {strikes: [{phase, from: place, to: place}],
+## struck (a key set), signs (the hits in BattleSigns' form)}. A place is {side (role), row, lane (-1 in the reserve
+## strip), kind, family, name, key (never for a witness)}, where the company stood at dawn. A witness reads only blows
+## between two front lines.
 static func _blows(ctx: Dictionary, trace: Dictionary, dawn_shot: Dictionary) -> Dictionary:
-	var out := {"strikes": [], "fire": [], "struck": {}, "fired": {}, "signs": []}
+	var out := {"strikes": [], "struck": {}, "signs": []}
 	if dawn_shot.is_empty():
 		return out
 	var known: Dictionary = ctx["known"]
@@ -192,10 +191,6 @@ static func _blows(ctx: Dictionary, trace: Dictionary, dawn_shot: Dictionary) ->
 			continue
 		(out["strikes"] as Array).append({"phase": hit["phase"], "from": from, "to": to})
 		(out["struck"] as Dictionary)[striker] = true
-		var shot: bool = hit["phase"] == CombatHit.PHASE_FIRE or hit["phase"] == CombatHit.PHASE_BACKLINE
-		if shot and from["family"] == &"guns" and not (out["fired"] as Dictionary).has(striker):
-			(out["fired"] as Dictionary)[striker] = true
-			(out["fire"] as Array).append(from)
 	return out
 
 
@@ -259,13 +254,13 @@ static func _side(ctx: Dictionary, side: int) -> Dictionary:
 	var round_lost := _losses(r, side, idx, idx)
 	var total_lost := _losses(r, side, 0, idx)
 	if line_up:
-		round_lost = {"killed": 0, "wounded": 0, "lost": 0}
+		round_lost = {"killed": 0, "wounded": 0, "captured": 0, "lost": 0}
 		total_lost = round_lost.duplicate()
 	if last:
-		# The surrender books its men as killed after the last frame.
+		# The surrender takes its men after the last frame (the record books them as killed; here they are captured).
 		var captured := _captured(ctx)[side]
 		for losses: Dictionary in [round_lost, total_lost]:
-			losses["killed"] = int(losses["killed"]) + captured
+			losses["captured"] = captured
 			losses["lost"] = int(losses["lost"]) + captured
 	return {
 		"side": side, "role": ROLES[side], "ref": (base["sides"] as Dictionary)[String(ROLES[side])][0],
@@ -296,14 +291,15 @@ static func _front(ctx: Dictionary, side: int, shot: Dictionary, from_lanes: boo
 	return weighted / men if men > 0 else 0
 
 
-## The men a side lost in the frames from `first` to `last`: {killed, wounded, lost (both)}.
+## The men a side lost in the frames from `first` to `last`: {killed, wounded, captured (none: a frame takes no one),
+## lost (all of them)}.
 static func _losses(r: BattleRecord, side: int, first: int, last: int) -> Dictionary:
 	var killed := 0
 	var wounded := 0
 	for j: int in range(first, last + 1):
 		killed += (r.frames[j]["killed"] as PackedInt32Array)[side]
 		wounded += (r.frames[j]["wounded"] as PackedInt32Array)[side]
-	return {"killed": killed, "wounded": wounded, "lost": killed + wounded}
+	return {"killed": killed, "wounded": wounded, "captured": 0, "lost": killed + wounded}
 
 
 ## The stance a side's hits were fought with: the input's, a withdraw with no hex to fall back to being a hold.
@@ -372,7 +368,7 @@ static func _card(ctx: Dictionary, viewer: StringName) -> Dictionary:
 	if winner != 0 and winner != 1:
 		winner = -1
 	var viewer_side: StringName = base["viewer_side"]
-	var at := Words.heading_place(game, r.hex, viewer)
+	var at := _card_place(game, r, viewer)
 	var outcome := &"draw"
 	var title := "Draw %s" % at
 	if winner >= 0 and viewer_side == &"":
@@ -421,6 +417,23 @@ static func _card(ctx: Dictionary, viewer: StringName) -> Dictionary:
 		"returned": PackedInt32Array([-1, -1]) if bool(ctx["seen"]) else r.returned_by_side(),
 		"captured": captured, "retreat_hex": retreat, "where": where,
 	}
+
+
+## A battle's name without its year ("Battle of Cerano, 1480" reads "Battle of Cerano"): the window's title.
+static func short_name(full: String) -> String:
+	var cut := full.rfind(", ")
+	return full.substr(0, cut) if cut > 0 and full.substr(cut + 2).is_valid_int() else full
+
+
+## "at Cerano", "at (3, 8)": the place the record's name gives (Battles.name_for), so the card names what the window's
+## title names; the hex's place for a name of another shape.
+static func _card_place(game: Game, r: BattleRecord, viewer: StringName) -> String:
+	var short := short_name(r.name)
+	for head: String in ["Battle of ", "Battle at "]:
+		var at := short.find(head)
+		if at >= 0 and short.length() > at + head.length():
+			return "at %s" % short.substr(at + head.length())
+	return Words.heading_place(game, r.hex, viewer)
 
 
 ## The companies that gave up after the last round's blows (end.surrendered).

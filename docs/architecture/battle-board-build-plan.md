@@ -32,7 +32,8 @@ plain words is `docs/design/battle-window-plan.md`.
 rounds, cap 15, men lost as today; the computer pulls out at 30 % when it cannot win; flee stays at 10 %; "simpler like eu4
 and eu5"; a wider front; "12 is ok" (`stack_limit` 8 to 12); the approved simple mockup (`battle-simple.html`, the session's
 mockups folder): a window centred over the map, company tiles with type signs and two bars, front and back rows facing each
-other, reserve strips; "No need to add the projectile but rather for the cannons like a gunpowder thing when it's fired".
+other, reserve strips; "No need to add the projectile but rather for the cannons like a gunpowder thing when it's fired"
+(that last wish is withdrawn: **the owner decided on 30 November 2026 that cannons have no effect**).
 Defaults the owner did not object to: Save waits until a battle ends; End season stops at the player's battles.
 
 **Main choices.**
@@ -49,8 +50,8 @@ Defaults the owner did not object to: Save waits until a battle ends; End season
    today on 3 lanes.
 6. **The length retune comes after the width**, measured with it on, and adds one rule: a company leaves the line under
    `rout_morale` (start 200), which keeps the bigger army's reserve counting (spec 1.6).
-7. **Effects:** a muzzle flash and a smoke puff on a gun tile when it fires, a short pulse on the tiles that strike; no
-   projectiles, nothing for crossbows. Instant under reduce motion.
+7. **Effects:** a short pulse on the tiles that strike. **No cannon effect** (no muzzle flash, no powder smoke; the
+   owner, 30 November 2026), no projectiles, nothing for crossbows. Instant under reduce motion.
 
 **Cut, with the reason:**
 
@@ -71,9 +72,9 @@ preamble). Steps are the owner plan's steps.
 | Step | ID | Size | Task | Done when |
 |---|---|---|---|---|
 | 1 | BB3 | S | **The perf baseline**, as section 2, plus the AI turn (`ai_orders` mean and p95) and the save size of the `ai` soak | the medians in the pull request |
-| 1 | BB23 | M | **What the window reads** (`core/views/battle_view.gd`, pure) | Per side: men by type (foot, crossbows, horse, guns), front morale, killed this round and in total; per company: men of full, morale, the day's loss, lane and row (front, back: the reserve's first `width` companies, ranged first; reserve strip: the rest), routed ("Ran"); broken and empty lanes; the day's modifier signs from the hit's own factors (horse in the open or rough, pikes against horse, flank, veteran or elite, crossing, river, uphill, walls, pulling out) and the day's fire (which guns fired); the hover lines of a company (kind, men, morale, attack, defence, strong and weak against, this round); fog as `of` (P: a witness given a company key) |
+| 1 | BB23 | M | **What the window reads** (`core/views/battle_view.gd`, pure) | Per side: men by type (foot, crossbows, horse, guns), front morale, killed this round and in total; per company: men of full, morale, the day's loss, lane and row (front, back: the reserve's first `width` companies, ranged first; reserve strip: the rest), routed ("Ran"); broken and empty lanes; the day's modifier signs from the hit's own factors (horse in the open or rough, pikes against horse, flank, veteran or elite, crossing, river, uphill, walls, pulling out); the hover lines of a company (kind, men, morale, attack, defence, strong and weak against, this round); fog as `of` (P: a witness given a company key) |
 | 1 | BB24 | L | **The battle window, for finished battles** (art director reviews against the mockup) | New `shell/screens/battle_window.gd` and `.tscn` and widgets in `shell/screens/battle/` (company tile: type sign, men bar, morale bar, loss tag; reserve strip with "Ran N"; header; result card); the mockup's layout at 1280 x 720 and both UI scales, 3, 5 and 7 lanes (tested with fixture records); Fight round steps the record one day, Auto to its end, Esc closes; every opener of the dock (`war_requests.gd` `open_battle`, badges, log, Military page, army panel) opens the window; the hover rule (each tile, sign and number explains itself); no `Color(` literal; text 15 or larger |
-| 1 | BB25 | S | **Cannon flash and smoke, strike pulse** | Code-drawn muzzle flash and smoke puff on each gun tile whose company fired that day, a pulse on striking tiles, 0.6 s a round, none under reduce motion; nothing for crossbows; no projectile |
+| 1 | BB25 | S | **Strike pulse** | A pulse on striking tiles, 0.6 s a round, none under reduce motion; nothing for crossbows or guns (cannons have no effect: the owner, 30 November 2026); no projectile |
 | 2 | BB1 | M | **The fight's split and Withdraw from any round from the second** (spec R1, R2, R5 to R7) | The 500-seed digests of the unsplit code committed first, on a frozen copy of today's numbers; equal after the split (P: one extra draw a day); Withdraw on days 2, 3 and 7; a standing day-2 Withdraw gives M7's frames; the record's `orders` replay (P) |
 | 2 | BB19 | L | **The front of any width, held at 3** (spec 1.5, W1 to W6) | `combat_state.gd` (lanes sized by the input's `width`; `centre()`, `order()`), `combat_day.gd`, `combat_hit.gd`, `combat_input.gd`, `battles.gd` `input_of` (W2), `war_def.gd` and `war.tres` (`width_max` **3**, `width_steps`, ground caps), `battle_record.gd` (lanes of 3, 5 or 7), `battle_view.gd`; BB1's 500 digests equal (P: a rule change that moves a 3-lane battle); W2's table (P each row); a 7-lane fixture battle replays from its record; old records load |
 | 2 | BB20 | L | **Twelve a side, 5 and 7 lanes on** (systems designer signs) | `game_defs.tres` `stack_limit` 12, `war.tres` `width_max` 7; before and after on today's other numbers: the `ai` and `europe` soaks (army sizes, AI turn mean and p95, men lost to hunger, wars and peaces, land shares, invariants), battle length and attacker-win curves for 3 to 12 companies a side on each width, save size and time; bands, odds words, soak and AI ranges re-pinned, every moved pin listed; the tests that name 8 (`test_military.gd`, `test_walk_room.gd`, `test_ai_queue.gd` and the others of spec 1.6) updated; an AI rule for 12-stacks only if hunger or the AI turn moves past spec 1.6's limits |

@@ -276,41 +276,13 @@ func test_the_dawn_and_the_round() -> void:
 			assert_eq(strike.from.lane, strike.to.lane, "a shock goes across its lane")
 			assert_ne(strike.from.side, strike.to.side)
 	assert_eq(shock, 6, "three lanes, both ways")
-	assert_eq(_list(v.fire).size(), 1, "one gun fired, from the back")
-	assert_eq([v.fire[0].side, v.fire[0].row, v.fire[0].family, v.fire[0].key], [&"attacker", &"back", &"guns", 104])
-	var gunner: Dictionary = {}
-	for tile: Dictionary in _companies(v.sides.attacker):
-		if tile.key == 104:
-			gunner = tile
-		if tile.key == 102:
-			assert_false(tile.fired, "crossbows make no smoke")
-	assert_true(gunner.fired and gunner.struck)
+	var gun_blows: Array = _list(v.strikes).filter(
+		func(s: Dictionary) -> bool: return s.from.key == 104 and s.phase == CombatHit.PHASE_FIRE)
+	assert_gt(gun_blows.size(), 0, "the gun at the back fired")
+	assert_eq([gun_blows[0].from.row, gun_blows[0].from.family], [&"back", &"guns"])
+	var gunner: Array = _companies(v.sides.attacker).filter(func(t: Dictionary) -> bool: return t.key == 104)
+	assert_true(bool(gunner[0].struck))
 	assert_eq((v.log as Array).size(), 1)
-
-
-func test_only_a_shot_from_the_back_makes_smoke() -> void:
-	var r := _keep(_random_input(1), 1)
-	var phases: Array = []
-	for hit: Dictionary in Combat.replay_traced(_g.defs.war, r).hits:
-		if int(hit.day) == 1 and int(hit.striker) == 101:
-			phases.append(hit.phase)
-	assert_eq(phases, [CombatHit.PHASE_SHOCK] as Array, "the case: a gun in the front row that only shocks")
-	var v := _view(r, 1)
-	var found: Array = _companies(v.sides.attacker).filter(func(t: Dictionary) -> bool: return t.key == 101)
-	assert_eq([found[0].family, found[0].row, found[0].struck], [&"guns", &"gone", true])
-	assert_false(bool(found[0].fired), "P: a melee hit shown as cannon fire")
-	assert_gt(_list(v.fire).size(), 0, "the guns at the back fired")
-	for shot: Dictionary in v.fire:
-		assert_ne(shot.key, 101, "P: smoke over a gun that only fought in the line")
-		assert_ne(shot.row, &"front")
-	# A witness reads only blows between the lines, so none of the smoke: the reserve stays hidden.
-	var watched := _keep(_random_input(1), 1, SAV, MLO, PackedStringArray([String(ArmyFixture.TAG)]))
-	var w := _view(watched, 1)
-	assert_gt(_list(w.strikes).size(), 0)
-	assert_eq(w.fire, [], "P: a witness shown smoke")
-	for role: StringName in BattleWindowView.ROLES:
-		for tile: Dictionary in _companies(w.sides[role]):
-			assert_false(bool(tile.fired), "P: a witness shown a gun that fired")
 
 
 func test_the_dawn_shows_a_company_the_deploy_routed_as_ran() -> void:
@@ -436,6 +408,20 @@ func test_the_card_of_a_retreat_a_surrender_and_a_watcher() -> void:
 	assert_true(str(taken.where).ends_with("had no hex to fall back to."), str(taken.where))
 
 
+func test_the_card_names_the_place_the_records_name_gives() -> void:
+	# The hex of the record is not the place of the name: the card follows the name, as the window's title does.
+	var r := _keep(_battle_input(["pikemen", "pikemen"], ["pikemen"]), 3, SAV, MLO)
+	r.end["winner"] = 0
+	var cases := {"Second Battle of Borgo of the Two Towers, 1480": "Victory at Borgo of the Two Towers",
+		"Battle at (3, 8), 1480": "Victory at (3, 8)", "11th Battle of Gavi, 1502": "Victory at Gavi",
+		"": "Victory %s" % Words.heading_place(_g, r.hex, SAV)}
+	for full: String in cases:
+		r.name = full
+		_g.view_cache.clear()
+		assert_eq(str(_view(r, -1, SAV).card.title), str(cases[full]), "P: the card of '%s'" % full)
+	assert_eq(BattleWindowView.short_name("Battle of Gavi, 1480"), "Battle of Gavi")
+
+
 func test_broken_empty_and_closed_lanes() -> void:
 	var input := CombatFixture.input_of(_g.defs.war, _fighters(["pikemen", "pikemen"], ["pikemen", "pikemen"]), 0, false, true)
 	input["fighters"][2]["morale"] = 1000
@@ -519,7 +505,7 @@ func test_a_record_that_no_longer_replays_shows_its_frames_only() -> void:
 	assert_eq(int(v.day), 1, "with no line-up, day 0 is round 1")
 	assert_eq(_list(v.log).size(), 1)
 	assert_eq(v.signs, [] as Array[Dictionary], "P: no sign from a fight that is not this one")
-	assert_eq([v.strikes, v.fire, v.dawn], [[], [], {}])
+	assert_eq([v.strikes, v.dawn], [[], {}])
 	assert_eq(int(v.sides.attacker.men), int(r.frames[0].men[101]) + int(r.frames[0].men[102]))
 	assert_gt(int(v.sides.attacker.round.lost), 0)
 	var odd := _keep(_battle_input(["pikemen"], ["pikemen"]))
@@ -573,8 +559,10 @@ func test_after_a_surrender_the_header_and_the_card_agree() -> void:
 			var s: Dictionary = v.sides[BattleWindowView.ROLES[side]]
 			assert_eq(int(s.men), int(v.card.left[side]), "P: %s: the header's men are not the card's" % viewer)
 			assert_eq(int(s.total.lost), int(v.card.lost[side]), "P: %s: the header's losses are not the card's" % viewer)
-			assert_eq(int(s.total.killed) + int(s.total.wounded), int(s.total.lost))
-			assert_eq(int(s.total.killed), int(r.end.killed[side]))
+			assert_eq(int(s.total.killed) + int(s.total.wounded) + int(s.total.captured), int(s.total.lost))
+			assert_eq(int(s.total.captured), int(v.card.captured[side]))
+			assert_eq(int(s.total.killed), int(r.end.killed[side]) - int(v.card.captured[side]),
+				"P: the captured told as killed")
 			if v.detail:
 				var men := 0
 				var count := 0

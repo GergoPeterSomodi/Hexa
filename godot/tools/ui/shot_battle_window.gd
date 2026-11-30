@@ -3,12 +3,12 @@
 ## BattleSample's records into a Savoy game (Milan attacks it; one battle of two other countries it witnessed) and opens
 ## the window on them. The pictures:
 ##   bwin-3-lineup    three lanes, the line-up
-##   bwin-3-smoke     a round with cannon fire, a tenth of a second in: the flash and the powder smoke, the pulse
+##   bwin-3-pulse     a round a tenth of a second in: the pulse of the companies that strike
 ##   bwin-3-round     the same round when the effects are over: losses, signs, dice
 ##   bwin-3-hover     a company's hover card
 ##   bwin-3-flank     two companies of horse against three of pikemen: the arrow of a blow from the side
 ##   bwin-3-result    the end after Auto, with the result card
-##   bwin-5-round     a hand-made front of five lanes (such a record shows no signs and no smoke yet)
+##   bwin-5-round     a hand-made front of five lanes (such a record shows no signs yet)
 ##   bwin-7-round     a hand-made front of seven lanes, twelve companies a side
 ##   bwin-7-result    its result card
 ##   bwin-witness     a battle Savoy only watched
@@ -16,7 +16,7 @@
 ## The screens: 1280 x 720 at UI scale 1 (every picture), 2560 x 1440 at scale 2, and 1280 x 720 at 1.25 and 1.5.
 ##
 ## Windowed (GPU or xvfb + Mesa):
-##   godot --path godot -s res://tools/ui/shot_battle_window.gd -- --out=DIR [--only=bwin-3-smoke,...] [--screen=1x,2x]
+##   godot --path godot -s res://tools/ui/shot_battle_window.gd -- --out=DIR [--only=bwin-3-pulse,...] [--screen=1x,2x]
 ## Each picture is DIR/NAME.png at 1280 x 720, else DIR/NAME-2x.png (-125, -150). Headless it prepares every picture and
 ## exits 0 without writing PNGs; a picture that does not come up exits 1 and says which.
 extends SceneTree
@@ -25,19 +25,19 @@ const DEFAULT_OUT_DIR := "/tmp/hexa_ui_shots_bwin"
 const APP_SCENE_PATH := "res://shell/app/app.tscn"
 const SAMPLE_PATH := "res://tests/fixtures/battle_sample.gd"
 const VERCELLI := Vector2i(6, 9)
-const SCENES: Array[String] = ["bwin-3-lineup", "bwin-3-smoke", "bwin-3-round", "bwin-3-hover", "bwin-3-flank",
+const SCENES: Array[String] = ["bwin-3-lineup", "bwin-3-pulse", "bwin-3-round", "bwin-3-hover", "bwin-3-flank",
 	"bwin-3-result",
 	"bwin-5-round", "bwin-7-round", "bwin-7-result", "bwin-witness", "bwin-contrast"]
 ## name -> [pixels, UI scale setting, the pictures taken ([] for all), the file's tail].
 const SCREENS: Dictionary = {
 	"1x": [Vector2i(1280, 720), "100", [], ""],
-	"2x": [Vector2i(2560, 1440), "200", ["bwin-3-smoke", "bwin-3-round", "bwin-7-round", "bwin-3-result"], "-2x"],
+	"2x": [Vector2i(2560, 1440), "200", ["bwin-3-pulse", "bwin-3-round", "bwin-7-round", "bwin-3-result"], "-2x"],
 	"125": [Vector2i(1280, 720), "125", ["bwin-7-round", "bwin-3-result"], "-125"],
 	"150": [Vector2i(1280, 720), "150", ["bwin-7-round", "bwin-3-result"], "-150"],
 }
-## The round whose picture shows the cannon fire, and the seconds into its effects.
-const SMOKE_ROUND := 2
-const SMOKE_AT := 0.11
+## The round the pictures of a round show, and the seconds into its effects of the pulse's picture.
+const ROUND := 2
+const PULSE_AT := 0.11
 
 var _out_dir := DEFAULT_OUT_DIR
 var _only: Array[String] = []
@@ -170,7 +170,7 @@ func _prepare(env: Dictionary, picture: String) -> bool:
 	var contrast := picture == "bwin-contrast"
 	settings.set_value("accessibility/high_contrast", contrast)
 	settings.set_value("accessibility/country_colours", "colour_blind" if contrast else "standard")
-	settings.set_value("accessibility/reduce_motion", picture != "bwin-3-smoke")
+	settings.set_value("accessibility/reduce_motion", picture != "bwin-3-pulse")
 	await _wait(2)
 	var key := "three"
 	if picture.begins_with("bwin-5"):
@@ -189,20 +189,20 @@ func _prepare(env: Dictionary, picture: String) -> bool:
 	if window == null:
 		return false
 	match picture:
-		"bwin-3-smoke":
-			for i: int in SMOKE_ROUND - 1:
+		"bwin-3-pulse":
+			for i: int in ROUND - 1:
 				window.call("fight_round")
 				window.call("advance_effects", 1.0)
 			window.call("fight_round")
 			window.set_process(false)
-			window.call("advance_effects", SMOKE_AT)
+			window.call("advance_effects", PULSE_AT)
 			var effects := (window.call("board") as Object).get("effects") as Object
-			return int(effects.call("shot_count")) > 0
+			return not (effects.call("striker_tiles") as Array).is_empty()
 		"bwin-3-round", "bwin-contrast":
-			for i: int in SMOKE_ROUND:
+			for i: int in ROUND:
 				window.call("fight_round")
 		"bwin-3-hover":
-			for i: int in SMOKE_ROUND:
+			for i: int in ROUND:
 				window.call("fight_round")
 			await _wait(2)
 			var tile := (window.call("board") as Object).call("tile_at", &"front", 0, 1) as Control
@@ -223,7 +223,7 @@ func _prepare(env: Dictionary, picture: String) -> bool:
 			for i: int in 6:
 				window.call("fight_round")
 		"bwin-witness":
-			for i: int in SMOKE_ROUND:
+			for i: int in ROUND:
 				window.call("fight_round")
 	return int(window.call("shown_record")) == int(records[key])
 

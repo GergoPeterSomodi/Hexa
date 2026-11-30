@@ -25,8 +25,8 @@ D7, R8, R11, R45, the saved part of R22: a live battle is held in memory and Sav
 the Options entry and the lone-garrison exception (D17, D19, R43); the walk replay before a waited battle (in R44); the
 board's tests, monkey rows and perf rows that go with them. **R49 is restated** (from round 2, and only when the side is
 weaker; D9 reads with it), section 1.3 gains the measured numbers (1.3a), **a wider front** of 3, 5 or 7 lanes is added
-(section 1.5, rules W1 to W6), and **up to 12 companies a side** (section 1.6; the owner: "12 is ok"). Gun fire shows as
-a muzzle flash and smoke, no projectiles (the owner). Two seams moved since this page was written
+(section 1.5, rules W1 to W6), and **up to 12 companies a side** (section 1.6; the owner: "12 is ok"). Cannons have no
+effect and nothing flies (the owner, 30 November 2026). Two seams moved since this page was written
 and are settled in the plan's section 0: battles are fought in the act (`WalkNow`, `Battles.fight_now`), in the battles
 phase and in the `march_on` phase (both through `Battles.fight_all`), so the End-season wait lives in `fight_all`; and the
 computer's at-once walks into the player's army wait for the battles phase (task BB18). The rest of this page holds where

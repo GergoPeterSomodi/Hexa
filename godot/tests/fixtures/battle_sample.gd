@@ -1,5 +1,5 @@
 ## Battle records for the battle window's tests and pictures (tools/ui/shot_battle_window.gd): fought ones (three lanes,
-## replayable, with their signs and gun fire) and hand-made ones of any width, whose frames follow a simple story (men and
+## replayable, with their signs) and hand-made ones of any width, whose frames follow a simple story (men and
 ## morale fall, a wing of the attacker runs and its lane is filled, then breaks) and so show no signs. They are written
 ## straight into the game's records, as the other window rigs do.
 @warning_ignore_start("integer_division")

@@ -249,6 +249,16 @@ func _glide_beside_window(hex: Vector2i) -> void:
 	var free := maxf((wide - BattleWindow.WIDTH) * 0.5, 0.0)
 	var shift := Vector2((wide - free) * 0.5 / maxf(zoom, 0.01), 0.0)
 	_scene.camera_rig().look_at(_scene.view().centre_of(hex) + shift, zoom, true)
+	_sync_paused_view()
+
+
+## The window has paused the world, so nothing follows the camera's jump by itself: the parchment changes places at once
+## (no cross-fade runs), the rig says the view moved (names, marks, tokens, minimap) and the place plates are laid
+## again.
+func _sync_paused_view() -> void:
+	_scene.parchment().settle()
+	_scene.camera_rig().announce_view()
+	_scene.labels().follow_view()
 
 
 func _glide_zoom() -> float:

@@ -1,9 +1,9 @@
 ## The battle window (docs/design/battle-window-plan.md; battle board build plan 0, BB24 and BB25): one battle, round by
-## round, centred over the shaded map as a MODAL screen. It opens on the line-up; Fight round (Enter, Space) shows the next
-## round of the kept record, with a flash and smoke at the guns that fired and a pulse on the tiles that struck (about
-## 0.6 s; none under reduce motion), Auto shows the end at once, and the result card names it. Esc (the ScreenStack's) and
-## the close button close it. Its only model is BattleWindowView.of: the fog and a witness's rules are the view's. It
-## changes nothing in the game.
+## round, centred over the shaded map as a MODAL screen. It opens on the line-up; Fight round (Enter, Space) shows the
+## next round of the kept record, with a pulse on the tiles that struck (about 0.6 s; none under reduce motion), Auto
+## shows the end at once, and the result card names it. Esc (the ScreenStack's) and the close button close it; at the
+## end the footer has Watch again in Fight's place and Close in Auto's, so a repeated click never closes it. Its only
+## model is BattleWindowView.of: the fog and a witness's rules are the view's. It changes nothing in the game.
 class_name BattleWindow
 extends Screen
 
@@ -34,6 +34,8 @@ var _view: Dictionary = {}
 var _playing := false
 var _auto_from := 0
 var _card_up := true
+## True when the mouse press the footer's Close last took was the second of a double click.
+var _doubled := false
 var _version := -1
 var _pointed: Array[Control] = []
 
@@ -49,8 +51,6 @@ var _header: BattleHeader = null
 var _result: BattleResultCard = null
 var _foot: HBoxContainer = null
 var _fight: KitButton = null
-## Withdraw's place in the footer, kept empty until a battle can be fought live.
-var _withdraw_place: Control = null
 var _auto: KitButton = null
 var _done: KitButton = null
 var _again: KitButton = null
@@ -89,10 +89,11 @@ func back() -> bool:
 
 ## Enter and Space play the next round, unless a button of the window holds a keyboard's focus: then they are that
 ## button's. A focus a mouse click left behind shows nothing and keeps nothing. The window takes both keys, so they never
-## reach the map behind it, where they end the season.
+## reach the map behind it, where they end the season. With a modifier they are not the window's (Alt+Enter is the App's
+## fullscreen).
 func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
-	if key == null or not key.pressed or not key.is_action(&"ui_accept") or not _owns_keys():
+	if key == null or not key.pressed or not key.is_action(&"ui_accept", true) or not _owns_keys():
 		return
 	var focused := get_viewport().gui_get_focus_owner() as BaseButton
 	if focused != null and is_ancestor_of(focused) and focused.has_focus(true):
@@ -272,10 +273,6 @@ func fight_button() -> KitButton:
 	return _fight
 
 
-func withdraw_place() -> Control:
-	return _withdraw_place
-
-
 func auto_button() -> KitButton:
 	return _auto
 
@@ -358,9 +355,7 @@ func _draw_field(view: Dictionary, numbers: Dictionary, rows: Dictionary) -> voi
 
 
 func _show_title(view: Dictionary, high: bool) -> void:
-	var full := str(view.get("name", ""))
-	var cut := full.rfind(", ")
-	var short := full.substr(0, cut) if cut > 0 and full.substr(cut + 2).is_valid_int() else full
+	var short := BattleWindowView.short_name(str(view.get("name", "")))
 	_title_words.text = short
 	accessibility_name = short
 	_title.high_contrast = high
@@ -426,24 +421,34 @@ func _stop_effects() -> void:
 
 func _sync_footer() -> void:
 	var focused := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
-	var held := focused != null and _foot.is_ancestor_of(focused)
+	var held := focused != null and (focused == _field or _foot.is_ancestor_of(focused))
 	var seen := held and focused.has_focus(true)
 	var kept := _kept()
 	var over := _at_end() and not _playing
-	for button: Control in [_fight, _withdraw_place, _auto]:
+	for button: Control in [_fight, _auto]:
 		button.visible = kept and not over
 	_done.visible = over or not kept
 	_again.visible = over
 	_field.visible = over
 	if kept:
-		# While the last round's effects play, the button has no further round to name.
-		var next := 1 if bool(_view["line_up"]) else mini(int(_view["day"]) + 1, int(_view["days"]))
-		_fight.text = "Fight round %d" % next
+		_fight.text = "Fight round %d" % _next_round()
 		_field.text = "Show the field" if _card_up else "Show the result"
+		# The toggle's card follows its words.
+		_field.set_meta(BUTTON_ID, &"field" if _card_up else &"result")
+	# A card the pointer or the focus still asks for says the new words.
+	_show_hover()
 	if held and not (focused as Control).is_visible_in_tree():
 		# The button went: the keyboard goes to one that does no harm when pressed again.
 		var target := _field if over else _fight if kept else _done
 		target.grab_focus(not seen)
+
+
+## The round Fight round names: the one after the round shown, never one past the battle's last (while the last round's
+## effects play, the button has no further round to name).
+func _next_round() -> int:
+	if not _kept() or bool(_view["line_up"]):
+		return 1
+	return mini(int(_view["day"]) + 1, int(_view["days"]))
 
 
 func _set_default_focus() -> void:
@@ -493,8 +498,7 @@ func _last_pointed() -> Control:
 func _card_of(control: Control) -> Dictionary:
 	if control is BattleSpot:
 		return (control as BattleSpot).card
-	var next := 1 if not _kept() or bool(_view["line_up"]) else int(_view["day"]) + 1
-	return BattleWords.of_button(StringName(str(control.get_meta(BUTTON_ID, ""))), next)
+	return BattleWords.of_button(StringName(str(control.get_meta(BUTTON_ID, ""))), _next_round())
 
 
 ## The card beside its spot, toward the middle of the screen; over a button of the footer.
@@ -575,23 +579,22 @@ func _build_footer(inner: Control) -> void:
 	_foot.add_theme_constant_override(&"separation", Tokens.S4)
 	_foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	inner.add_child(_foot)
+	# In the row's order: during the battle Fight and Auto, after it Watch again and Close, each of the same width.
 	_fight = _button("Fight round 1", KitButton.Kind.PRIMARY, &"fight", fight_round)
 	_fight.custom_minimum_size.x = MAIN_W
 	_foot.add_child(_fight)
-	_withdraw_place = Control.new()
-	_withdraw_place.custom_minimum_size = Vector2(SIDE_W, BUTTON_TALL)
-	_withdraw_place.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_withdraw_place.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_foot.add_child(_withdraw_place)
+	_again = _button("Watch again", KitButton.Kind.PRIMARY, &"again", watch_again)
+	_again.custom_minimum_size.x = MAIN_W
+	_foot.add_child(_again)
 	_auto = _button("Auto", KitButton.Kind.SECONDARY, &"auto", auto)
 	_foot.add_child(_auto)
-	_done = _button("Close", KitButton.Kind.PRIMARY, &"close", _on_close_pressed)
-	_done.custom_minimum_size.x = MAIN_W
+	_done = _button("Close", KitButton.Kind.SECONDARY, &"close", _on_done_pressed)
+	_done.gui_input.connect(_on_done_input)
 	_foot.add_child(_done)
-	_again = _button("Watch again", KitButton.Kind.SECONDARY, &"again", watch_again)
-	_foot.add_child(_again)
 	_field = _button("Show the field", KitButton.Kind.SECONDARY, &"field", toggle_field)
-	_foot.add_child(_field)
+	inner.add_child(_field)
+	# It stands left of the pair, so Tab reaches it before them.
+	inner.move_child(_field, _foot.get_index())
 
 
 func _button(text: String, button_kind: KitButton.Kind, id: StringName, pressed: Callable) -> KitButton:
@@ -613,10 +616,23 @@ func _on_close_pressed() -> void:
 	finished.emit(&"close")
 
 
+func _on_done_input(event: InputEvent) -> void:
+	var click := event as InputEventMouseButton
+	if click != null and click.pressed:
+		_doubled = click.double_click
+	elif event is InputEventKey:
+		_doubled = false
+
+
+## The footer's Close. The second click of a double click on Auto lands on it: that one closes nothing.
+func _on_done_pressed() -> void:
+	if _doubled:
+		_doubled = false
+		return
+	_on_close_pressed()
+
+
 func _on_button_pointed(button: KitButton, on: bool) -> void:
-	# The toggle's card follows its words.
-	if button == _field:
-		button.set_meta(BUTTON_ID, &"field" if _card_up else &"result")
 	point_at(button, on)
 
 
@@ -635,6 +651,9 @@ func _fit() -> void:
 	_scroll.size = Vector2(INNER_W, inner_h - TITLE_H - FOOT_H)
 	_foot.position = Vector2(0.0, inner_h - FOOT_H)
 	_foot.size = Vector2(INNER_W, FOOT_H)
+	# The card's toggle stands apart at the footer's left: the middle pair keeps Fight's and Auto's places.
+	_field.size = _field.custom_minimum_size
+	_field.position = Vector2(Tokens.S4, inner_h - FOOT_H + floorf((FOOT_H - _field.size.y) * 0.5))
 	_pane.queue_redraw()
 	if _result.visible:
 		_result._fit()

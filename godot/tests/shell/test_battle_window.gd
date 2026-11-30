@@ -1,8 +1,10 @@
-## The battle window (battle board build plan 0, BB24 and BB25): a kept battle on the window's board, round by round, in a
-## 1280 x 720 screen with the Studiolo theme. Records are fought or hand-made by BattleSample on the small test game
+## The battle window (battle board build plan 0, BB24 and BB25): a kept battle on the window's board, round by round, in
+## a 1280 x 720 screen with the Studiolo theme. Records are fought or hand-made by BattleSample on the small test game
 ## (Genoa the player). Planted faults (P): a witness's tile with a key or a back row; a spot with nothing to say; words
-## under 15 px; a tile outside the window on 3, 5 or 7 lanes or on a small screen; smoke at crossbows; effects under
-## reduce motion; a repeated or held key that skips rounds; Enter taken from a focused button.
+## under 15 px; a tile outside the window on 3, 5 or 7 lanes or on a small screen; a pulse on crossbows or guns; effects
+## under reduce motion; a repeated or held key that skips rounds; Enter taken from a focused button; Alt+Enter fighting
+## a
+## round; a repeated click closing the window; a country's name cut off; an old hover card; the captured counted twice.
 @warning_ignore_start("integer_division")
 extends GutTest
 
@@ -60,15 +62,36 @@ func _shown(record: BattleRecord) -> void:
 	await _frames()
 
 
-func _push_key(code: Key, echo: bool = false) -> void:
+func _push_key(code: Key, echo: bool = false, alt: bool = false) -> void:
 	for pressed: bool in [true, false]:
 		var event := InputEventKey.new()
+		event.alt_pressed = alt
 		event.keycode = code
 		event.physical_keycode = code
 		event.pressed = pressed
 		event.echo = echo and pressed
 		_harness.push_input(event)
 		await get_tree().process_frame
+
+
+## A mouse click in the middle of `rect` (the harness's screen), the second of a double click with `double`.
+func _click_at(rect: Rect2, double: bool = false) -> void:
+	var at := rect.get_center()
+	var motion := InputEventMouseMotion.new()
+	motion.position = at
+	motion.global_position = at
+	_harness.push_input(motion)
+	await get_tree().process_frame
+	for pressed: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.position = at
+		event.global_position = at
+		event.pressed = pressed
+		event.double_click = double and pressed
+		_harness.push_input(event)
+		await get_tree().process_frame
+	await _frames()
 
 
 ## Every visible Label under the window (the hover card's too).
@@ -122,10 +145,13 @@ func test_it_opens_on_the_line_up_and_fight_round_steps_one_day() -> void:
 	assert_eq([_window.shown_record(), _window.shown_day(), _window.day_count()], [r.id, 0, r.frames.size()])
 	assert_eq([_window.title_text(), _window.header().round_text()], ["Battle of Cerano", "Line-up"])
 	assert_eq(_window.fight_button().text, "Fight round 1")
-	assert_eq([_window.fight_button().visible, _window.withdraw_place().visible, _window.auto_button().visible,
-		_window.done_button().visible, _window.result_card().visible], [true, true, true, false, false])
-	for child: Node in _window.withdraw_place().get_children():
-		assert_false(child is BaseButton, "P: Withdraw is not shown yet")
+	assert_eq([_window.fight_button().visible, _window.auto_button().visible, _window.done_button().visible,
+		_window.result_card().visible], [true, true, false, false])
+	await _frames()
+	var fight := _in_pane(_window.fight_button())
+	var auto := _in_pane(_window.auto_button())
+	assert_almost_eq((fight.position.x + auto.end.x) * 0.5, _window.pane().size.x * 0.5, 1.0, "the pair is centred")
+	assert_almost_eq(auto.position.x - fight.end.x, float(Tokens.S4), 0.5, "P: an empty place between them")
 	_window.fight_button().pressed.emit()
 	assert_eq([_window.shown_day(), _window.header().round_text()], [1, "Round 1"])
 	assert_eq(_window.fight_button().text, "Fight round 2")
@@ -203,52 +229,107 @@ func test_enter_and_space_play_a_round_and_a_held_key_or_a_focused_button_keeps_
 	_window.fight_button().grab_focus(true)  # a focus a mouse left: it does not show
 	await _push_key(KEY_KP_ENTER)
 	assert_eq(_window.shown_day(), 4)
+	await _push_key(KEY_ENTER, false, true)
+	assert_eq(_window.shown_day(), 4, "P: Alt+Enter is not the window's: it is the App's fullscreen")
 	_window.close_button().grab_focus()
 	await _push_key(KEY_ENTER)
 	assert_eq(_harness.stack.count(), 0, "P: Enter on the focused Close is Close's")
 
 
-# ----- effects ------------------------------------------------------------------------------------------------------------
+func test_a_click_repeated_on_fight_or_auto_never_closes_the_window() -> void:
+	await _open_screen()
+	var r := _fought()
+	await _shown(r)
+	var fight := _window.fight_button().get_global_rect()
+	var auto := _window.auto_button().get_global_rect()
+	for i: int in r.frames.size() + 4:
+		await _click_at(fight)
+	assert_eq(_harness.stack.count(), 1, "P: a repeated click on Fight round closed the window")
+	assert_eq(_window.again_button().get_global_rect().end.y, fight.end.y)
+	assert_eq(_window.done_button().get_global_rect(), auto, "Close takes Auto's place at the right end")
+	assert_false(_window.done_button().get_global_rect().intersects(fight))
+	assert_false(_window.field_button().get_global_rect().intersects(auto))
+	for other: Control in [_window.again_button(), _window.field_button()]:
+		assert_false(other.get_global_rect().intersects(_window.done_button().get_global_rect()))
+	_window.watch_again()
+	await _frames()
+	assert_eq(_window.fight_button().get_global_rect(), fight)
+	_window.auto()
+	await _frames()
+	assert_eq(_window.again_button().get_global_rect(), fight, "Watch again takes Fight's place")
+	_window.watch_again()
+	await _frames()
+	await _click_at(auto)
+	assert_eq(_window.shown_day(), r.frames.size(), "precondition: the click is Auto's")
+	await _click_at(auto, true)
+	assert_eq([_window.shown_day(), _harness.stack.count()], [r.frames.size(), 1], "P: a double click on Auto closed it")
+	await _click_at(auto)
+	assert_eq(_harness.stack.count(), 0, "a click on Close closes it")
 
 
-func test_a_round_smokes_at_the_guns_that_fired_and_pulses_the_others_never_crossbows() -> void:
+func test_the_footers_hover_card_follows_the_footer() -> void:
 	await _open_screen(Vector2i(1280, 720), true)
 	var r := _fought()
 	await _shown(r)
-	var met_smoke := false
+	_window.set_process(false)
+	_window.fight_button().mouse_entered.emit()
+	assert_eq(_window.hover_card().title_text(), "Fight round 1")
+	_window.fight_button().pressed.emit()
+	assert_eq(_window.hover_card().title_text(), "Fight round 2", "P: the old words after a click")
+	for day: int in range(2, r.frames.size() + 1):
+		_window.fight_round()
+	assert_true(_window.is_playing() and _window.fight_button().visible, "precondition: the last round plays")
+	var last := "Fight round %d" % r.frames.size()
+	assert_eq([_window.fight_button().text, _window.hover_card().title_text()], [last, last],
+		"P: a round past the end")
+	_window.fight_button().mouse_exited.emit()
+	_window.advance_effects(1.0)
+	_window.field_button().mouse_entered.emit()
+	assert_eq(_window.hover_card().title_text(), "Show the field")
+	_window.field_button().pressed.emit()
+	assert_eq(_window.hover_card().title_text(), "Show the result", "P: the toggle's old words")
+
+
+# ----- effects ------------------------------------------------------------------------------------------------------------
+
+
+func test_a_round_pulses_the_strikers_and_cannons_have_no_effect() -> void:
+	await _open_screen(Vector2i(1280, 720), true)
+	var r := _fought()
+	await _shown(r)
+	var met_gun := false
 	var met_pulse := false
 	for day: int in range(1, r.frames.size() + 1):
 		_window.fight_round()
 		_window.set_process(false)
-		var model := _window.view()
-		assert_true(_window.is_playing(), "round %d plays its effects" % day)
+		met_gun = met_gun or (_window.view()["strikes"] as Array).any(
+			func(s: Dictionary) -> bool: return s["from"]["family"] == &"guns")
 		var effects := _window.board().effects
-		var guns := 0
-		for place: Dictionary in model["fire"]:
-			assert_eq(place["family"], &"guns")
-			guns += 1
-		assert_eq(effects.shot_count(), guns, "P: round %d: smoke at the guns that fired and no other" % day)
-		met_smoke = met_smoke or guns > 0
 		for tile: BattleCompanyTile in effects.striker_tiles():
-			assert_true(tile.family() != &"shot" and tile.family() != &"guns", "P: nothing for crossbows")
+			assert_true(tile.family() != &"shot" and tile.family() != &"guns", "P: nothing for crossbows or guns")
 			assert_true(bool(tile.tile["struck"]))
 			met_pulse = true
-		assert_false(_window.result_card().visible, "the card waits for the effects")
+		assert_eq(_window.board().find_children("*Effects*", "", true, false), [] as Array[Node],
+			"nothing is drawn over the tiles")
 		var strikers := effects.striker_tiles()
-		var home := strikers[0].position if not strikers.is_empty() else Vector2.ZERO
+		if strikers.is_empty():
+			_window.set_process(true)
+			continue
+		assert_true(_window.is_playing(), "round %d plays its pulse" % day)
+		assert_false(_window.result_card().visible, "the card waits for the effects")
+		var home := strikers[0].position
 		_window.advance_effects(0.15)
-		if not strikers.is_empty():
-			assert_ne(strikers[0].position, home, "a striker steps toward the enemy")
+		assert_ne(strikers[0].position, home, "a striker steps toward the enemy")
 		_window.advance_effects(0.4)
 		assert_true(_window.is_playing(), "still playing just under 0.6 s")
 		_window.advance_effects(0.06)
 		assert_false(_window.is_playing(), "about 0.6 s a round")
-		assert_eq([effects.shot_count(), effects.striker_tiles().size()], [0, 0])
+		assert_eq(effects.striker_tiles().size(), 0)
 		for side: int in 2:
 			for tile: BattleCompanyTile in _window.board().company_tiles(side):
 				assert_eq(tile.glow, 0.0)
 		_window.set_process(true)
-	assert_true(met_smoke and met_pulse, "precondition: the battle had gun fire and blows")
+	assert_true(met_gun and met_pulse, "precondition: the battle had gun fire and blows")
 	assert_true(_window.result_card().visible)
 
 
@@ -281,7 +362,7 @@ func test_reduce_motion_has_no_effects() -> void:
 	for day: int in r.frames.size():
 		_window.fight_round()
 		assert_false(_window.is_playing())
-		assert_eq([_window.board().effects.shot_count(), _window.board().effects.striker_tiles().size()], [0, 0])
+		assert_eq(_window.board().effects.striker_tiles().size(), 0)
 
 
 func test_a_blow_from_the_side_draws_its_arrow_across_the_line() -> void:
@@ -373,6 +454,83 @@ func test_long_country_names_fit_their_block_and_the_card() -> void:
 	assert_true(_window.result_card().size.x <= 440.5, str(_window.result_card().size))
 	assert_true(_in_pane(_window.result_card()).end.y <= _window.pane().size.y, str(_in_pane(_window.result_card())))
 	def.long_name = kept
+
+
+func test_every_countrys_full_name_shows_on_the_result_card() -> void:
+	await _open_screen()
+	var def := Countries.def_of(_g, SAV)
+	var kept := def.long_name
+	var names := PackedStringArray()
+	for file: String in DirAccess.get_files_at("res://data/defs/countries"):
+		var country := load("res://data/defs/countries/%s" % file.trim_suffix(".remap")) as CountryDef
+		if country != null:
+			names.append(country.long_name)
+	assert_gte(names.size(), 13, "precondition: the countries' names")
+	var r := _fought(GEN, SAV)
+	var faults := PackedStringArray()
+	for full: String in names:
+		def.long_name = full
+		_g.view_cache.clear()
+		await _shown(r)
+		_window.auto()
+		await _frames()
+		var card := _window.result_card()
+		var heads: Array = card.find_children("*", "Label", true, false).filter(
+			func(l: Label) -> bool: return l.theme_type_variation == &"SectionHead" and l.text != "")
+		assert_eq(heads.size(), 2, "the two armies' names")
+		for head: Label in heads:
+			var font := head.get_theme_font(&"font")
+			var px := head.get_theme_font_size(&"font_size")
+			var wide := font.get_string_size(head.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+			if wide > head.size.x and head.autowrap_mode == TextServer.AUTOWRAP_OFF:
+				faults.append("cut off: %s" % head.text)
+			for word: String in head.text.split(" "):
+				if font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > head.size.x:
+					faults.append("a word broken: %s" % word)
+			if head.get_visible_line_count() < head.get_line_count() \
+					or head.size.y < head.get_line_count() * head.get_line_height():
+				faults.append("lines hidden: %s" % head.text)
+		if not Rect2(Vector2.ZERO, _window.pane().size).encloses(_in_pane(card)) \
+				or _in_pane(card).end.y > _in_pane(_window.fight_button().get_parent() as Control).position.y:
+			faults.append("the card over the edge or the footer: %s %s" % [full, _in_pane(card)])
+	assert_eq(faults, PackedStringArray())
+	def.long_name = kept
+
+
+func test_after_a_surrender_the_hovers_count_the_captured_once() -> void:
+	await _open_screen()
+	var r := _fought()
+	var last: Dictionary = r.frames[r.frames.size() - 1]["men"]
+	var taken := PackedInt32Array()
+	var held := 0
+	for key: int in range(201, 209):
+		if int(last[key]) > 0:
+			taken.append(key)
+			held += int(last[key])
+	assert_gt(held, 0, "precondition: men to take")
+	var killed: PackedInt32Array = r.end["killed"]
+	var fell := killed[1]
+	killed[1] += held
+	r.end["killed"] = killed
+	r.end["surrendered"] = taken
+	r.end["how"] = "surrendered"
+	r.end["winner"] = 0
+	r.end["retreat"] = {}
+	_g.view_cache.clear()
+	await _shown(r)
+	_window.auto()
+	var wounded := int((r.end["wounded_total"] as PackedInt32Array)[1])
+	var told := "%s killed, %s wounded" % [Words.number(fell), Words.number(wounded)]
+	var caught := "%s captured" % Words.number(held)
+	var total := ("The whole battle: %s, %s" % [told, caught])
+	var header := BattleWords.of_lost((_window.view()["sides"] as Dictionary)[&"defender"], false)
+	assert_eq(str(header["lines"][1][0]), total, "P: the captured told as killed in the header")
+	var spots := _window.result_card().spots().filter(
+		func(s: BattleSpot) -> bool: return str(s.card["title"]).contains("Savoy"))
+	assert_gt(spots.size(), 0)
+	var lines: Array = (spots[0].card["lines"] as Array).map(func(l: Array) -> String: return l[0])
+	assert_eq(lines[0], told, "P: the captured counted twice on the card")
+	assert_eq(lines.count(caught), 1)
 
 
 func test_small_screens_keep_the_footer_and_scroll_the_field() -> void:

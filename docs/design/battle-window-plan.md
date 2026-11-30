@@ -7,8 +7,9 @@
 one click away; one click a round; battles typically about 10 rounds, at most 15, men lost about as today; the computer may
 pull out at 30 % when it has no chance to win; the flee level stays at 10 %; the window of the simple mockup you approved,
 centred over the map, with company tiles (a type sign and bars); a wider front; **up to 12 companies a side**; no flying
-shots, but a gunpowder flash and smoke when cannons fire. Taken as agreed, since you did not object: Save waits until a
-battle is over, and End season stops when the computer attacks you.
+shots. **Cannons have no effect** (your decision of 30 November 2026, which replaces the earlier gunpowder flash and
+smoke): only the companies that strike hand to hand pulse briefly. Taken as agreed, since you did not object: Save waits
+until a battle is over, and End season stops when the computer attacks you.
 
 ## How a battle plays out
 
@@ -19,8 +20,8 @@ battle is over, and End season stops when the computer attacks you.
    and storming a castle stay at 3, hills and woods at most 5.
 3. Each side's line: the **front** row, the **back** row behind it (guns and crossbows first) and the **reserve** strip
    for the rest. Companies that ran away show as "Ran 2".
-4. Each click on **Fight round** (or Enter) plays one round: both sides roll a die, the guns fire (a flash and a puff of
-   smoke), crossbows shoot from behind, each pair of companies in the front hits the other, a company with nobody facing it
+4. Each click on **Fight round** (or Enter) plays one round: both sides roll a die, the guns fire, crossbows shoot from
+   behind, each pair of companies in the front hits the other, a company with nobody facing it
    strikes the side of the line, and morale falls with the men lost. Each tile shows its losses; small signs under the dice
    say what helped ("Horse +40 %", "Flank +25 %"). Nothing plays by itself.
 5. A company whose morale runs low leaves the line; the next one steps up from behind. The line-up is automatic: foot in
@@ -48,7 +49,7 @@ six, with reviews.
 
 | Step | What you get | Size |
 |---|---|---|
-| 1. The new window, for battles already fought | Click any battle badge or battle line: the new window opens and you step through its rounds with Fight round and Auto: tiles, bars, losses, signs, cannon smoke. Today's battles, 3 lanes. | Large |
+| 1. The new window, for battles already fought | Click any battle badge or battle line: the new window opens and you step through its rounds with Fight round and Auto: tiles, bars, losses, signs. Today's battles, 3 lanes. | Large |
 | 2. Up to 12 a side, fronts of 5 and 7 | A hex holds 12 companies of a country; big battles fight on 5 or 7 lanes. Battles still fight themselves; you see them in the window. Before anything changes, the new front is proved to give exactly today's battles on 3 lanes. | Large |
 | 3. Watch and withdraw in your own attacks | March into an enemy: the window opens live, one click a round, Withdraw from round 2, Auto. | Large |
 | 4. Slower battles, the computer pulls out | Battles last about 8 to 11 rounds, and you will see "Milan pulled out". | Large |

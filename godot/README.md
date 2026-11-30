@@ -74,7 +74,7 @@ fortress with the selected army. The army panel's **If attacked** segment sets H
 badge on the map; a click, a report or log line, a notification's Go, the Military page's Battles table, the army panel's last
 battle, a tile window's battle row, the hex menu or **B** (the last battle you fought) opens the **battle window** over the map
 on the line-up: **Fight round** (Enter or Space) shows one round, with each company's losses, the dice, up to three signs of what
-helped, and a flash and smoke where cannons fired; **Auto** shows the end at once; point at anything for its details; `Esc` or
+helped; **Auto** shows the end at once; point at anything for its details; `Esc` or
 the close button closes it. A siege shows a dial on its fortress. With an army selected and
 a war on, the Layers popover's **Castle areas** switch (also in Options, Map) draws the land each enemy castle holds. The
 developer console takes `declare TAG`, `peace TAG take|white|yield`, `storm ID c r`, `standing ID hold|withdraw` and `wars`

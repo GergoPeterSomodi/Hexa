@@ -452,6 +452,25 @@ func test_space_and_enter_on_the_windows_focused_buttons_end_no_season() -> void
 	assert_eq([window.result_card().visible, _season_since(turn), _app.stack().count()], [false, false, 1])
 
 
+func test_alt_enter_over_the_battle_window_changes_the_window_mode_and_fights_nothing() -> void:
+	await _open_app()
+	var window := await _open_battle()
+	var mode := str(_app.settings().get_value("display/window_mode"))
+	await _guard()
+	window.fight_button().grab_focus(true)  # a focus a mouse left: it does not show, and the keys are the window's
+	for pressed: bool in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = KEY_ENTER
+		event.physical_keycode = KEY_ENTER
+		event.alt_pressed = true
+		event.pressed = pressed
+		_vp.push_input(event)
+		await get_tree().process_frame
+	await _frames()
+	assert_eq(window.shown_day(), 0, "P: Alt+Enter fought a round")
+	assert_ne(str(_app.settings().get_value("display/window_mode")), mode, "the App's fullscreen")
+
+
 func test_after_a_click_in_the_window_enter_and_space_play_and_end_a_season_only_once_it_is_closed() -> void:
 	await _open_app()
 	var window := await _open_battle()

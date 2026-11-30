@@ -150,7 +150,7 @@ static func _back_rank(info: Dictionary) -> int:
 ## The tiles of one side at a moment: {front_row (one a lane), back_row (one a lane; none for a witness), reserve, ran,
 ## gone (those who lost their last man since `before`; none for a witness)}.
 ## `view` is {war, known, width, narrow, seen, name (the side's country), held (earlier lanes pairs, for broken lanes),
-## struck and fired (key sets of today)}. `before` is the moment the losses are counted from (the same shot for none).
+## struck (a key set of today)}. `before` is the moment the losses are counted from (the same shot for none).
 static func rows(view: Dictionary, side: int, shot: Dictionary, before: Dictionary) -> Dictionary:
 	var known: Dictionary = view["known"]
 	var width := int(view["width"])
@@ -252,7 +252,7 @@ static func _tile(view: Dictionary, key: int, row: StringName, lane: int, shot: 
 		"lost": maxi(value_of(before, "men", key) - men, 0),
 		"moved_up": (shot["shaken"] as PackedInt32Array).has(key) and (row == FRONT or row == GONE or row == RAN),
 		"ran_now": routed_now,
-		"struck": (view["struck"] as Dictionary).has(key), "fired": (view["fired"] as Dictionary).has(key),
+		"struck": (view["struck"] as Dictionary).has(key),
 	}
 	if not bool(view["seen"]):
 		for field: String in ["key", "rank", "attack", "defence", "hungry"]:
@@ -299,7 +299,7 @@ static func _group(view: Dictionary, keys: Array[int], row: StringName, shot: Di
 		"kind": lead["kind"], "name": lead["name"], "family": lead["family"], "figure": lead["figure"],
 		"men": men, "full": 0, "morale": weighted / men if men > 0 else 0,
 		"morale_before": weighted_before / men_before if men_before > 0 else 0, "lost": lost,
-		"moved_up": false, "ran_now": false, "struck": false, "fired": false,
+		"moved_up": false, "ran_now": false, "struck": false,
 	}
 	var title := "%s · %s" % ["Reserve" if row == RESERVE else "Ran", str(view["name"])]
 	var lines: Array = [_words(title, &"title"),

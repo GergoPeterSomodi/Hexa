@@ -183,7 +183,13 @@ func _on_visibility_changed() -> void:
 
 
 func _process(_delta: float) -> void:
-	if not visible or _map == null:
+	follow_view()
+
+
+## Lays the plates out again if the view, what covers it or the player's discovery changed: once a frame, and at once
+## for a camera moved while the world is paused.
+func follow_view() -> void:
+	if not visible or _map == null or not is_inside_tree():
 		return
 	var xform := get_viewport().get_canvas_transform()
 	var screen := get_viewport_rect().size
