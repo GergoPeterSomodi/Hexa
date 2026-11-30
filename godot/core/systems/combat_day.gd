@@ -254,8 +254,8 @@ static func _field_keys(st: CombatState, side: int) -> Array:
 
 
 ## The end of the day (4.6): a break ends the battle with a flight; a side with no fighter left is wiped out; a side on
-## Withdraw leaves at withdraw_day (when it has a retreat); at the last day the lower front morale withdraws, unless it has
-## no retreat and the other has one.
+## Withdraw (with a retreat) leaves at the end of the first day from withdraw_day; at the last day the lower front morale
+## withdraws, unless it has no retreat and the other has one.
 static func finish(st: CombatState) -> void:
 	var war := st.war
 	# Wiped out first: a side with no man left (field or garrison) is not a break. Both wiped is a draw (winner -1).
@@ -274,7 +274,7 @@ static func finish(st: CombatState) -> void:
 		flight(st, st.broke)
 		_end(st, "broke", st.cause, 1 - st.broke)
 		return
-	if st.day == war.withdraw_day:
+	if st.day >= war.withdraw_day:
 		var leavers: Array = []
 		for side: int in 2:
 			if st.stance[side] == "withdraw" and bool(st.can_retreat[side]):

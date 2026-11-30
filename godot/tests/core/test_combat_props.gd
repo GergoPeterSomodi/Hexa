@@ -161,7 +161,7 @@ func test_only_bombards_are_lost_whole() -> void:
 			assert_eq(branch, "artillery", "seed %d: a whole loss is a bombard" % seed_value)
 
 
-## A withdrawal on Withdraw happens at day 2 (the stance) or at the day cap (the timer), and never before day 2.
+## A standing Withdraw leaves at day 2 (the stance) or at the day cap (the timer), and never before day 2.
 func test_withdrawal_comes_on_day_two_or_at_the_cap() -> void:
 	var war := CombatFixture.war()
 	var stance_seen: int = 0

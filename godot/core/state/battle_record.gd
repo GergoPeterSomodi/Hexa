@@ -1,5 +1,7 @@
 ## What a battle was, kept for the dock, the report and the replay test (docs/architecture/m7-build-spec.md 5.2, 4.6). Pure
 ## state: written only by Battles (B8, through the record of a fought battle) and read back by from_dict.
+## `orders` holds the days' orders that were not the default (battle-board-build-spec.md R7); the saved dict has the key
+## only when there is one, so a record with none reads, saves and digests as before the key existed.
 ## Plain form: the saved dict has text keys for every map keyed by unit id, army id or input key (JSON has no int keys),
 ## packed arrays as lists, StringName as text, Vector2i as a pair, the luck state as canonical int64 text. Every map of the
 ## saved form is written with its keys sorted, because a JSON round trip returns keys sorted and digest() reads bytes.
@@ -16,6 +18,10 @@ const END_KEYS: Array[String] = ["how", "cause", "winner", "loser", "days", "men
 const MAX_DAYS := 8
 const LANE_EMPTY := -2
 const LANE_GARRISON := -1
+## The one part of an order and the stances it may name in this version (CombatOrders checks and gives them).
+const ORDER_STANCE := "stance"
+const ORDER_STANCES: Array[String] = ["withdraw"]
+const ORDER_KEYS: Array[String] = ["day", "side", "orders"]
 ## The largest whole number a JSON float holds exactly (2^53).
 const EXACT_MAX := 9007199254740992.0
 
@@ -30,6 +36,9 @@ var defender: StringName = &""
 var input: Dictionary = {}
 ## The game's luck state before the battle's first day (64 bits: saved as text).
 var luck_before: int = 0
+## Every order that was not the default, of either side, in play order (by day, then side): {day, side (0 attacker,
+## 1 defender), orders (CombatOrders' normal form)}. Combat.replay fights the record with them.
+var orders: Array[Dictionary] = []
 ## One a day, in the fixed key set of FRAME_KEYS; as many as the end's days.
 var frames: Array[Dictionary] = []
 ## Combat's end in the key set of END_KEYS.
@@ -70,15 +79,19 @@ func to_dict() -> Dictionary:
 	var marks: Array = []
 	for w: String in witnesses:
 		marks.append(w)
-	return {
+	var out := {
 		"schema": SCHEMA, "id": id, "turn": turn, "hex": [hex.x, hex.y], "name": name, "year": year,
 		"attacker": String(attacker), "defender": String(defender), "input": plain(input),
 		"luck_before": str(luck_before), "frames": frame_dicts, "end": _end_to_dict(end), "witnesses": marks,
 	}
+	if not orders.is_empty():
+		out["orders"] = plain(orders)
+	return out
 
 
-## Null on a wrong schema, a damaged frame or end, or a missing or mistyped field. The frames must be as many as the
-## end's days (1 to 8), in day order; the loser must be one of the two sides; every count is an int32.
+## Null on a wrong schema, a damaged frame, end or order, or a missing or mistyped field (`orders` alone may be missing).
+## The frames must be as many as the end's days (1 to 8), in day order; the loser must be one of the two sides; every
+## count is an int32.
 static func from_dict(d: Dictionary) -> BattleRecord:
 	refusal = ""
 	if str(d.get("schema", "")) != SCHEMA:
@@ -114,7 +127,8 @@ static func from_dict(d: Dictionary) -> BattleRecord:
 		return null
 	var frame_list: Variant = _frames_from(d.get("frames", null), int((end_value as Dictionary)["days"]))
 	var marks: Variant = _witnesses_from(d.get("witnesses", null))
-	if frame_list == null or marks == null:
+	var played: Variant = _orders_from(d.get("orders", []), int((end_value as Dictionary)["days"]))
+	if frame_list == null or marks == null or played == null:
 		return null
 	r.id = nums["id"]
 	r.turn = nums["turn"]
@@ -127,6 +141,7 @@ static func from_dict(d: Dictionary) -> BattleRecord:
 	r.luck_before = int(luck)
 	r.frames.assign(frame_list)
 	r.end = end_value
+	r.orders.assign(played)
 	r.witnesses = marks
 	return r
 
@@ -315,6 +330,42 @@ static func _frames_from(value: Variant, days: int) -> Variant:
 		last_day = int((f as Dictionary)["day"])
 		out.append(f as Dictionary)
 	return out
+
+
+## The orders of a record fought in `days` days, in the in-memory form: a list of {day (1 to days), side (0 or 1), orders
+## ({stance: one of ORDER_STANCES})} in day order, the attacker before the defender, one a side a day. Null with a reason
+## for anything else.
+static func _orders_from(value: Variant, days: int) -> Variant:
+	if not (value is Array):
+		return _refuse("orders is not a list")
+	var out: Array[Dictionary] = []
+	var last := -1
+	for item: Variant in value as Array:
+		if not (item is Dictionary) or (item as Dictionary).size() != ORDER_KEYS.size() \
+				or not (item as Dictionary).has_all(ORDER_KEYS):
+			return _refuse("an order must have day, side and orders")
+		var entry := item as Dictionary
+		var day: Variant = Unit.int32(entry["day"])
+		var side: Variant = Unit.int32(entry["side"])
+		if day == null or int(day) < 1 or int(day) > days or side == null or int(side) < 0 or int(side) > 1:
+			return _refuse("an order's day must be a day of the battle and its side 0 or 1")
+		if not _one_stance(entry["orders"]):
+			return _refuse("an order must hold one stance of this version")
+		var at := int(day) * 2 + int(side)
+		if at <= last:
+			return _refuse("orders must be in day order, one a side a day")
+		last = at
+		var stance := str((entry["orders"] as Dictionary)[ORDER_STANCE])
+		out.append({"day": int(day), "side": int(side), "orders": {ORDER_STANCE: stance}})
+	return out
+
+
+## {stance: a text of ORDER_STANCES} and nothing else.
+static func _one_stance(value: Variant) -> bool:
+	if not (value is Dictionary) or (value as Dictionary).size() != 1:
+		return false
+	var stance: Variant = (value as Dictionary).get(ORDER_STANCE, null)
+	return (stance is String or stance is StringName) and ORDER_STANCES.has(str(stance))
 
 
 ## Two lanes of three keys each: unit ids (0 and up), LANE_GARRISON or LANE_EMPTY.

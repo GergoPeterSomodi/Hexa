@@ -1,9 +1,10 @@
 @warning_ignore_start("integer_division")
-## The whole battle as a pure function (docs/architecture/m7-build-spec.md 4.6 and 5.3): fight(input, luck) gives one frame a
-## day and the end, from the battle's input snapshot and the world's luck stream (the only draws: the dice and the hits).
-## replay(war, record) fights a saved battle again from its input and luck_before, so a view or a test can check the frames.
-## Battles
-## (B8) builds the input and applies the end; this file never reads Game or an autoload. Pure.
+## The battle as a pure function (docs/architecture/m7-build-spec.md 4.6 and 5.3; battle-board-build-spec.md R1): begin
+## makes the fight's state from the battle's input snapshot and the world's luck stream (the only draws: the dice and the
+## hits), play_day fights one day with each side's orders (CombatOrders) and gives its frame, finish gives the end.
+## fight(input, luck) is the three with default orders: one frame a day and the end. replay(war, record) fights a saved
+## battle again from its input, luck_before and orders, so a view or a test can check the frames. Battles builds the
+## input and applies the end; this file never reads Game or an autoload. Pure.
 class_name Combat
 extends RefCounted
 
@@ -17,64 +18,29 @@ const EMPTY := CombatState.EMPTY
 const ODDS_UNIT := 1000
 
 
-## Fights the battle described by input (CombatInput) with rng (the world's luck). Returns {frames: one frame a day
-## (BattleRecord.FRAME_KEYS), end: the end (BattleRecord.END_KEYS, with retreat, surrendered, returned, stormed and sacked
-## left for Battles to fill)}. The input is not changed.
-static func fight(war: WarDef, input: Dictionary, rng: Rng) -> Dictionary:
-	return _run(CombatInput.state(war, input, rng))
+## The state of the battle described by input (CombatInput, validated by the caller) before its first day, drawing from rng
+## (the world's luck) as its days are played. Nothing is drawn yet. The input is not changed.
+static func begin(war: WarDef, input: Dictionary, rng: Rng) -> CombatState:
+	return CombatInput.state(war, input, rng)
 
 
-## The day loop of fight, on a state made from an input.
-static func _run(st: CombatState) -> Dictionary:
-	var war := st.war
-	var frames: Array = []
-	for day: int in range(1, war.battle_days + 1):
-		st.day = day
-		_day(st)
-		frames.append(CombatDay.frame(st))
-		if st.over:
-			break
-	return {"frames": frames, "end": _end(st)}
+## Fights the next day with orders, [the attacker's, the defender's] (CombatOrders; {} or a missing one is the default; a
+## refused one is as if not given), and returns the day's frame (BattleRecord.FRAME_KEYS). When the battle is over
+## (st.is_over()) no day is fought, nothing is drawn and {} is returned. The one place a day is fought.
+static func play_day(st: CombatState, orders: Array) -> Dictionary:
+	if st.is_over():
+		return {}
+	for side: int in mini(orders.size(), 2):
+		if orders[side] is Dictionary and not (orders[side] as Dictionary).is_empty():
+			CombatOrders.give(st, side, orders[side] as Dictionary)
+	st.day += 1
+	_day(st)
+	return CombatDay.frame(st)
 
 
-## Fights a saved battle again from its input and luck_before (the world's luck state before its first day). The stream is
-## set on a fresh Rng, so the game's own stream is not touched.
-static func replay(war: WarDef, record: BattleRecord) -> Dictionary:
-	var rng := Rng.new()
-	rng.set_state(record.luck_before)
-	return fight(war, record.input, rng)
-
-
-## replay with what happened inside the days, for the battle window: {frames, end, hits: one entry a hit {day, phase,
-## striker, target, base, striker_men, spread, men, factors (CombatHit.factors)}, dawns: one entry a day, the moment after
-## the deploy (CombatDay.dawn_shot)}. The same fight as replay: tracing draws nothing and changes nothing. As fight, it takes
-## a valid input (CombatInput.validate).
-static func replay_traced(war: WarDef, record: BattleRecord) -> Dictionary:
-	var rng := Rng.new()
-	rng.set_state(record.luck_before)
-	var st: CombatState = CombatInput.state(war, record.input, rng)
-	st.tracing = true
-	var out := _run(st)
-	out["hits"] = st.hits_traced
-	out["dawns"] = st.dawns_traced
-	return out
-
-
-static func _day(st: CombatState) -> void:
-	CombatDay.begin(st)
-	CombatDay.deploy(st)
-	if st.tracing:
-		st.dawns_traced.append(CombatDay.dawn_shot(st))
-	st.rolls = PackedInt32Array([st.rng.randi_range(1, 6), st.rng.randi_range(1, 6)])
-	CombatHit.fire(st)
-	CombatHit.backline(st)
-	CombatHit.shock(st)
-	CombatHit.flanks(st)
-	CombatDay.morale(st)
-	CombatDay.finish(st)
-
-
-static func _end(st: CombatState) -> Dictionary:
+## The end of a battle that is over (BattleRecord.END_KEYS, with retreat, surrendered, returned, stormed and sacked left
+## for Battles to fill). Reads the state only.
+static func finish(st: CombatState) -> Dictionary:
 	var men: Dictionary = {}
 	var morale_out: Dictionary = {}
 	var wounded: Dictionary = {}
@@ -96,6 +62,66 @@ static func _end(st: CombatState) -> Dictionary:
 		"lost_whole": PackedInt32Array(lost), "garrison": garrison, "retreat": {},
 		"surrendered": PackedInt32Array(), "returned": {}, "stormed": false, "sacked": 0,
 	}
+
+
+## Fights the battle to its end with default orders. Returns {frames: one frame a day, end: finish's end}. As begin, it
+## takes a valid input.
+static func fight(war: WarDef, input: Dictionary, rng: Rng) -> Dictionary:
+	return _run(begin(war, input, rng), [])
+
+
+## The days left of a battle, with the orders a record keeps ({day, side, orders}), then the end.
+static func _run(st: CombatState, orders: Array) -> Dictionary:
+	var frames: Array = []
+	while not st.is_over():
+		frames.append(play_day(st, orders_on(orders, st.day + 1)))
+	return {"frames": frames, "end": finish(st)}
+
+
+## [the attacker's, the defender's] orders of a day, from a list in the record's form ({day, side 0 or 1, orders}).
+static func orders_on(list: Array, day: int) -> Array:
+	var out: Array = [{}, {}]
+	for entry: Dictionary in list:
+		if int(entry["day"]) == day:
+			out[int(entry["side"])] = entry["orders"]
+	return out
+
+
+## Fights a saved battle again from its input, its orders and luck_before (the world's luck state before its first day).
+## The stream is set on a fresh Rng, so the game's own stream is not touched.
+static func replay(war: WarDef, record: BattleRecord) -> Dictionary:
+	var rng := Rng.new()
+	rng.set_state(record.luck_before)
+	return _run(begin(war, record.input, rng), record.orders)
+
+
+## replay with what happened inside the days, for the battle window: {frames, end, hits: one entry a hit {day, phase,
+## striker, target, base, striker_men, spread, men, factors (CombatHit.factors)}, dawns: one entry a day, the moment after
+## the deploy (CombatDay.dawn_shot)}. The same fight as replay: tracing draws nothing and changes nothing. As fight, it takes
+## a valid input (CombatInput.validate).
+static func replay_traced(war: WarDef, record: BattleRecord) -> Dictionary:
+	var rng := Rng.new()
+	rng.set_state(record.luck_before)
+	var st := begin(war, record.input, rng)
+	st.tracing = true
+	var out := _run(st, record.orders)
+	out["hits"] = st.hits_traced
+	out["dawns"] = st.dawns_traced
+	return out
+
+
+static func _day(st: CombatState) -> void:
+	CombatDay.begin(st)
+	CombatDay.deploy(st)
+	if st.tracing:
+		st.dawns_traced.append(CombatDay.dawn_shot(st))
+	st.rolls = PackedInt32Array([st.rng.randi_range(1, 6), st.rng.randi_range(1, 6)])
+	CombatHit.fire(st)
+	CombatHit.backline(st)
+	CombatHit.shock(st)
+	CombatHit.flanks(st)
+	CombatDay.morale(st)
+	CombatDay.finish(st)
 
 
 ## The ground of a hex for the battle (4.6): the cover's defence and its rough and narrow flags, the relief's additions and

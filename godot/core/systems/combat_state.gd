@@ -1,7 +1,8 @@
 @warning_ignore_start("integer_division")
 ## The working state of one battle while Combat fights it (docs/architecture/m7-build-spec.md 4.6 and 5.3): the fighters, each
-## side's three lanes, what has held or broken, the day's dawn and losses, and the end. CombatInput builds it, CombatHit and
-## CombatDay work on it, and Combat returns the frames; it is never saved (the record keeps the frames). Fighters are
+## side's three lanes, what has held or broken, the day's dawn and losses, the orders given and the end. CombatInput builds
+## it, CombatOrders, CombatHit and CombatDay work on it, and Combat returns the frames; it is never saved (the record
+## keeps the frames and the orders). Fighters are
 ## dictionaries read and written with brackets, so a morale is never a dotted field. Pure: no engine calls.
 class_name CombatState
 extends RefCounted
@@ -26,7 +27,8 @@ var ground: Dictionary = {}
 var crossing := false
 var uphill := false
 var river := false
-## The effective stance of each side: "attack", "hold" or "withdraw" (a withdraw without a retreat is a hold).
+## The stance of each side for the day being fought: "attack", "hold" or "withdraw" (the input's, a withdraw without a
+## retreat being a hold, until an order changes it).
 var stance: PackedStringArray = PackedStringArray(["attack", "hold"])
 var can_retreat: Array = [false, false]
 ## Every fighter, the garrison last; each is a dictionary with key, side, branch, men, full, attack, defence, fire, rank,
@@ -46,7 +48,10 @@ var routed: Dictionary = {}
 var shaken: Dictionary = {}
 var dawn: Dictionary = {}
 var lost_today: Dictionary = {}
+## The days fought, the one being fought included; 0 before the first.
 var day := 0
+## The orders given that were not the default, in play order, in the record's form: {day, side, orders (normal form)}.
+var orders_played: Array[Dictionary] = []
 var rolls: PackedInt32Array = PackedInt32Array([0, 0])
 var killed_day: PackedInt32Array = PackedInt32Array([0, 0])
 var wounded_day: PackedInt32Array = PackedInt32Array([0, 0])
@@ -71,6 +76,11 @@ var tracing := false
 ## Traced only: one entry a hit (CombatHit.hit), and one entry a day, the moment after the deploy (CombatDay.dawn_shot).
 var hits_traced: Array[Dictionary] = []
 var dawns_traced: Array[Dictionary] = []
+
+
+## No day is left to fight: the battle has ended, or its last day is fought.
+func is_over() -> bool:
+	return over or day >= war.battle_days
 
 
 func fighter(key: int) -> Dictionary:

@@ -102,6 +102,25 @@ func test_huge_men_and_fire_are_refused() -> void:
 	assert_false(CombatInput.validate(war, fire).is_empty(), "a fire of 1,000,000 is refused")
 
 
+## Hostile orders (R6): check refuses each in words, and a day given them is the default day; nothing raises.
+func test_hostile_orders_are_refused_and_change_nothing() -> void:
+	var war := CombatFixture.war()
+	var input := CombatFixture.input_of(war, [CombatFixture.pikemen(1, 0), CombatFixture.pikemen(2, 1)])
+	input["can_retreat"] = {"att": true, "def": true}
+	var plain := CombatInput.state(war, input, CombatFixture.FlatRng.new())
+	var first := Combat.play_day(plain, [{}, {}])
+	for value: Variant in HOSTILE:
+		var st := CombatInput.state(war, input, CombatFixture.FlatRng.new())
+		assert_eq(Combat.play_day(st, [value, value]), first, "orders %s" % str(value))
+		assert_eq(st.orders_played, [] as Array[Dictionary])
+		if value != null and str(value) != "" and not (value is Array or value is Dictionary):
+			var said := CombatOrders.check(st, 0, {"stance": value})
+			assert_eq(said, {"ok": false, "reason": "not in this version"}, "stance %s" % str(value))
+			assert_eq(CombatOrders.check(st, 0, {value: "withdraw"})["ok"], false, "key %s" % str(value))
+	var short := CombatInput.state(war, input, CombatFixture.FlatRng.new())
+	assert_eq(Combat.play_day(short, []), first, "no orders is the default")
+
+
 ## The highest ground (cover 1,000, relief 6 adds 500) validates and fights.
 func test_maximum_ground_validates_and_fights() -> void:
 	var war := CombatFixture.war()
