@@ -45,7 +45,7 @@ static func rows(suite: String, games: Array) -> Array[Dictionary]:
 		"passive":
 			var declared := _count(played, func(r: Dictionary) -> bool: return bool(r["passive_declared"]))
 			var lost := _count(played, func(r: Dictionary) -> bool: return bool(r["passive_lost"]))
-			_row(out, "a war declared on the passive seat", "%d of %d" % [declared, n], ">= 15 of 20", declared * 20 >= 15 * n, judged)
+			_row(out, "a war declared on the passive seat", "%d of %d" % [declared, n], ">= 12 of 20", declared * 20 >= 12 * n, judged)
 			_row(out, "the passive seat loses a war", "%d of %d" % [lost, n], ">= 5 of 20", lost * 20 >= 5 * n, judged)
 		"europe":
 			var mean := 0.0

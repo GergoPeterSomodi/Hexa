@@ -52,6 +52,7 @@ about; the build takes it unless the owner says otherwise.
 | 33 | A barracks on the town that becomes the capital **keeps charging its upkeep** (kept as built in RQ8b). | 11-29 |
 | 34 | The Army tab on a small window is **always compact**: the company rows are one line even with nothing queued; bigger windows keep the tall rows. The form follows the window's size and the armies on the hex, never the queue's length, and **no button moves** when a company is queued or withdrawn. | 11-29 |
 | 35 | **No army cards** ("don't show army cards. Those can be removed"): at every window size the Army tab shows the armies as the **one button** that small windows had, "Select army"; the cards and the "Armies here" head are gone. Replaces the army cards of section 8 ("The short window") and "the armies on the hex" in decision 34: the rows' form follows the window's size. | 11-29 |
+| 36 | The computer **declares war on an idle small country less often** with the queue, and that is accepted: the soak's `passive` range wants war declared in at least 12 of 20 games (was 15). To be judged again in the playtest. | 11-30 |
 
 How decisions 26 to 31 are read (page's choice) is in section 4.4. Where an older section speaks of a start barracks or of
 the village exception, section 4.4 replaces it.
@@ -645,7 +646,8 @@ after `unit/3`).
   Only the computer's slowest season in milliseconds was out, on a loaded machine; that nightly fails it too. The `passive`
   suite is out of one range: war is declared on the idle country in 13 of seeds 1 to 20, where at least 15 are wanted (18
   before the queue). Over seeds 1 to 100 it is 75 games against 82; the whole difference is in the games where the idle
-  country is Genoa, Mantua, Siena or Lucca (15 of 40 against 22). The range and the computer are left as they are. The
+  country is Genoa, Mantua, Siena or Lucca (15 of 40 against 22). The owner accepted this (decision 36): the range now
+  wants 12 of 20 and the computer is unchanged. The
   `europe` suite was not run to its end: it takes hours, and the main branch's nightly stops it at its 2-hour limit.
 - **Pictures** (`tools/ui/shot_ui_tile.gd`): scenes for the queue's states (capital without a barracks, empty, partly
   filled, full, full in a small window, waiting under siege, waiting for room, no barracks), each failing the run when the
@@ -662,7 +664,7 @@ after `unit/3`).
   code is unchanged (the two made-up wars differ, so the longest battle measured may not be the same one; not proven). On
   the real map (every district of Milan) the tile view takes 1.9 ms on average on both, and the army read 0.4 ms here
   against 0.6 ms on main.
-- **Open:** the pictures, the owner's playtest (section 14), and the `passive` range above.
+- **Open:** the pictures and the owner's playtest (section 14).
 
 ## 10. Smallest first version
 

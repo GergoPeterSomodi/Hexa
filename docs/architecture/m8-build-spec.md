@@ -46,8 +46,8 @@ the HUD, the console, F3, the App and the lint, and adds the `core/ai/` layer, t
    40-season timer; and a scripted duel (Milan's AI against a passive Genoa) declares, takes land and makes a take peace
    within 40 seasons (`tests/core/test_ai_owner.gd`).
 6. **The owner loses a war.** The duel of item 5 passes; in the nightly passive suite (20 games of 80 seasons, a passive seat
-   standing for the owner, the seat rotating over the 10 playable countries) a war is declared on the seat in at least 15
-   games and the seat loses a war (a take peace against it moving at least one district) in at least 5; and the owner, playing
+   standing for the owner, the seat rotating over the 10 playable countries) a war is declared on the seat in at least 12
+   games (15 before the recruitment queue: its decision 36) and the seat loses a war (a take peace against it moving at least one district) in at least 5; and the owner, playing
    the checklist of the plan, loses a war at least once.
 7. **The soak.** `godot/tools/soak.gd`, nightly: 100 AI-only games of 80 seasons on north Italy end with no crash (no script
    error, no engine error), no broken invariant (section 4.17) and no broken check contract, and every expected range of 4.17
@@ -744,7 +744,7 @@ values that the tuning task measures and keeps, or changes with Opus's word in i
 | works begun a country a year | ai | median ≥ 0.5 |
 | refused checks a seat a season | ai | median ≤ 3 |
 | order changes an army a season | ai | median ≤ 0.5 |
-| a war declared on the passive seat | passive | ≥ 15 of 20 games |
+| a war declared on the passive seat | passive | ≥ 12 of 20 games (was 15 before the recruitment queue: its decision 36) |
 | the passive seat loses a war (a take peace against it moving ≥ 1 district) | passive | ≥ 5 of 20 games |
 | the AI season, worst | ai | ≤ 400 ms (the runner; perf_core's 200 is on a quiet machine) |
 | the `stats` phase, worst | ai | ≤ 60 ms (M3's row: the stats budget) |
