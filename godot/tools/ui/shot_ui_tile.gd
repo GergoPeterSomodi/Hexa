@@ -2,11 +2,10 @@
 ## tabs, made in a Genoa game on seed 1480 the way a player meets them. A standalone script like shot_ui_fog.gd; the shell is
 ## reached through call() and get() only, so it compiles before the autoloads.
 ##   tile_own_town, tile_own_army, tile_own_ships
-##                         Genoa (an own walled port town) on each tab; one company raised there (queued, then stood up by
-##                         the developer's muster: an army stands on it)
+##                         Genoa (an own walled port town, the capital) on each tab; one company raised there (queued, then
+##                         stood up by the developer's muster: an army stands on it)
 ##   tile_own_town_facts   the Town tab scrolled to its foot (the land facts under the strips)
 ##   tile_own_town_hover   the Town tab with the first buildable tile hovered (its hover card beside the window)
-##   tile_own_army_cap     the Army tab with a full queue after three companies stand (every row refused: "Queue full")
 ##   tile_wild_town        own land with no settlement (the bare-land picture; Army dimmed)
 ##   tile_castle_town      a castle (an own one when Genoa has one, else the first discovered; the picture's castle kind)
 ##   tile_foreign_town     a light-fog fortress of another country on the thin game (Army dimmed, its reason under the facts)
@@ -20,9 +19,21 @@
 ##   tile_short            Genoa short of ducats (the short tile's red rim and "!", the line under the strip)
 ##   tile_many             the Town tab with the 26-tile fixture of test_tile_window_strips.gd (the strips wrap)
 ##   tile_own_town_folded  the Town tab with People and food and Made here folded (M8)
+## The recruitment queue on the Army tab (recruitment-queue.md 8), each checked against what it must show (the queue's rows,
+## the first row's state, the no-barracks line); "that town" is the town of Genoa's that is not its capital (no barracks
+## stands anywhere at the start):
+##   tile_recruit_capital  Genoa, the capital with no barracks: companies can be queued, nothing queued
+##   tile_recruit_empty    that town with a barracks, nothing queued
+##   tile_recruit_part     that town with one company standing and two queued ("in training", "queued"; the footer's row)
+##   tile_recruit_full     Genoa with three companies standing and a full queue ("Queue full: 5 of 5");
+##   tile_recruit_full_1024
+##                         the same in a 1024 x 600 window
+##   tile_recruit_siege    Genoa besieged with two queued ("waiting: under siege")
+##   tile_recruit_room     Genoa with 8 companies standing and two queued ("waiting: no room (8 of 8)", "waiting its turn")
+##   tile_recruit_none     that town with no barracks ("No barracks here: build one in the Town tab")
 ## The barracks' tile (recruitment-queue.md 8), each hovered so its card shows beside the window:
-##   tile_barracks_built   Genoa, whose barracks stands
-##   tile_barracks_ready   another town of Genoa's: the offer; _1024 the same in a 1024 x 600 window
+##   tile_barracks_built   that town with a barracks standing
+##   tile_barracks_ready   that town: the offer; _1024 the same in a 1024 x 600 window
 ##   tile_barracks_card    that town's works card, open over the map
 ##   tile_barracks_building
 ##                         that town with the barracks under way (the tile's bar, the queue's row, the map's mark)
@@ -53,12 +64,21 @@ const SMALL := Vector2i(1024, 600)
 const GEN := &"GEN"
 const GENOA := Vector2i(8, 13)
 const DEV_MONEY := 100000
-const RAISE_CAP := 3
+## The companies standing on Genoa in the full queue's scenes.
+const STANDING := 3
+## What each queue scene must show: [queued rows, the start of the first row's state, the no-barracks line].
+const RECRUIT := {
+	"tile_recruit_capital": [0, "", false], "tile_recruit_empty": [0, "", false], "tile_recruit_part": [2, "in training", false],
+	"tile_recruit_full": [5, "in training", false], "tile_recruit_full_1024": [5, "in training", false],
+	"tile_recruit_siege": [2, "waiting: under siege", false], "tile_recruit_room": [2, "waiting: no room", false],
+	"tile_recruit_none": [0, "", true],
+}
 const CROP_MARGIN := 6
 const FRAMES_MAX := 1200
 const SCENES: Array[String] = [
-	"tile_own_town", "tile_own_town_facts", "tile_own_town_hover", "tile_own_army", "tile_own_ships", "tile_own_army_cap",
-	"tile_wild_town", "tile_castle_town", "tile_foreign_town", "tile_sight_town", "tile_sea_town", "tile_deep",
+	"tile_own_town", "tile_own_town_facts", "tile_own_town_hover", "tile_own_army", "tile_own_ships", "tile_recruit_capital",
+	"tile_recruit_empty", "tile_recruit_part", "tile_recruit_full", "tile_recruit_full_1024", "tile_recruit_siege",
+	"tile_recruit_room", "tile_recruit_none", "tile_wild_town", "tile_castle_town", "tile_foreign_town", "tile_sight_town", "tile_sea_town", "tile_deep",
 	"tile_own_army_1024", "tile_own_town_1024", "tile_queue_idle", "tile_building", "tile_short", "tile_many",
 	"tile_own_town_folded", "tile_barracks_built", "tile_barracks_ready", "tile_barracks_ready_1024", "tile_barracks_card",
 	"tile_barracks_building", "tile_barracks_short", "tile_barracks_slot", "tile_barracks_siege", "tile_barracks_locked",
@@ -285,11 +305,6 @@ func _prepare(app: Node, scene_name: String, session: Node) -> bool:
 			hex = GENOA
 		"tile_short", "tile_many", "tile_own_town_folded":
 			hex = GENOA
-		"tile_own_army_cap":
-			_raise(session, g, RAISE_CAP)
-			_raise(session, g, g.defs.recruit_queue_size, false)  # and a full queue: the stop line "Queue full: 5 of 5"
-			hex = GENOA
-			tab = &"army"
 		"tile_wild_town":
 			hex = _find(g, func(view: Dictionary) -> bool:
 				return str(view.get("case", "")) == "own" and (view["header"]["picture"] as Dictionary).is_empty())
@@ -311,6 +326,9 @@ func _prepare(app: Node, scene_name: String, session: Node) -> bool:
 			hex = picks.get("deep", Vector2i(-1, -1))
 	if scene_name.begins_with("tile_barracks_"):
 		hex = _barracks_scene(g, session, scene_name, picks)
+	elif RECRUIT.has(scene_name):
+		hex = _recruit_scene(g, session, scene_name)
+		tab = &"army"
 	if hex.x < 0:
 		printerr("shot_ui_tile: %s found no hex" % scene_name)
 		return false
@@ -350,6 +368,8 @@ func _prepare(app: Node, scene_name: String, session: Node) -> bool:
 				break
 	if scene_name.begins_with("tile_barracks_"):
 		await _show_barracks(app, window, hex, scene_name)
+	if RECRUIT.has(scene_name) and not _recruit_shown(g, window, hex, scene_name):
+		return false
 	_quiet(app)
 	await _wait_frames(3)
 	print("shot_ui_tile: %s hex %s tabs %s live %s" % [scene_name, str(hex), str(window.call("tab_ids")),
@@ -363,18 +383,13 @@ func _barracks_scene(g: Game, session: Node, scene_name: String, picks: Dictiona
 	var hex := town
 	match scene_name:
 		"tile_barracks_built":
-			hex = GENOA
+			_stand_barracks(g, town)
 		"tile_barracks_building":
 			session.call("act", "build_barracks", {"hex": town, "tag": GEN})
 		"tile_barracks_slot":
 			_fill_slots(g, session, town)
 		"tile_barracks_siege":
-			WarFixture.at_war(g, &"SAV", GEN)
-			var siege := Siege.new()
-			siege.hex = town
-			siege.besieger = &"SAV"
-			g.sieges.append(siege)
-			g.version += 1
+			_besiege(g, town)
 		"tile_barracks_locked", "tile_barracks_village":
 			g.state.level[g.map.index_of(town)] = 2
 			g.districts.clear()
@@ -394,11 +409,82 @@ func _barracks_scene(g: Game, session: Node, scene_name: String, picks: Dictiona
 	return hex
 
 
-## Genoa's first settlement (by index) with no barracks and a level from `from` to `to`; (-1, -1) when none.
+## The hex of a queue scene with the game made ready for it (see the module comment); (-1, -1) when there is none.
+func _recruit_scene(g: Game, session: Node, scene_name: String) -> Vector2i:
+	var town := _settlement(g, 3, 5)
+	match scene_name:
+		"tile_recruit_capital":
+			return GENOA
+		"tile_recruit_full", "tile_recruit_full_1024":
+			_raise(session, g, STANDING)
+			_raise(session, g, g.defs.recruit_queue_size, false)
+			return GENOA
+		"tile_recruit_siege":
+			_raise(session, g, 2, false)
+			_besiege(g, GENOA)
+			return GENOA
+		"tile_recruit_room":
+			var room := Military.stack_limit(g, GEN)
+			while room > 0:
+				var count := mini(room, g.defs.recruit_queue_size)
+				_raise(session, g, count)
+				room -= count
+			_raise(session, g, 2, false)
+			return GENOA
+	if town.x >= 0 and scene_name != "tile_recruit_none":
+		_stand_barracks(g, town)
+		if scene_name == "tile_recruit_part":
+			_raise(session, g, 1, true, town)
+			_raise(session, g, 1, false, town)
+			_raise(session, g, 1, false, town, &"crossbowmen")
+	return town
+
+
+## Whether the open Army tab shows what the queue scene is for (RECRUIT), on the capital or the barracks town it speaks of.
+func _recruit_shown(g: Game, window: Control, hex: Vector2i, scene_name: String) -> bool:
+	var want: Array = RECRUIT[scene_name]
+	var node := window.call("tab_node") as Object
+	var shown := (node.call("queue_rows") as Array).size()
+	var rows := QueueView.rows(g, GEN, hex)
+	var state := str(rows[0]["state"]) if not rows.is_empty() else ""
+	var no_line := node.call("barracks_button") != null
+	var place := true
+	if scene_name == "tile_recruit_capital":
+		place = Capitals.is_seat(g, hex) and not Recruiting.has_barracks(g, hex)
+	elif scene_name == "tile_recruit_empty":
+		place = Recruiting.has_barracks(g, hex) and not Capitals.is_seat(g, hex)
+	var said := "shot_ui_tile: %s queue %d, first row '%s', no-barracks line %s" % [scene_name, shown, state, str(no_line)]
+	if place and shown == int(want[0]) and state.begins_with(str(want[1])) and no_line == bool(want[2]):
+		print(said)
+		return true
+	printerr("%s: wanted %s" % [said, str(want)])
+	return false
+
+
+## A barracks stands on the settlement of `hex` from now.
+func _stand_barracks(g: Game, hex: Vector2i) -> void:
+	Recruiting.put(g, hex)
+	g.districts.clear()
+	g.version += 1
+
+
+## Savoy at war with Genoa and besieging the settlement of `hex`.
+func _besiege(g: Game, hex: Vector2i) -> void:
+	WarFixture.at_war(g, &"SAV", GEN)
+	var siege := Siege.new()
+	siege.hex = hex
+	siege.besieger = &"SAV"
+	g.sieges.append(siege)
+	g.version += 1
+
+
+## Genoa's first settlement (by index) that is not its capital, with no barracks and a level from `from` to `to`; (-1, -1)
+## when none.
 func _settlement(g: Game, from: int, to: int) -> Vector2i:
 	for i: int in Territory.districts(g, Countries.by_tag(g, GEN).id):
 		var level := int(g.state.level[i])
-		if int(g.state.main_use[i]) == ImproveRules.SETTLEMENT and g.state.barracks[i] == 0 and level >= from and level <= to:
+		if int(g.state.main_use[i]) == ImproveRules.SETTLEMENT and g.state.barracks[i] == 0 and level >= from and level <= to \
+				and not Capitals.is_seat(g, g.map.hex_of(i)):
 			return g.map.hex_of(i)
 	return Vector2i(-1, -1)
 
@@ -447,16 +533,16 @@ func _many_groups() -> Array:
 	return out
 
 
-## Raises `count` companies of pikemen at Genoa through the door. They are queued (recruitment-queue.md, RQ6); with `stand` the
-## logged developer muster puts them in an army on the town now.
-func _raise(session: Node, g: Game, count: int, stand: bool = true) -> void:
+## Raises `count` companies of the kind `key` at `hex` through the door. They are queued (recruitment-queue.md, RQ6); with
+## `stand` the logged developer muster puts them in an army on the town now.
+func _raise(session: Node, g: Game, count: int, stand: bool = true, hex: Vector2i = GENOA, key: StringName = &"pikemen") -> void:
 	var kind := 0
 	for unit: UnitDef in g.defs.units:
-		if unit.key == &"pikemen":
+		if unit.key == key:
 			kind = unit.id
-	var verdict := session.call("act", "raise", {"hex": GENOA, "kind": kind, "count": count}) as Dictionary
+	var verdict := session.call("act", "raise", {"hex": hex, "kind": kind, "count": count}) as Dictionary
 	if not bool(verdict.get("ok", false)):
-		printerr("shot_ui_tile: the raise at Genoa was refused: %s" % str(verdict.get("reason", "")))
+		printerr("shot_ui_tile: the raise at %s was refused: %s" % [str(hex), str(verdict.get("reason", ""))])
 	elif stand:
 		var ids: Array[int] = []
 		ids.assign(verdict.get("musters", []) as Array)

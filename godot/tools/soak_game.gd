@@ -4,7 +4,7 @@
 ## digests); `SoakLogger` counts the engine's and the scripts' errors (OS.add_logger; tools/probes/probe_logger.gd proves it).
 ## Moves in the month (moves-build-spec.md 8.4): the season's watch (Invariants.Moves) looks after every act of the computer
 ## (the judge's `after`) and after every phase; every RELOAD_EVERY seasons and at the end the game is saved and loaded (I6). The
-## watch's time is left out of the season's and the AI's.
+## watch's time is left out of the season's and the AI's. The raising measures of a record's rows are SoakRecruit's.
 @warning_ignore_start("integer_division")
 class_name SoakGame
 extends RefCounted
@@ -13,7 +13,7 @@ const FAKE_COLS := 494
 const FAKE_ROWS := 247
 const FAKE_COUNTRIES := 60
 const FAKE_SEED := 1480
-const WORK_ACTIONS: Array[String] = ["build", "upgrade", "clear"]
+const WORK_ACTIONS: Array[String] = ["build", "upgrade", "clear", "build_barracks"]
 const ORDER_ACTIONS: Array[String] = ["march", "halt", "continue_march", "storm", "set_standing"]
 ## The seasons whose land is kept per country (the tuning reads them).
 const LAND_AT: Array[int] = [20, 40, 80]
@@ -80,9 +80,10 @@ static func play(suite: String, seed_value: int, seasons: int, logger: SoakLogge
 	var hook := g.orders as AiTurn
 	var acc := {"ai": [] as Array[float], "stats": [] as Array[float], "season": [] as Array[float], "refused": 0, "seat_seasons": 0,
 		"army_seasons": 0, "wars": 0, "ended_by_peace": 0, "ended": 0, "declared": {}, "won": {}, "lost": {}, "tax": {}, "land": {},
-		"passive_declared": false, "passive_lost": false, "people_start": _people(g)}
+		"passive_declared": false, "passive_lost": false, "people_start": _people(g), "recruit": SoakRecruit.start(g)}
 	for n: int in seasons:
 		g.events.clear()
+		SoakRecruit.look(g, acc["recruit"], n)
 		var before := Invariants.before(g)
 		if plant == "money" and n == maxi(seasons / 2, 1):
 			g.countries[0].treasury += 5  # a treasury edited outside its ledger: the `money` invariant must say so
@@ -91,6 +92,7 @@ static func play(suite: String, seed_value: int, seasons: int, logger: SoakLogge
 		_season(g, acc, moves, judge)
 		judge.after = Callable()
 		_tally(g, acc, rec)
+		SoakRecruit.tally(g.events, acc["recruit"])
 		acc["refused"] = int(acc["refused"]) + hook.refusals()
 		acc["seat_seasons"] = int(acc["seat_seasons"]) + hook.seats()
 		acc["army_seasons"] = int(acc["army_seasons"]) + g.armies.size()
@@ -271,6 +273,7 @@ static func _finish(g: Game, acc: Dictionary, rec: Dictionary, judge: Judge) -> 
 	rec["passive_declared"] = bool(acc["passive_declared"])
 	rec["passive_lost"] = bool(acc["passive_lost"])
 	rec["land_at"] = acc["land"]
+	SoakRecruit.finish(g, acc["recruit"], played, rows)
 	rec["rows"] = rows
 	rec["digest"] = g.digest()
 

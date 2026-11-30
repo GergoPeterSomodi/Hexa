@@ -1,8 +1,9 @@
 # Recruitment queue, barracks and unit looks (issues 463 and 433)
 
-**Status: draft, being built. The owner's answers of 2026-11-26 to 2026-11-29 are recorded. Tasks RQ0 to RQ11 are built
-on the `recruitment` branch (sections 4.4, 5.3, 6 and 8 say how RQ8b, RQ9, RQ10 and RQ11 settled what this page left
-open); RQ12 (soak, speed, pictures and the owner's playtest) and part 2 are not.** Grounded in the Godot code on master.
+**Status: draft, being built. The owner's answers of 2026-11-26 to 2026-11-29 are recorded. Tasks RQ0 to RQ12 are built
+on the `recruitment` branch (sections 4.4, 5.3, 6, 8 and 9 say how RQ8b, RQ9, RQ10, RQ11 and RQ12 settled what this page
+left open). Still open: RQ12's pictures and the owner's playtest (section 14), and part 2.** Grounded in the Godot code on
+master.
 
 The feature has two parts, designed here together:
 
@@ -590,6 +591,75 @@ work follows "one job a settlement". *Later:* drill (M11, M12), barracks levels,
 queue. M11's plan reuses `mustering` for refits; RQ9 removed it, so M11 brings its own (and its unit schema is the next
 after `unit/3`).
 
+**As built (task RQ12).**
+
+- **The soak** (`tools/soak.gd`) counts a barracks as a work begun. Its report now shows, per country, the seasons it could
+  not raise anywhere (the reminder's rule, asked at each season's start) and the longest such spell, companies ready, queued
+  companies found waiting, queues and companies lost, capital moves, districts taken, barracks held, and when its men first
+  met its war goal; over the games it adds the measures of this section. None of them is a judged range (page's choice:
+  nobody has agreed a target).
+- **Measured** on all-computer games of the 1480 scenario, against the game before the queue (companies at once, in any
+  settlement). Each cell reads "before / with the queue", a game's mean unless said. "Nowhere to raise" before the queue
+  means no settlement of its own free of occupation and foreign armies.
+
+| Measure | 80 seasons, 16 games | 160 seasons, 8 games |
+|---|---|---|
+| Men under arms, all countries, mean over the seasons | 24,351 / 23,677 | 25,775 / 25,935 |
+| Companies ready | 114 / 114 | 165 / 156 |
+| Men under arms, the leader against the median, at the end (median game) | 3.7 / 4.0 | 4.6 / 3.9 |
+| Land, the leader against the median, at the end (median game) | 3.2 / 2.9 | 3.6 / 3.1 |
+| Districts captured a war | 2.5 / 2.1 | 2.2 / 2.1 |
+| Settlements captured a war | 0.59 / 0.56 | 0.52 / 0.44 |
+| Battles | 20 / 18 | 33 / 28 |
+| Seasons at war with the war goal met | 51 % / 51 % | 47 % / 47 % |
+| Country-seasons with nowhere to raise, per 1,000 | 6.7 / 4.6 | 14.2 / 3.2 |
+| Longest spell with nowhere to raise, seasons | 33 / 3 | 109 / 3 |
+| Falls in a capital town's level, the ten countries with a capital before and after | 1.75 / 1.75 | 2.75 / 2.50 |
+| Works begun, barracks aside | 141 / 140 | 150 / 152 |
+| Barracks begun | 0 / 11.3 | 0 / 12.6 |
+| Barracks captured | 0 / 0.8 | 0 / 1.8 |
+| Queues lost (the ducats in them) | 0 / 0.06 (2) | 0 / 0.12 (6) |
+| Queued companies found waiting, company-seasons | 0 / 0.5 | 0 / 7.5 |
+
+- **What the numbers say.** Armies end about as large as before and about as many companies come ready, but the large
+  countries first reach their war goal later (the median season over 16 games of 80: Milan 16 before, 23 with the queue;
+  Savoy 17 and 21; Venice 13 and 17; Switzerland 14 and 18). There are somewhat fewer battles and captures and no clear
+  sign of a bigger leader. Countries are rarely unable to raise; the long spells before were Austria's, which had no capital
+  and now has one that no peace takes. Queues are seldom lost or stuck, and a waiting company is nearly always waiting for
+  room. The capital towns of the countries that had a capital before fall a level no more often; Austria's new capital
+  does, as it raises there while losing wars. Siena and Lucca are no worse off: in a war they reach their war goal more
+  often than before.
+- **No cap on the computer's barracks** (page's choice). The wanted number follows the war goal and stays small on this map:
+  at most 6 wanted and 5 held beside the capital in 160 seasons (Venice), as a rule 4 or 5 wanted by Venice and Milan, and 1
+  (the capital, so none to build) by most small states. Barracks are about 8 in 100 works begun; the other works and the
+  treasuries are as before. The surplus costs little: of the barracks that stood 20 seasons or more in the 80-season games,
+  39 of 169 never queued a company, at 1 ducat a season each. On the made-up Europe of the speed tests a large realm can
+  want far more (median 15, most 334), but the computer builds one barracks at a time and keeps its reserve, so it holds at
+  most one work slot. A far larger scenario should measure this again.
+- **Ranges.** Over the 100 games of the `ai` suite every range about the game is met (wars declared a game: median 12, at
+  the limit; works begun a country a year: 0.58, at least 0.50; the main branch's nightly of 2026-11-29 had 12 and 0.54).
+  Only the computer's slowest season in milliseconds was out, on a loaded machine; that nightly fails it too. The `passive`
+  suite is out of one range: war is declared on the idle country in 13 of seeds 1 to 20, where at least 15 are wanted (18
+  before the queue). Over seeds 1 to 100 it is 75 games against 82; the whole difference is in the games where the idle
+  country is Genoa, Mantua, Siena or Lucca (15 of 40 against 22). The range and the computer are left as they are. The
+  `europe` suite was not run to its end: it takes hours, and the main branch's nightly stops it at its 2-hour limit.
+- **Pictures** (`tools/ui/shot_ui_tile.gd`): scenes for the queue's states (capital without a barracks, empty, partly
+  filled, full, full in a small window, waiting under siege, waiting for room, no barracks), each failing the run when the
+  window does not show that state; the barracks scenes no longer assume a start barracks. The pictures are still to be taken.
+- **Speed** (`tools/perf_core.gd`, headless, no engine errors, run side by side with the same run of the main branch on a
+  machine doing other work): it finishes, in about 77 minutes on both, so the long run is not new on this branch. About 50
+  of those minutes are one row's: the tile view reads each of the 9,682 hexes of the made-up Europe's largest country, at
+  0.3 s a hex. The same four rows fail on both (over their limit with no accepted reason), in ms, this branch / main /
+  limit: tile view, mean 304 / 301 / 1; tile view, worst 416 / 440 / 4; tile army 7.6 / 8.1 / 2; march preview 5.0 / 4.4 /
+  2. The other rows over their limits are the accepted ones, the same on both. Most rows differ by a few parts in a
+  hundred. Two stood out in the full run and again in a repeat of the war rows: the sieges phase is about a quarter slower
+  here (296 and 301 against 238 and 249, already far over its accepted limit of 25; probably the queue and capital checks
+  after each capture, not proven), and the battle view took 1.9 and 2.2 against 1.5 and 1.5, with a limit of 2, though its
+  code is unchanged (the two made-up wars differ, so the longest battle measured may not be the same one; not proven). On
+  the real map (every district of Milan) the tile view takes 1.9 ms on average on both, and the army read 0.4 ms here
+  against 0.6 ms on main.
+- **Open:** the pictures, the owner's playtest (section 14), and the `passive` range above.
+
 ## 10. Smallest first version
 
 Decisions 1 to 15, sections 4 to 8, in one release.
@@ -700,3 +770,58 @@ say otherwise.
    work. (b) No, it is built beside them. **Recommend (a).**
 6. **If the unit mockups are not approved in time, may the queue and barracks be released without the new unit looks?**
    (a) Yes, the looks follow in the next release. (b) No, they ship together. **Recommend (a).**
+
+## 14. Playtest checklist
+
+For the owner. Start a new game as Genoa. Genoa is your capital, Savona is your other town, and no barracks stands anywhere
+yet. Each line says what to try, then what should happen.
+
+**Ordering companies**
+
+1. Open Genoa and its Army tab. You can order companies although Genoa has no barracks, because it is your capital. The
+   head reads "queue 0 of 5".
+2. Press **+** beside pikemen once. A message says it is queued and when it is ready (Summer 1480). Your ducats and iron go
+   down and 500 men leave the town. The company appears under "Queued" as "in training", and one line at the foot of the
+   window shows it on every tab.
+3. Press **−**. Everything comes back at once, with no question asked.
+4. Order three companies. They are ready one after another: Summer, Autumn, Winter. Withdraw the first with its own **−** in
+   the list: the others move up a season.
+5. Order until the queue is full. Every **+** greys out and the line under the head says the queue is full.
+6. End the season. Exactly one company has joined an army on Genoa and can march straight away. The season report says it is
+   ready. The next one in the list is now in training.
+7. Select the army and disband a company. The game asks first. The men go home and no money comes back.
+
+**Barracks**
+
+8. Open Savona's Army tab. It says there is no barracks and offers the Town tab; click that line. Order the barracks
+   (150 ducats, 10 timber, 10 stone). It takes four seasons, and then Savona can order companies too, so your country gets
+   two companies a season.
+9. Open Genoa's Town tab and look at the barracks tile. It cannot be built there: the capital does not need one.
+
+**The window**
+
+10. Make the game window small (about 1280 x 720), then order and withdraw a few companies. No button should move under
+    your pointer, and nothing should be cut off.
+
+**Waiting and losing**
+
+11. Gather 8 of your companies on a town (this takes a while), order two more and end the season. The first waits, marked
+    "no room (8 of 8)", and the one behind it waits its turn. March an army away and end the season: the first appears.
+12. In a war, let an enemy besiege a town with companies queued. They are marked "waiting: under siege", you cannot order
+    more, and you can still withdraw them.
+13. Let that town fall. A notice says the queue is lost: the men go home, the ducats and goods are gone. A barracks there
+    stays standing, but nobody can order companies while the town is held. If a peace hands the town over, the barracks
+    works for its new owner.
+14. If your capital falls, a message names your new capital, and that town can order companies. Winning the old one back
+    does not move the capital back, and the old town then needs a barracks.
+15. If your capital and every barracks are held, besieged or have an enemy army on them, the task flag says no company can
+    be raised.
+
+**What to judge** (tell us what feels wrong)
+
+- Is one company a season at each place fast enough, above all when somebody attacks you?
+- Is waiting a season for troops a good decision to make, or only a delay?
+- Is five the right length for a queue?
+- Is a barracks worth its price, and do you know where you want it?
+- Do the computer countries put armies in the field soon enough to be a threat?
+- Do you notice when a queue is waiting or lost?

@@ -1,6 +1,7 @@
 ## The soak's expected ranges and tables (docs/architecture/m8-build-spec.md 4.17): over a suite's game records, the table of measures
 ## against their ranges (starting values the tuning task measures and keeps), the per-country medians and the games' table, all as
 ## Markdown. A range is judged only over a full suite (FULL games: ai 100, passive 20, europe 4); a shorter run prints its values.
+## The raising measures and their table are SoakRecruit's.
 ## Tools only.
 @warning_ignore_start("integer_division")
 class_name SoakRanges
@@ -52,6 +53,8 @@ static func rows(suite: String, games: Array) -> Array[Dictionary]:
 				mean += float(r["ai_ms_mean"])
 			mean /= float(played.size())
 			_row(out, "the AI season, mean ms", "%.0f" % mean, "<= 3000", mean <= 3000.0, judged)
+	for r: Dictionary in SoakRecruit.rows(played):
+		_row(out, r["measure"], r["value"], "-", true, false)
 	return out
 
 
@@ -125,6 +128,7 @@ static func markdown(suite: String, games: Array, table: Array[Dictionary]) -> S
 			int(r.get("men_permille", 0)), float(r.get("ai_ms_worst", 0.0)), result]
 	if suite != "europe":
 		out += _countries(games)
+		out += SoakRecruit.markdown(games)
 	return out
 
 
