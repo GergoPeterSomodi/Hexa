@@ -17,6 +17,21 @@ var _pick: CountryPick = null
 
 func _init(app: Node) -> void:
 	_app = app as App
+	_app.game_started.connect(tell_dropped_keys)
+
+
+## Tells once, with a game on screen, which actions lost their stored keys and are back on the default ones
+## (Bindings.apply_stored).
+func tell_dropped_keys() -> void:
+	var settings := _app.settings()
+	var dropped := str(settings.get_value(Bindings.DROPPED_SETTING)).split(",", false)
+	if dropped.is_empty():
+		return
+	var names := PackedStringArray()
+	for action: String in dropped:
+		names.append(Bindings.label_of(StringName(action)))
+	_app.context().toast("Back to the default keys: %s." % ", ".join(names), &"warn")
+	settings.set_value(Bindings.DROPPED_SETTING, "")
 
 
 ## The pick: the map is in Owner mode (the scene starts so while picking); the country list is pushed.

@@ -230,9 +230,8 @@ func _init_settings() -> void:
 
 
 func _apply_key_overrides() -> void:
-	if _settings == null:
-		return
-	Bindings.apply_overrides(_settings.get_key_overrides())
+	if _settings != null:
+		Bindings.apply_stored(_settings)
 
 
 func _parse_cli_args(explicit_args: PackedStringArray) -> Dictionary:

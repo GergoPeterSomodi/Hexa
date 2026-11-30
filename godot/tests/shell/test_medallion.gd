@@ -82,6 +82,22 @@ func test_reduce_motion_shows_the_hourglass_and_no_spin() -> void:
 	assert_false(medal.busy_icon_node().visible, "idle: no hourglass")
 
 
+## Issue 404: the high-contrast theme has the slice-3 icons too, so a busy medallion shows the hourglass on both
+## themes, and a seal of a tone has its own picture.
+func test_both_themes_have_the_hourglass_and_the_seals() -> void:
+	for high: bool in [false, true]:
+		_root.theme = KitTheme.load_for(1.0, &"auto", high)
+		var medal := Medallion.new()
+		_root.add_child(medal)
+		medal.set_busy(true, true)
+		assert_true(medal.busy_icon_node().visible, "high contrast %s: the hourglass shows" % high)
+		assert_false((medal.get_node("BusyIndicator") as Control).visible, "high contrast %s: no text fallback" % high)
+		for icon: StringName in [&"medallion_64", &"medallion_30", &"dial_quarters", &"dial_hand", &"hourglass",
+				&"seal_good", &"seal_plain", &"seal_cracked"]:
+			assert_true(_root.theme.has_icon(icon, &"Kit"), "high contrast %s: %s" % [high, icon])
+		medal.free()
+
+
 func test_text_fallback_is_plain_ascii() -> void:
 	var medal := Medallion.new()
 	_root.add_child(medal)

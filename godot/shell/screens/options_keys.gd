@@ -219,15 +219,19 @@ func _commit_rebind(action: StringName, key_ev: InputEventKey) -> void:
 	var res := Bindings.apply_overrides(candidate_overrides)
 	_capturing_action = &""
 
-	if not bool(res.get("ok", false)):
+	# Only a refusal of this binding counts: another stored one that is refused is refused on its own.
+	var conflicts: Dictionary = res.get("conflicts", {})
+	if conflicts.has(action):
 		Bindings.apply_overrides(prev_overrides)
 		_rebuild_action_caps(action)
-		var conflicts: Dictionary = res.get("conflicts", {})
 		var clash_id := StringName(str(conflicts.get(action, &"")))
 		var clash_label := _label_for_action(clash_id) if clash_id != &"" else "another action"
 		if _hint != null:
 			_hint.theme_type_variation = &"NumberBad"
 			_hint.text = "Key %s conflicts with %s." % [Bindings.event_text(normalized), clash_label]
+			if clash_id == Bindings.MODIFIER:
+				_hint.text = "Key %s cannot be used: %s takes no Ctrl, Alt or Meta." % [Bindings.event_text(normalized),
+					_label_for_action(action)]
 		return
 
 	if _settings != null:

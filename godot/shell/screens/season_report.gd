@@ -27,6 +27,9 @@ const FALLBACK_VIEW: Vector2 = Vector2(1280.0, 720.0)
 ## The ribbon overhangs the sheet's top edge by 46 px and the seal by 54 px: the sheet starts this far below the inset.
 const TOP_CLEAR: float = 60.0
 const BOTTOM_MARGIN: float = 16.0
+## The Theme variation whose font colour is a line's ink, by its tone ("plain" and any other: LabelInk).
+const INK_VARIATIONS: Dictionary[String, StringName] = {"good": &"NumberInkGood", "bad": &"NumberInkBad", "warn": &"NumberInkWarn"}
+const INK_META := &"ink_variation"
 const SETTING_KEY: String = "game/season_report"
 const SETTING_CHOICES: Array[Dictionary] = [
 	{"id": "full", "label": "Full"},
@@ -45,6 +48,7 @@ var _closed: bool = false
 var _ui_built: bool = false
 var _serial: int = 0
 var _insets: Array[MarginContainer] = []  # the "What befell" label insets, set to the theme's link inset (_apply_insets)
+var _inked: Array[Control] = []  # the controls written in a tone's ink, written again in the theme in use (_apply_inks)
 
 
 ## Builds the frame and footer once; safe before the screen enters the tree.
@@ -86,6 +90,13 @@ func _apply_layout() -> void:
 func _ready() -> void:
 	_ensure_ui()
 	_apply_insets()
+	_apply_inks()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_THEME_CHANGED and _ui_built:
+		_apply_insets()
+		_apply_inks()
 
 
 ## Fills the sheet from a SeasonSummary.of dictionary. `reopened` true when J or the log reopened an older report
@@ -113,6 +124,7 @@ func on_enter() -> void:
 	_ensure_ui()
 	_apply_layout()
 	_apply_insets()
+	_apply_inks()
 	if ctx != null and not ctx.top_inset_changed.is_connected(_apply_layout):
 		ctx.top_inset_changed.connect(_apply_layout)
 	var reduce := _reduce_motion()
@@ -409,11 +421,7 @@ func _link_button(line: Dictionary, tone: String, target: Dictionary) -> Button:
 	btn.focus_mode = Control.FOCUS_ALL
 	btn.tooltip_text = "Open the battle" if _record_of(target["action"] as Array) >= 0 else "Show on the map"
 	btn.accessibility_name = btn.text
-	var ink := _ink_for(tone)
-	btn.add_theme_color_override(&"font_color", ink)
-	btn.add_theme_color_override(&"font_hover_color", Tokens.GOLD_INK)
-	btn.add_theme_color_override(&"font_focus_color", Tokens.GOLD_INK)
-	btn.add_theme_color_override(&"font_pressed_color", Tokens.GOLD_INK)
+	_ink(btn, tone)
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.pressed.connect(_pick.bind(target["hex"] as Vector2i, target["action"] as Array))
 	return btn
@@ -444,19 +452,29 @@ func _delta(line: Dictionary) -> DeltaChip:
 
 func _tint(label: Label, tone: String) -> void:
 	if tone != "plain":
-		label.add_theme_color_override(&"font_color", _ink_for(tone))
+		_ink(label, tone)
 
 
-func _ink_for(tone: String) -> Color:
-	match tone:
-		"good":
-			return Tokens.GOOD_INK
-		"bad":
-			return Tokens.BAD_INK
-		"warn":
-			return Tokens.WARN_INK
-		_:
-			return Tokens.VELLUM_INK
+## Writes `control`'s text in the ink of `tone` as the Theme in use has it (high contrast writes light on black).
+func _ink(control: Control, tone: String) -> void:
+	control.set_meta(INK_META, INK_VARIATIONS.get(tone, &"LabelInk"))
+	_inked.append(control)
+	_apply_ink(control)
+
+
+func _apply_inks() -> void:
+	for control: Control in _inked:
+		if is_instance_valid(control):
+			_apply_ink(control)
+
+
+## A link also takes the headings' gold while it is hovered, focused or pressed.
+func _apply_ink(control: Control) -> void:
+	control.add_theme_color_override(&"font_color", get_theme_color(&"font_color", control.get_meta(INK_META)))
+	if control is Button:
+		var gold := get_theme_color(&"font_color", &"LabelInkHead")
+		for key: StringName in [&"font_hover_color", &"font_focus_color", &"font_pressed_color"]:
+			control.add_theme_color_override(key, gold)
 
 
 ## The study asked for at `page`: the report closes first, then the App pushes the study.

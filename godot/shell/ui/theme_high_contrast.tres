@@ -15,13 +15,21 @@
 [ext_resource type="Texture2D" path="res://assets/ui/kit/1x/badge_battle.png" id="13"]
 [ext_resource type="Texture2D" path="res://assets/ui/kit/1x/badge_siege.png" id="14"]
 [ext_resource type="Texture2D" path="res://assets/ui/kit/1x/icons_army.png" id="15"]
-[ext_resource type="Texture2D" path="res://assets/ui/kit/1x/die_face.png" id="16"]
-[ext_resource type="Texture2D" path="res://assets/ui/kit/1x/figures.png" id="17"]
-[ext_resource type="Texture2D" path="res://assets/ui/kit/1x/unit_figures.png" id="18"]
-[ext_resource type="Texture2D" path="res://assets/ui/kit/1x/unit_figures_tint.png" id="19"]
-[ext_resource type="Texture2D" path="res://assets/ui/kit/1x/path_stop.png" id="20"]
-[ext_resource type="Texture2D" path="res://assets/ui/kit/1x/unit_signs.png" id="21"]
-[ext_resource type="FontFile" path="res://assets/fonts/alegreya/Alegreya-MediumItalic.ttf" id="22"]
+[ext_resource type="Texture2D" path="res://assets/ui/kit/1x/dial_hand.png" id="16"]
+[ext_resource type="Texture2D" path="res://assets/ui/kit/1x/dial_quarters.png" id="17"]
+[ext_resource type="Texture2D" path="res://assets/ui/kit/1x/die_face.png" id="18"]
+[ext_resource type="Texture2D" path="res://assets/ui/kit/1x/figures.png" id="19"]
+[ext_resource type="Texture2D" path="res://assets/ui/kit/1x/unit_figures.png" id="20"]
+[ext_resource type="Texture2D" path="res://assets/ui/kit/1x/unit_figures_tint.png" id="21"]
+[ext_resource type="Texture2D" path="res://assets/ui/kit/1x/hourglass.png" id="22"]
+[ext_resource type="Texture2D" path="res://assets/ui/kit/1x/medallion_30.png" id="23"]
+[ext_resource type="Texture2D" path="res://assets/ui/kit/1x/medallion_64.png" id="24"]
+[ext_resource type="Texture2D" path="res://assets/ui/kit/1x/path_stop.png" id="25"]
+[ext_resource type="Texture2D" path="res://assets/ui/kit/1x/seal_cracked.png" id="26"]
+[ext_resource type="Texture2D" path="res://assets/ui/kit/1x/seal_good.png" id="27"]
+[ext_resource type="Texture2D" path="res://assets/ui/kit/1x/seal_plain.png" id="28"]
+[ext_resource type="Texture2D" path="res://assets/ui/kit/1x/unit_signs.png" id="29"]
+[ext_resource type="FontFile" path="res://assets/fonts/alegreya/Alegreya-MediumItalic.ttf" id="30"]
 
 [sub_resource type="FontVariation" id="FontVariation_1"]
 fallbacks = Array[Font]([ExtResource("2")])
@@ -1786,83 +1794,83 @@ atlas = ExtResource("8")
 region = Rect2(144, 24, 24, 24)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_22"]
-atlas = ExtResource("17")
+atlas = ExtResource("19")
 region = Rect2(96, 0, 32, 32)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_23"]
-atlas = ExtResource("18")
+atlas = ExtResource("20")
 region = Rect2(192, 0, 64, 64)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_24"]
-atlas = ExtResource("19")
+atlas = ExtResource("21")
 region = Rect2(192, 0, 64, 64)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_25"]
-atlas = ExtResource("18")
+atlas = ExtResource("20")
 region = Rect2(192, 64, 64, 64)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_26"]
-atlas = ExtResource("19")
+atlas = ExtResource("21")
 region = Rect2(192, 64, 64, 64)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_27"]
-atlas = ExtResource("17")
+atlas = ExtResource("19")
 region = Rect2(64, 0, 32, 32)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_28"]
-atlas = ExtResource("18")
+atlas = ExtResource("20")
 region = Rect2(128, 0, 64, 64)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_29"]
-atlas = ExtResource("19")
+atlas = ExtResource("21")
 region = Rect2(128, 0, 64, 64)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_30"]
-atlas = ExtResource("18")
+atlas = ExtResource("20")
 region = Rect2(128, 64, 64, 64)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_31"]
-atlas = ExtResource("19")
+atlas = ExtResource("21")
 region = Rect2(128, 64, 64, 64)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_32"]
-atlas = ExtResource("17")
+atlas = ExtResource("19")
 region = Rect2(0, 0, 32, 32)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_33"]
-atlas = ExtResource("18")
+atlas = ExtResource("20")
 region = Rect2(0, 0, 64, 64)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_34"]
-atlas = ExtResource("19")
+atlas = ExtResource("21")
 region = Rect2(0, 0, 64, 64)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_35"]
-atlas = ExtResource("18")
+atlas = ExtResource("20")
 region = Rect2(0, 64, 64, 64)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_36"]
-atlas = ExtResource("19")
+atlas = ExtResource("21")
 region = Rect2(0, 64, 64, 64)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_37"]
-atlas = ExtResource("17")
+atlas = ExtResource("19")
 region = Rect2(32, 0, 32, 32)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_38"]
-atlas = ExtResource("18")
+atlas = ExtResource("20")
 region = Rect2(64, 0, 64, 64)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_39"]
-atlas = ExtResource("19")
+atlas = ExtResource("21")
 region = Rect2(64, 0, 64, 64)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_40"]
-atlas = ExtResource("18")
+atlas = ExtResource("20")
 region = Rect2(64, 64, 64, 64)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_41"]
-atlas = ExtResource("19")
+atlas = ExtResource("21")
 region = Rect2(64, 64, 64, 64)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_42"]
@@ -2098,19 +2106,19 @@ atlas = ExtResource("7")
 region = Rect2(96, 0, 24, 24)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_100"]
-atlas = ExtResource("21")
+atlas = ExtResource("29")
 region = Rect2(72, 0, 24, 24)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_101"]
-atlas = ExtResource("21")
+atlas = ExtResource("29")
 region = Rect2(48, 0, 24, 24)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_102"]
-atlas = ExtResource("21")
+atlas = ExtResource("29")
 region = Rect2(0, 0, 24, 24)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_103"]
-atlas = ExtResource("21")
+atlas = ExtResource("29")
 region = Rect2(24, 0, 24, 24)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_104"]
@@ -2219,7 +2227,7 @@ region = Rect2(64, 16, 16, 16)
 
 [sub_resource type="FontVariation" id="FontVariation_7"]
 fallbacks = Array[Font]([ExtResource("2")])
-base_font = ExtResource("22")
+base_font = ExtResource("30")
 
 [sub_resource type="FontVariation" id="FontVariation_8"]
 fallbacks = Array[Font]([ExtResource("2")])
@@ -4005,7 +4013,9 @@ Kit/icons/close = SubResource("AtlasTexture_15")
 Kit/icons/cross = SubResource("AtlasTexture_16")
 Kit/icons/dash = SubResource("AtlasTexture_17")
 Kit/icons/defeat = SubResource("AtlasTexture_18")
-Kit/icons/die_face = ExtResource("16")
+Kit/icons/dial_hand = ExtResource("16")
+Kit/icons/dial_quarters = ExtResource("17")
+Kit/icons/die_face = ExtResource("18")
 Kit/icons/disband = SubResource("AtlasTexture_19")
 Kit/icons/district = SubResource("AtlasTexture_20")
 Kit/icons/ducats = SubResource("AtlasTexture_21")
@@ -4057,18 +4067,21 @@ Kit/icons/good_wool = SubResource("AtlasTexture_66")
 Kit/icons/halted = SubResource("AtlasTexture_67")
 Kit/icons/help = SubResource("AtlasTexture_68")
 Kit/icons/hold = SubResource("AtlasTexture_69")
+Kit/icons/hourglass = ExtResource("22")
 Kit/icons/info = SubResource("AtlasTexture_70")
 Kit/icons/info_24 = SubResource("AtlasTexture_71")
 Kit/icons/jobs = SubResource("AtlasTexture_72")
 Kit/icons/lock = SubResource("AtlasTexture_73")
 Kit/icons/log = SubResource("AtlasTexture_74")
 Kit/icons/march = SubResource("AtlasTexture_75")
+Kit/icons/medallion_30 = ExtResource("23")
+Kit/icons/medallion_64 = ExtResource("24")
 Kit/icons/menu = SubResource("AtlasTexture_76")
 Kit/icons/merge = SubResource("AtlasTexture_77")
 Kit/icons/occupied = SubResource("AtlasTexture_78")
 Kit/icons/pass_cross = SubResource("AtlasTexture_79")
 Kit/icons/pass_mark = SubResource("AtlasTexture_80")
-Kit/icons/path_stop = ExtResource("20")
+Kit/icons/path_stop = ExtResource("25")
 Kit/icons/payback = SubResource("AtlasTexture_81")
 Kit/icons/peace = SubResource("AtlasTexture_82")
 Kit/icons/people = SubResource("AtlasTexture_83")
@@ -4081,6 +4094,9 @@ Kit/icons/research = SubResource("AtlasTexture_89")
 Kit/icons/ring = SubResource("AtlasTexture_90")
 Kit/icons/river_cross = SubResource("AtlasTexture_91")
 Kit/icons/routed = SubResource("AtlasTexture_92")
+Kit/icons/seal_cracked = ExtResource("26")
+Kit/icons/seal_good = ExtResource("27")
+Kit/icons/seal_plain = ExtResource("28")
 Kit/icons/season_autumn = SubResource("AtlasTexture_93")
 Kit/icons/season_spring = SubResource("AtlasTexture_94")
 Kit/icons/season_summer = SubResource("AtlasTexture_95")

@@ -10,8 +10,8 @@ extends SceneTree
 const SYMBOLS_ALL := "−·×%"
 const SYMBOLS_ARROWS := "→↑↓"
 
-## Slice 3 Kit icons (spec 4.5, 4.7): registered here, not in KitTheme, so the medallion and seal textures
-## reach the studiolo theme only. Each name is also its file in assets/ui/kit/1x/.
+## Slice 3 Kit icons (spec 4.5, 4.7): the medallion, dial, hourglass and seal textures, registered here on both themes.
+## Each name is also its file in assets/ui/kit/1x/.
 const SLICE3_ICONS: Array[String] = [
 	"medallion_64",
 	"medallion_30",
@@ -50,6 +50,7 @@ func _initialize() -> void:
 	_add_slice5_icons(studiolo)
 	_add_slice6_icons(studiolo)
 	var hc := KitTheme.build_high_contrast()
+	_add_slice3_icons(hc)
 	_add_slice4_icons(hc)
 	_add_slice5_icons(hc)
 	_add_slice6_icons(hc)
@@ -196,8 +197,13 @@ func _verify_theme(label: String, theme: Theme) -> int:
 					printerr("build_theme: [%s] missing %s Kit icon %s" % [label, group[0], icon_name])
 					failed += 1
 
+	for icon_name: String in SLICE3_ICONS:
+		if not theme.has_icon(StringName(icon_name), &"Kit") or theme.get_icon(StringName(icon_name), &"Kit") == null:
+			printerr("build_theme: [%s] missing slice 3 Kit icon %s" % [label, icon_name])
+			failed += 1
+
 	if label == "studiolo":
-		for icon_name: String in KitTheme.KIT_DIRECT_ICONS + SLICE3_ICONS:
+		for icon_name: String in KitTheme.KIT_DIRECT_ICONS:
 			if not theme.has_icon(StringName(icon_name), &"Kit") or theme.get_icon(StringName(icon_name), &"Kit") == null:
 				printerr("build_theme: [%s] missing Kit icon %s" % [label, icon_name])
 				failed += 1

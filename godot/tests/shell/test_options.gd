@@ -231,16 +231,16 @@ func test_key_rebinding_conflict_esc_cancel_and_reset() -> void:
 	assert_eq(options.key_caps_for_action(&"view_names")[0].label().text, "N")
 	assert_eq(options.key_caps_for_action(&"view_grid")[0].label().text, "K", "previous rebind preserved after clash")
 
-	# Rebinding a second action to B preserves both custom overrides in InputMap and Settings
+	# Rebinding a second action to Y preserves both custom overrides in InputMap and Settings
 	options.rebind_button_for(&"view_names").pressed.emit()
-	_harness.send_key(KEY_B)
+	_harness.send_key(KEY_Y)
 	await _harness.wait_frames(self, 1)
-	assert_eq(options.key_caps_for_action(&"view_names")[0].label().text, "B")
+	assert_eq(options.key_caps_for_action(&"view_names")[0].label().text, "Y")
 	assert_eq(options.key_caps_for_action(&"view_grid")[0].label().text, "K", "first rebind still active after second rebind")
 	assert_eq(_harness.settings.get_key_overrides().get("view_grid"), "K")
-	assert_eq(_harness.settings.get_key_overrides().get("view_names"), "B")
+	assert_eq(_harness.settings.get_key_overrides().get("view_names"), "Y")
 	assert_eq(Bindings.key_caps_for(&"view_grid", _harness.settings.platform)[0], "K")
-	assert_eq(Bindings.key_caps_for(&"view_names", _harness.settings.platform)[0], "B")
+	assert_eq(Bindings.key_caps_for(&"view_names", _harness.settings.platform)[0], "Y")
 
 	# Reset keys restores default G / N and clears overrides
 	options.reset_keys_button().pressed.emit()

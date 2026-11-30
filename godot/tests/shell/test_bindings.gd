@@ -145,6 +145,91 @@ func test_apply_overrides_rejects_conflicts_and_invalid_inputs() -> void:
 	assert_eq(Bindings.key_caps_for(&"cam_fit", "Windows"), ["F", "Home"] as Array[String])
 
 
+## Issue 505: a key another action would take is refused whatever the two groups are.
+func test_apply_overrides_rejects_a_clash_across_groups() -> void:
+	for run: Array in [["view_mode_3", "F5", &"game_quicksave"], ["view_grid", "Ctrl+Z", &"game_undo_work"],
+			["game_upgrade", "F", &"cam_fit"], ["study_page_next", "I", &"game_study"],
+			["study_page_prev", "F5", &"game_quicksave"], ["view_grid", "Shift+=", &"cam_zoom_in"],
+			["cam_zoom_in", "O", &"map_command_key"]]:
+		Bindings.reset_defaults()
+		var res := Bindings.apply_overrides({run[0]: run[1]})
+		assert_eq((res["conflicts"] as Dictionary).get(StringName(run[0])), run[2], "%s to %s" % [run[0], run[1]])
+
+
+## CameraRig takes a zoom key with Shift held too: moved onto O, it would take the storm key.
+func test_a_zoom_key_takes_its_shifted_chord() -> void:
+	var res := Bindings.apply_overrides({"map_command_key": "Shift+F10", "cam_zoom_in": "O"})
+	assert_eq(res["conflicts"], {&"cam_zoom_in": &"map_command_storm"})
+
+
+## The camera pans with Shift held too, so Shift and a pan key would act and pan at once.
+func test_a_pan_key_takes_its_shifted_chord() -> void:
+	for run: Array in [["view_grid", "Shift+W", &"cam_pan_up"], ["view_names", "Shift+Left", &"cam_pan_left"],
+			["game_upgrade", "Shift+D", &"cam_pan_right"], ["game_report", "Shift+S", &"cam_pan_down"]]:
+		Bindings.reset_defaults()
+		var res := Bindings.apply_overrides({run[0]: run[1]})
+		assert_eq((res["conflicts"] as Dictionary).get(StringName(run[0])), run[2], "%s to %s" % [run[0], run[1]])
+	Bindings.reset_defaults()
+	assert_eq(Bindings.apply_overrides({"app_help": "Shift+A"})["conflicts"], {}, "the App hears its keys first")
+
+
+## T belongs to the Technology screen of a later milestone: this build gives it away.
+func test_a_key_of_a_screen_the_shell_lacks_is_free() -> void:
+	assert_eq(Bindings.apply_overrides({"view_grid": "T"})["conflicts"], {})
+	assert_eq(Bindings.key_caps_for(&"view_grid", "Windows"), ["T"] as Array[String])
+
+
+## CameraRig ignores Ctrl, Alt and Meta chords, so none of its actions may be bound to one.
+func test_the_camera_takes_no_ctrl_alt_or_meta_chord() -> void:
+	for action: StringName in Bindings.NO_MODIFIERS:
+		for chord: String in ["Ctrl+K", "Alt+K", "Ctrl+Meta+K", "Alt"]:
+			Bindings.reset_defaults()
+			var res := Bindings.apply_overrides({String(action): chord})
+			assert_eq((res["conflicts"] as Dictionary).get(action), Bindings.MODIFIER, "%s to %s" % [action, chord])
+	Bindings.reset_defaults()
+	assert_eq(Bindings.apply_overrides({"cam_fit": "Shift+K", "cam_zoom_in": "J", "game_report": "Y"})["conflicts"], {})
+
+
+## A refused stored key is erased and noted for the toast; an action of another build is left alone.
+func test_a_refused_stored_key_is_erased_and_noted() -> void:
+	var settings := Settings.new("Windows", false)
+	for pair: Array in [["view_mode_3", "F5"], ["view_grid", "K"], ["cam_fit", "Ctrl+J"], ["from_later", "Y"]]:
+		settings.set_key_override(pair[0], pair[1])
+	Bindings.apply_stored(settings)
+	assert_eq(settings.get_key_overrides(), {"view_grid": "K", "from_later": "Y"})
+	assert_eq(str(settings.get_value(Bindings.DROPPED_SETTING)), "view_mode_3,cam_fit")
+	Bindings.apply_stored(settings)
+	assert_eq(str(settings.get_value(Bindings.DROPPED_SETTING)), "view_mode_3,cam_fit", "noted once")
+
+
+## A key of the Study alone and a key of the map alone never meet: the defaults of [ and ] share theirs.
+func test_a_study_page_key_may_serve_a_map_action_too() -> void:
+	var res := Bindings.apply_overrides({"study_page_prev": "G", "view_names": "BracketRight",
+		"map_good_next": "Period", "app_help": "Shift+Minus"})
+	assert_eq(res["conflicts"], {})
+
+
+func test_every_default_can_be_bound_as_it_is() -> void:
+	var defaults: Dictionary = {}
+	for entry: Dictionary in Bindings.DEFAULTS:
+		defaults[String(entry["action"])] = entry["events"]
+	assert_eq(Bindings.apply_overrides(defaults)["conflicts"], {})
+
+
+## The keys are checked as they end up: a key freed by a later line is free; of two that clash the later one falls back.
+func test_overrides_are_checked_as_a_whole() -> void:
+	var moved := Bindings.apply_overrides({"view_names": "G", "view_grid": "K"})
+	assert_eq(moved["conflicts"], {})
+	assert_eq(Bindings.key_caps_for(&"view_names", "Windows"), ["G"] as Array[String])
+	var twice := Bindings.apply_overrides({"view_grid": "K", "view_mode_3": "K"})
+	assert_eq(twice["conflicts"], {&"view_mode_3": &"view_grid"})
+	assert_eq(Bindings.key_caps_for(&"view_mode_3", "Windows"), ["3"] as Array[String])
+	# A refused action goes back to its default, and an override that had taken that default falls back too.
+	var chain := Bindings.apply_overrides({"view_grid": "3", "view_mode_3": "F5"})
+	assert_eq(chain["conflicts"], {&"view_mode_3": &"game_quicksave", &"view_grid": &"view_mode_3"})
+	assert_eq(Bindings.key_caps_for(&"view_grid", "Windows"), ["G"] as Array[String])
+
+
 func test_parse_event_returns_null_on_invalid_strings() -> void:
 	assert_null(Bindings.parse_event(""))
 	assert_null(Bindings.parse_event("   "))

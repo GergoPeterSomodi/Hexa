@@ -80,18 +80,20 @@ static func clamp_centre(centre: Vector2, map_size: Vector2) -> Vector2:
 
 
 ## Clamps camera centre for the view: on any axis where `map_size * zoom <= free_size`,
-## centres on `map_size / 2.0`; otherwise keeps `centre` inside `[0, map_size]`.
-static func clamp_centre_for_view(centre: Vector2, zoom: float, free_size: Vector2, map_size: Vector2) -> Vector2:
+## puts the map's middle at the middle of the free area, which lies `free_offset` screen px from the viewport's middle
+## (where the camera's centre shows); otherwise keeps `centre` inside `[0, map_size]`.
+static func clamp_centre_for_view(centre: Vector2, zoom: float, free_size: Vector2, map_size: Vector2,
+		free_offset: Vector2 = Vector2.ZERO) -> Vector2:
 	var x := 0.0
 	if map_size.x > 0.0:
 		if zoom > 0.0 and free_size.x > 0.0 and map_size.x * zoom <= free_size.x:
-			x = map_size.x * 0.5
+			x = map_size.x * 0.5 - free_offset.x / zoom
 		else:
 			x = clampf(centre.x, 0.0, map_size.x)
 	var y := 0.0
 	if map_size.y > 0.0:
 		if zoom > 0.0 and free_size.y > 0.0 and map_size.y * zoom <= free_size.y:
-			y = map_size.y * 0.5
+			y = map_size.y * 0.5 - free_offset.y / zoom
 		else:
 			y = clampf(centre.y, 0.0, map_size.y)
 	return Vector2(x, y)

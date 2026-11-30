@@ -597,7 +597,8 @@ func _clamp_centre() -> void:
 func _clamped_centre_for(centre: Vector2, z: float) -> Vector2:
 	if map_size == Vector2.ZERO:
 		return centre
-	return ZoomModel.clamp_centre_for_view(centre, z, _free_size(), map_size)
+	var free_offset := _free_centre_screen() - _viewport_size() * 0.5
+	return ZoomModel.clamp_centre_for_view(centre, z, _free_size(), map_size, free_offset)
 
 
 func _resolve_anchor(anchor_screen: Variant) -> Vector2:

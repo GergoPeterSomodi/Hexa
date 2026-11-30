@@ -161,6 +161,24 @@ const DEFAULTS: Array[Dictionary] = [
 		"events": ["V"] as Array[String]},
 ]
 
+## The actions the App hears before every other listener (AppInput).
+const APP_FIRST: Array[StringName] = [&"app_back", &"app_menu", &"app_help", &"dev_debug", &"app_fullscreen",
+	&"app_screenshot", &"game_quicksave", &"game_quickload", &"dev_console"]
+## The actions only the Statesman's Study hears (the map is off under it), and what it hears beside them and APP_FIRST.
+## A key may serve one of STUDY_ONLY and one action of the map (the defaults of the Goods mode's [ and ] do).
+const STUDY_ONLY: Array[StringName] = [&"study_page_prev", &"study_page_next"]
+const STUDY_TOO: Array[StringName] = [&"study_tab_prev", &"study_tab_next", &"game_study"]
+## CameraRig takes these keys with Shift held too: it zooms, or pans while the map's own action acts.
+const SHIFT_TOO: Array[StringName] = [&"cam_zoom_in", &"cam_zoom_out", &"cam_pan_left", &"cam_pan_right", &"cam_pan_up",
+	&"cam_pan_down"]
+## CameraRig hears none of these with Ctrl, Alt or Meta in the chord, so such a chord is refused (MODIFIER).
+const NO_MODIFIERS: Array[StringName] = [&"cam_zoom_in", &"cam_zoom_out", &"cam_pan_left", &"cam_pan_right",
+	&"cam_pan_up", &"cam_pan_down", &"cam_pan_fast", &"cam_fit"]
+## apply_overrides' word for a refused Ctrl, Alt or Meta chord (in place of the clashing action).
+const MODIFIER := &"modifier"
+## The setting that holds the actions whose stored keys were dropped, until the player is told (apply_stored).
+const DROPPED_SETTING := "state/keys_dropped"
+
 const GESTURES: Dictionary = {
 	"macOS": [
 		"Two-finger scroll: pan the map",
@@ -303,10 +321,14 @@ static func _install_entry(entry: Dictionary) -> void:
 
 
 ## Applies `action -> event_text_or_array` overrides onto InputMap.
-## Refuses unknown actions, unparseable strings, or clashes within the same group & active milestone.
+## Refuses unknown actions, unparseable strings, and a key that another action would take (_find_clash, in any group of
+## the shell's milestones) and a chord the camera never hears (NO_MODIFIERS). Clashes are looked for among the keys as
+## they would all end up; of two overrides that clash, the later one in `overrides` is refused. A refused action keeps
+## its default keys.
 static func apply_overrides(overrides: Dictionary) -> Dictionary:
 	ensure()
 	var conflicts: Dictionary = {}
+	var applied: Array[StringName] = []
 	for raw_action: Variant in overrides.keys():
 		var action := StringName(str(raw_action))
 		var entry := _find_entry(action)
@@ -317,14 +339,65 @@ static func apply_overrides(overrides: Dictionary) -> Dictionary:
 		if parsed.is_empty():
 			conflicts[action] = &"invalid_event"
 			continue
-		var clash := _find_clash(entry, parsed)
-		if clash != &"":
-			conflicts[action] = clash
+		if NO_MODIFIERS.has(action) and parsed.any(_has_modifier):
+			conflicts[action] = MODIFIER
 			continue
 		InputMap.action_erase_events(action)
 		for ev: InputEvent in parsed:
 			InputMap.action_add_event(action, ev)
+		applied.append(action)
+	var refused := true
+	while refused:
+		refused = _refuse_one_clash(applied, conflicts)
 	return {"ok": conflicts.is_empty(), "conflicts": conflicts}
+
+
+## Applies the player's stored keys. A refused one is erased from `settings`, so that it can neither act later nor block
+## a rebind, and its action is noted in DROPPED_SETTING until the player is told (AppRoutes). An action this build does
+## not know is left as it is.
+static func apply_stored(settings: Settings) -> void:
+	var conflicts: Dictionary = apply_overrides(settings.get_key_overrides())["conflicts"]
+	var refused: Array[String] = []
+	for action: String in settings.get_key_overrides():
+		if conflicts.get(StringName(action), &"unknown_action") != &"unknown_action":
+			refused.append(action)
+	if refused.is_empty():
+		return
+	var noted := Array(str(settings.get_value(DROPPED_SETTING)).split(",", false))
+	for action: String in refused:
+		if not noted.has(action):
+			noted.append(action)
+	settings.set_value(DROPPED_SETTING, ",".join(PackedStringArray(noted)))
+	for action: String in refused:
+		settings.set_key_override(action, "")
+
+
+## The words of `action` in the key list, or its id.
+static func label_of(action: StringName) -> String:
+	return str(_find_entry(action).get("label", String(action)))
+
+
+static func _has_modifier(event: InputEvent) -> bool:
+	var key := event as InputEventKey
+	if key == null:
+		return false
+	var code: Key = key.keycode if key.keycode != KEY_NONE else key.physical_keycode
+	return key.command_or_control_autoremap or key.ctrl_pressed or key.alt_pressed or key.meta_pressed \
+		or code in [KEY_CTRL, KEY_ALT, KEY_META]
+
+
+## Takes the last of `applied` that clashes back to its default keys and notes it in `conflicts`; false when none does.
+static func _refuse_one_clash(applied: Array[StringName], conflicts: Dictionary) -> bool:
+	for i: int in range(applied.size() - 1, -1, -1):
+		var entry := _find_entry(applied[i])
+		var clash := _find_clash(entry, events_for(applied[i]))
+		if clash == &"":
+			continue
+		conflicts[applied[i]] = clash
+		_install_entry(entry)
+		applied.remove_at(i)
+		return true
+	return false
 
 
 static func _parse_override_value(raw_val: Variant, physical: bool) -> Array[InputEvent]:
@@ -369,22 +442,60 @@ static func _parse_override_value(raw_val: Variant, physical: bool) -> Array[Inp
 	return events
 
 
+## The first other action that would take one of `candidate_events` from the action of `entry` (or lose it to that
+## action), or &"". An action the shell does not have yet (_in_shell) takes no key and loses none.
 static func _find_clash(entry: Dictionary, candidate_events: Array[InputEvent]) -> StringName:
 	var action: StringName = entry["action"]
-	var group := str(entry["group"])
-	var candidate_keys: Dictionary = {}
-	for ev: InputEvent in candidate_events:
-		candidate_keys[serialize_event(ev)] = true
+	if not _in_shell(entry):
+		return &""
 	for other: Dictionary in DEFAULTS:
 		var other_action: StringName = other["action"]
-		if other_action == action or str(other["group"]) != group:
+		if other_action == action or not _in_shell(other) or not _can_meet(entry, other):
 			continue
 		if not _milestones_overlap(entry, other):
 			continue
 		for other_ev: InputEvent in events_for(other_action):
-			if candidate_keys.has(serialize_event(other_ev)):
-				return other_action
+			for ev: InputEvent in candidate_events:
+				if _takes_same_key(action, ev, other_action, other_ev):
+					return other_action
 	return &""
+
+
+static func _in_shell(entry: Dictionary) -> bool:
+	return float(str(entry["since"])) <= float(SHELL_MILESTONE)
+
+
+## Whether the two actions may not share a key: always, except a STUDY_ONLY action and one of another group that the
+## Study does not hear.
+static func _can_meet(a: Dictionary, b: Dictionary) -> bool:
+	if str(a["group"]) == str(b["group"]):
+		return true
+	var first: StringName = a["action"]
+	var second: StringName = b["action"]
+	for pair: Array in [[first, second], [second, first]]:
+		if STUDY_ONLY.has(pair[0]):
+			return STUDY_ONLY.has(pair[1]) or STUDY_TOO.has(pair[1]) or APP_FIRST.has(pair[1])
+	return true
+
+
+## Whether one key press would be both actions': the same chord, or a key of SHIFT_TOO held with Shift.
+static func _takes_same_key(a: StringName, a_event: InputEvent, b: StringName, b_event: InputEvent) -> bool:
+	var a_chord := serialize_event(a_event)
+	var b_chord := serialize_event(b_event)
+	if a_chord == b_chord:
+		return true
+	if SHIFT_TOO.has(a) and not APP_FIRST.has(b) and _with_shift(a_event) == b_chord:
+		return true
+	return SHIFT_TOO.has(b) and not APP_FIRST.has(a) and _with_shift(b_event) == a_chord
+
+
+## The chord of a key event with Shift added, or "" for another event.
+static func _with_shift(event: InputEvent) -> String:
+	if not event is InputEventKey:
+		return ""
+	var shifted := event.duplicate() as InputEventKey
+	shifted.shift_pressed = true
+	return serialize_event(shifted)
 
 
 static func _milestones_overlap(a: Dictionary, b: Dictionary) -> bool:

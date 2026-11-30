@@ -105,6 +105,8 @@ var _pending_scroll := 0
 
 
 func _ready() -> void:
+	if not InputMap.has_action(&"study_tab_next"):
+		Bindings.ensure()
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	custom_minimum_size = Vector2(float(Tokens.TILE_WINDOW_W), 0.0)
 	visible = false
@@ -362,10 +364,10 @@ func use_tabs(scripts: Array[GDScript]) -> void:
 		_rebuild()
 
 
-## Handles the tab keys (R32): Ctrl+] and Ctrl+[ step through the live tabs; Left and Right do when the strip has focus.
-## Nothing of those is handled while the window shows no hex or while a screen is up. Enter and Space on a button of the
-## window that the keyboard has focused (a greyed one too) are the button's alone: they never reach the map, where they end
-## the season. A focus a mouse click left behind shows nothing and takes no key from the map. True when the key was used.
+## Handles the tab keys (R32): study_tab_next and _prev (Ctrl+] and [) step the live tabs, Left and Right too when the
+## strip has focus; none with no hex shown or a screen up. Enter and Space on a button of the window that the keyboard has
+## focused (a greyed one too) are the button's alone: they never reach the map, where they end the season. A focus a mouse
+## click left behind shows nothing and takes no key from the map. True when the key was used.
 func handle_key(event: InputEvent) -> bool:
 	if not (event is InputEventKey):
 		return false
@@ -381,12 +383,11 @@ func handle_key(event: InputEvent) -> bool:
 		return false
 	if screens_up.is_valid() and bool(screens_up.call()):
 		return false
-	if key.ctrl_pressed and key.keycode == KEY_BRACKETRIGHT:
-		next_tab(1)
-		return true
-	if key.ctrl_pressed and key.keycode == KEY_BRACKETLEFT:
-		next_tab(-1)
-		return true
+	for step: int in [1, -1]:
+		var action := &"study_tab_next" if step > 0 else &"study_tab_prev"
+		if InputMap.has_action(action) and key.is_action_pressed(action, false, true):
+			next_tab(step)
+			return true
 	if (key.keycode == KEY_LEFT or key.keycode == KEY_RIGHT) and _strip_has_focus():
 		next_tab(1 if key.keycode == KEY_RIGHT else -1)
 		return true

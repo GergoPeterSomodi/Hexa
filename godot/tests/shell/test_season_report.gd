@@ -225,6 +225,31 @@ func test_glance_chip_value_and_label_use_the_light_ink() -> void:
 		assert_eq(lbl.get_theme_color(&"font_color"), Tokens.TEXT, "%s is light on the dark chip" % lbl.text)
 
 
+## Issue 482: the lines' inks come from the theme in use, so the report reads on the high-contrast black, also when the
+## theme changes while it is up.
+func test_the_lines_are_written_in_the_inks_of_the_theme_in_use() -> void:
+	var report := _open(ReportSample.genoa_spring())
+	await _harness.wait_frames(self, 2)
+	for high: bool in [false, true, false]:
+		_harness.stack.theme = KitTheme.load_for(1.0, &"auto", high)
+		await _harness.wait_frames(self, 2)
+		var unread: PackedStringArray = []
+		var checked := 0
+		var chips := report.sheet().body().find_child("Chips", true, false)
+		for node: Node in report.sheet().body().find_children("*", "Control", true, false):
+			var control := node as Control
+			# The glance chips are dark boxes with light text in both themes.
+			if not control.has_theme_color_override(&"font_color") or chips.is_ancestor_of(control):
+				continue
+			checked += 1
+			var ink := control.get_theme_color(&"font_color")
+			# On vellum the inks are dark; on the black of high contrast they are light.
+			if (ink.get_luminance() > 0.4) != high:
+				unread.append("%s %s" % [control.name, ink.to_html(false)])
+		assert_gt(checked, 10, "the sample has tinted lines and links")
+		assert_eq(unread, PackedStringArray(), "high contrast %s" % high)
+
+
 func test_sheet_clears_the_top_bar_and_keeps_the_footer_at_1280_x_720() -> void:
 	await _assert_layout(Vector2i(1280, 720))
 
