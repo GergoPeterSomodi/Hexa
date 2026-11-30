@@ -1,7 +1,19 @@
 # Battle board: what the player orders each round
 
-Game designer, 2026-11-25. **Status: decided for version 1 (owner, 2026-11-26 and 2026-11-27): watch only. Packages A, B
-and C of section 3 are not chosen for v1; they are kept as later options. Nothing here is built.**
+Game designer, 2026-11-25. **Status: decided for version 1 (owner, 2026-11-26 and 2026-11-27, with more answers on
+2026-11-30): watch only. Packages A, B and C of section 3 are not chosen for v1; they are kept as later options. Nothing here
+is built. No question about v1 is open.**
+
+## The owner's answers (2026-11-30)
+
+- **Version 1 stays watch only:** withdraw from the second round, or Auto to the end.
+- **One click a round** (build plan question 6, option a).
+- **Battles typically take about 10 rounds**, the cap is about 15, and men lost stay about as today (question 7, option a).
+- **The computer may also pull out in the middle of a battle when it is losing badly** (question 3, option b): after round 2,
+  when its morale is very low (example: front morale under 30 %). The same rule holds for every battle it fights, computer
+  against computer too, with the same price and the same need of a hex to fall back to as your withdrawal. The number is
+  tuned with the length retune, and battle balance is measured again (build spec D9, R49).
+- Build plan questions 5, 8, 9 and 10 were not asked: their recommendations stand as defaults.
 
 ## The owner's answers (2026-11-26 and 2026-11-27)
 
@@ -11,8 +23,8 @@ and C of section 3 are not chosen for v1; they are kept as later options. Nothin
   of the men (10 % as the attacker) and sets morale to 25 %; the army leaves at the end of the round; a break or a wipe in
   that round goes first. Today's code leaves only at the end of day 2, so the build widens it to any round from the second
   (build spec R5, D10).
-- **Battles should aim for about 10 rounds.** Today they end after about 3 to 4 days and are capped at 8; what controls this
-  and what must change is in the build spec, section 1.3.
+- **Battles should aim for about 10 rounds** (made precise on 2026-11-30, above). Today they end after about 3 to 4 days
+  and are capped at 8; what controls this and what must change is in the build spec, section 1.3.
 - **The board is still a window** over the map, and **Auto stays one click**.
 
 A round is one day of the fight. The rest of this page is the study of orders made before these answers; read "recommended"
@@ -110,8 +122,9 @@ draws a number of its own is marked.
 - **Depth / cost:** the most dramatic choice for its cost: one comparison changed (spec R5, D10).
 - **UI:** Withdraw disabled on day 1 with its reason; its hover names both prices; a red line on the tug bar at the flee
   level.
-- **AI:** keeps its standing order in v1; a rule later ("withdraw when front morale is under 30 % after day 2 and the odds
-  word is Poor or worse").
+- **AI:** decided for v1 (owner, 2026-11-30): besides its standing order, it pulls out after round 2 when its front morale is
+  very low (example: under 30 %), at the same price and with a hex to fall back to (spec R49). The odds word of the earlier
+  idea is not part of the rule.
 - **Rating: Core.**
 
 ### 2.3 Fills: who takes an open lane (and the day-1 line-up)
@@ -254,10 +267,11 @@ Two forms:
 2. **Next round** plays the day with today's rules. Dice show, hits play, the round card says what happened.
 3. **Withdraw** is greyed on the first round and open from the second when the army has a hex to fall back to; its hover names
    the price.
-4. **Auto to the end**, one click, plays the rest with default orders; it never withdraws.
+4. **Auto to the end**, one click, plays the rest with default orders; it never withdraws your army.
 5. **The end.** The result card, and "Review in the dock".
 
-The computer's side keeps its input stance all battle. The End-turn question "Fight your N battles automatically?" and the
+The computer's side keeps its input stance, and from the third round it may pull out when it is losing badly (the result card
+says so). The End-turn question "Fight your N battles automatically?" and the
 options stand as the build spec says (D19, D23).
 
 **Packages A, B and C below are not chosen for v1.** All three keep the spec's frame: a board for battles you are a side of,
@@ -337,7 +351,8 @@ real cards (the stand-in tactics would be replaced or would need to become cards
 
 ### 3.5 How Auto fits every package
 
-- **Auto to the end** on the board: in v1 it plays the remaining days with default orders and never withdraws (spec D11).
+- **Auto to the end** on the board: in v1 it plays the remaining days with default orders and never withdraws your army; the
+  computer's side may still pull out (spec D11, R49).
   In a later version with orders it would keep the last stance given and default fills and fire; in package C no tactics.
 - **Auto in Options** ("Your battles"): the board does not open; the battle is fought with defaults and shown as a toast
   with "Review".
@@ -421,10 +436,11 @@ The owner wants a prompt "Fight your N battles automatically?" with a setting to
 ### 4.5 The computer: same rules, how it picks
 
 - **Same rules:** the computer's side can give every order the player can. In v1 it gives the **default** every day
-  (spec D9): its input stance, `_pick` fills, never "leave open", today's fire. That keeps every AI-versus-AI battle, the
-  bands, the soak ranges and the AI tests exactly as measured.
-- **A smarter computer later** (owner decision Q8), applied to **every** battle it fights so the rules stay the same for
-  all, with the bands measured again:
+  (spec D9): its input stance, `_pick` fills, never "leave open", today's fire; **the one exception is Withdraw**, which it
+  orders after round 2 when its front morale is very low and it has a hex to fall back to (spec R49). That moves the bands, the
+  soak ranges and the AI tests, so they are measured again with the length retune.
+- **A smarter computer later** (owner decision Q8; the simple withdrawal rule is already in v1), applied to **every** battle
+  it fights so the rules stay the same for all, with the bands measured again:
   - Fill by matchup: the candidate with the best matchup word against the company opposite, then `_pick`'s order.
   - Withdraw when its front morale is under 30 % after day 2 and the odds word is Poor or worse, if it has a retreat.
   - Hold when its odds word is Favourable or better and it is the defender; Attack otherwise.
@@ -453,7 +469,7 @@ Q11 (no tactics now).
 | # | Question | Options | Recommend |
 |---|---|---|---|
 | Q4 | What you see on day 1 when you line up yourself | (a) **their army list, not their line-up** (both deploy at the same dawn); (b) the defender lines up first and the attacker sees it; (c) the computer's line-up shown | **(a)**; (b) is a good later rule for scouts or a cavalry general |
-| Q8 | The computer's orders | (a) **defaults (today's fight); a matchup and morale rule for every battle as the first follow-up, bands measured again**; (b) the rule at once | **(a)** |
+| Q8 | The computer's orders beyond withdrawing (the withdrawal is decided: v1, 2026-11-30) | (a) **defaults for fills, stance and fire; a matchup rule for every battle as the first follow-up, bands measured again**; (b) the rule at once | **(a)** |
 | Q9 | How much better is a played battle than Auto? | (a) **a little: 5 to 15 points of win rate in an even fight**; (b) a lot, playing is the way to win | **(a)**: you will not want to play every battle |
 | Q10 | Help before the day is fought | (a) **matchup words with reasons**; (b) also the men each side may lose today (a range) | **(a)**; (b) after a playtest (whether v1 shows the words: build plan question 8) |
 | Q12 | Stance as a pace dial | (a) **keep today's numbers (Attack and Hold trade evenly; Attack is faster and bloodier) and say so on the board**; (b) a balance pass to give stances counters | **(a)** first; revisit with the computer's rule (Q8) |
@@ -464,7 +480,8 @@ Q11 (no tactics now).
 
 ### 6.1 Mockups to draw before any build
 
-**Reduced for the watch-only v1:** only the build spec's Appendix B mockups are drawn (MK1 and MK3 to MK6). **None of MK-O1
+**Reduced for the watch-only v1:** only the build spec's Appendix B mockups are drawn (MK1 and MK3 to MK6; drawn on
+2026-11-30, not yet approved). **None of MK-O1
 to MK-O7 below is drawn for v1**; they belong to a later version with orders.
 
 These extend the spec's Appendix B (MK1 to MK6, gate BB0). One battle throughout: Savoy against Milan at Cerano, 4 against
@@ -539,9 +556,9 @@ The effort stays about the same as the plan's (one widget simpler, one prompt ad
 
 ## 7. Risks
 
-**For v1 (watch only):** watching may feel passive, and about 10 rounds mean about 10 clicks a battle (build plan question
-6; Auto stays one click); the 10-round retune moves every measured battle (build spec 1.3). The risks below belong to a
-later version with orders.
+**For v1 (watch only):** watching may feel passive, and about 10 rounds mean about 10 clicks a battle (the owner chose one
+click a round; Auto stays one click); the 10-round retune and the computer's withdrawal move every measured battle (build
+spec 1.3, R49). The risks below belong to a later version with orders.
 
 | Risk | Where | Answer |
 |---|---|---|
@@ -557,7 +574,8 @@ later version with orders.
 ## 8. Smallest first version
 
 Watch only (section 3.0): the board as a window, the automatic line-up, Next round, the round card, Withdraw from the second
-round, Auto to the end, the End-turn question, and battles of about 10 rounds. The earlier floor with orders (package B
+round, Auto to the end, the End-turn question, battles of about 10 rounds, and a computer that may pull out when it is losing
+badly. The earlier floor with orders (package B
 without presets: a stance each day, fills with the day-1 line-up, "Leave open" on a flank, one fire order, the battles
 prompt) is the starting point if orders come back.
 
