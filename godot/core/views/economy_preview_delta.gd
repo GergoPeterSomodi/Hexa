@@ -26,7 +26,8 @@ static func around(game: Game, indices: Array) -> PackedInt32Array:
 
 
 ## Replaces the part of each hex in `hexes` (land indices) in `rec`: its goods, dues, upkeep, walls and people go from
-## what `from_view` gives to what `to_view` gives. Only the hexes of country `c` count in the country's sums; `touched`
+## what `from_view` gives to what `to_view` gives. Only the hexes of country `c` count in the country's sums, and none
+## that `rec.besieged` holds (M7 4.11: a besieged hex counts for nothing); `touched`
 ## (when given) receives every hex's before and after for `season`. `from_own`: from_view is the game's own state, so the
 ## DistrictCache answers it.
 static func adjust(game: Game, c: Country, rec: Dictionary, from_view: StateView, to_view: StateView, hexes: PackedInt32Array,
@@ -55,7 +56,7 @@ static func adjust(game: Game, c: Country, rec: Dictionary, from_view: StateView
 			"to_goods": to_goods, "from_dues": int(from_out["ducats"]), "to_dues": int(to_out["ducats"]),
 			"from_cost": int(from_out["upkeep"]) + int(from_out["walls"]), "to_cost": int(to_out["upkeep"]) + int(to_out["walls"]),
 		})
-		if owner_id != c.id:
+		if owner_id != c.id or (rec["besieged"] as Dictionary).has(i):
 			continue
 		for g: int in goods:
 			made[g] += to_goods[g] - from_goods[g]

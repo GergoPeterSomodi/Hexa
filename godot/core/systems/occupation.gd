@@ -305,36 +305,63 @@ static func set_garrison(game: Game, hex: Vector2i, men: int) -> void:
 ## back as `returned`. Returns the men levied.
 static func regrow(game: Game, hex: Vector2i) -> int:
 	var i := _index(game, hex)
-	var war := _war(game)
-	if i < 0 or war == null:
+	if i < 0 or _war(game) == null:
 		return 0
-	var lvl := fortress_level(game, hex)
-	var full := lvl * war.garrison_per_level
-	if _at_int(game.state.garrison, i) > full:
+	var view := StateView.of(game.state)
+	var have := _at_int(game.state.garrison, i)
+	if over_full(game, view, i, have) > 0:
 		trim_garrison(game, hex)
 		return 0
-	var have := _at_int(game.state.garrison, i)
-	if lvl == 0:
-		return 0
-	var owner_id := _at_byte(game.state.owner, i)
-	if owner_id == 0 or is_occupied(game, hex) or siege_at(game, hex) != null or _hostile_on(game, hex, owner_id):
-		return 0
-	var want := mini(war.garrison_regen_per_level * lvl, full - have)
-	if want <= 0:
-		return 0
-	var tag := _tag_of_id(game, owner_id)
-	var levied := _levy(game, tag, hex, want)
-	var grid := game.map.grid()
-	for d: int in 6:
-		if levied >= want:
-			break
-		var nb := grid.neighbour(hex, d)
-		var j := game.map.index_of(nb)
-		if j < 0 or game.map.land[j] == 0 or _at_byte(game.state.owner, j) != owner_id or _at_byte(game.state.occupier, j) != 0:
-			continue
-		levied += _levy(game, tag, nb, want - levied)
-	game.state.garrison[i] = have + levied
+	var tag := _tag_of_id(game, _at_byte(game.state.owner, i))
+	var levied := 0
+	for take: Vector2i in levy_plan(game, view, i, have):
+		levied += int(People.levy.call(game, tag, game.map.hex_of(take.x), take.y, &"garrisoned"))
+	if levied > 0:
+		game.state.garrison[i] = have + levied
 	return levied
+
+
+## The levy of one fortress's regrowth (4.3), the one rule of the sieges phase and the economy preview: the men a garrison of
+## `have` on hex index `i` takes this season, from the fortress's hex and then its ring, as Vector2i(hex index, men) in the
+## order taken. Empty when nothing is levied: no fortress on the view's piece, a full garrison, no living owner, an occupied
+## fortress, a siege, a hostile army on it, or nobody to give. The pieces and the people are the view's, with `moved` (hex
+## index -> a signed change) over the people; the owners, occupiers, sieges and armies are the game's. Writes nothing.
+static func levy_plan(game: Game, view: StateView, i: int, have: int, moved: Dictionary = {}) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var war := _war(game)
+	if war == null or not game.has_countries():
+		return out
+	var lvl := fortress_of(game, view.main_use_at(i), view.level_at(i))
+	var want := mini(war.garrison_regen_per_level * lvl, lvl * war.garrison_per_level - have)
+	if want <= 0:
+		return out
+	var hex := game.map.hex_of(i)
+	var owner := Countries.by_id(game, _at_byte(game.state.owner, i))
+	if owner == null or not owner.alive or _at_byte(game.state.occupier, i) != 0 or siege_at(game, hex) != null \
+			or _hostile_on(game, hex, owner.id):
+		return out
+	var grid := game.map.grid()
+	for d: int in 7:  # the fortress's hex, then its ring in direction order
+		var j := i if d == 0 else game.map.index_of(grid.neighbour(hex, d - 1))
+		if j < 0 or game.map.land[j] == 0 or _at_byte(game.state.owner, j) != owner.id or _at_byte(game.state.occupier, j) != 0:
+			continue
+		var men := mini(want, int(People.levy_share.call(game, view.people_at(j) + int(moved.get(j, 0)))))
+		if men <= 0:
+			continue
+		out.append(Vector2i(j, men))
+		want -= men
+		if want <= 0:
+			break
+	return out
+
+
+## The men of a garrison of `have` above the full of the view's piece on hex index `i` (4.3: they go home when a fortress's
+## level falls; no fortress holds nobody). The one count of the trim, in play and in the economy preview.
+static func over_full(game: Game, view: StateView, i: int, have: int) -> int:
+	var war := _war(game)
+	if war == null:
+		return 0
+	return maxi(0, have - fortress_of(game, view.main_use_at(i), view.level_at(i)) * war.garrison_per_level)
 
 
 ## The men of a garrison above its fortress's full go home to the hex's people (4.3: a fortress whose level fell; level 0
@@ -345,7 +372,7 @@ static func trim_garrison(game: Game, hex: Vector2i) -> int:
 	if i < 0 or _war(game) == null:
 		return 0
 	var have := _at_int(game.state.garrison, i)
-	var over := have - garrison_full(game, hex)
+	var over := over_full(game, StateView.of(game.state), i, have)
 	if over <= 0:
 		return 0
 	var placed := int(People.give_back.call(game, hex, over))
@@ -597,12 +624,3 @@ static func _hostile_on(game: Game, hex: Vector2i, owner_id: int) -> bool:
 		if a.tag != owner_tag and War.live_between(game.wars, a.tag, owner_tag) != null:
 			return true
 	return false
-
-
-## Levies up to `want` men (the People door's own limit applies); returns the men taken.
-static func _levy(game: Game, tag: StringName, hex: Vector2i, want: int) -> int:
-	var most := int(People.available.call(game, hex))
-	var men := mini(want, most)
-	if men <= 0:
-		return 0
-	return int(People.levy.call(game, tag, hex, men, &"garrisoned"))

@@ -384,9 +384,14 @@ hexes its owner holds and controls, in direction order, each up to `People.avail
 (a clear work, a sack does not) gives its excess men back (`People.give_back`, flow `returned`) at once, in the works phase
 that takes the piece off (`Occupation.trim_garrison`), so no season ends with men above the full or on a hex that is no
 fortress; clearing a fortress is never refused for its garrison. The regrowth gives back any excess an older save holds.
-The economy preview counts these men as the hex's people from the season a work under way lands (a works card's "if it
-stood" figures do not count them). A captured fortress's garrison is lost (booked as
-garrison losses, 4.14) and an occupied fortress keeps none.
+The economy preview runs the same regrowth before each previewed season's production, by the same rule
+(`Occupation.levy_plan`, through `core/views/garrison_preview_step.gd`), so the men levied are out of the people that the
+season's output, needs, taxes and growth read (and out of the hex panel's Worth for the season in play); it reads today's
+occupiers, sieges and hostile armies and foresees none starting or ending, nor what a besieger forages or a siege starves (a
+levy from besieged ring land can then differ by a few people). It counts the men a fallen fortress sends home as
+the hex's people from the season a work under way lands. A works card's "if it stood" figures count neither: the garrisons
+follow the real pieces and the works under way, not the piece the card asks about. A captured fortress's garrison is
+lost (booked as garrison losses, 4.14) and an occupied fortress keeps none.
 
 **Areas** (`Occupation.area_of(game, hex)`, the derived `WarCache`). For each fortress in hex index order, a walk over its
 owner's land (`owner` equal to the fortress's owner), never across a crest edge without a pass (M6's `StepCosts` BLOCKED by

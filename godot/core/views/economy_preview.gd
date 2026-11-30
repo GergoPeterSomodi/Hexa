@@ -11,6 +11,11 @@
 ## (grow_check and decline_check, each change laid on the view before the next settlement is checked). The phase and the
 ## preview share the rules (People); the preview writes nothing.
 ##
+## The garrisons (issue 507): before production every previewed season runs the sieges phase's regrowth on the what-if view
+## (GarrisonPreviewStep, by Occupation's own levy rule), so the men levied are out of the people the season's output, needs,
+## taxes and people step read. Sieges, occupiers and hostile armies stay as they are now: none is foreseen to start or end.
+## The garrisons follow the game's pieces and the works under way, not a change laid over them.
+##
 ## The delta method: the country's land for the seasons asked is summed once a version (the baseline, kept in the game's
 ## view cache, with the people stepped season by season: the people, the levels, what each season's food gave); a change
 ## re-runs the district on its hex and the six round it and replaces those hexes' part, and steps only the hexes whose people
@@ -26,8 +31,8 @@ const MAX_SEASONS := 16
 
 
 ## The next `seasons` seasons of `tag`: {seasons: [{turn, season (0 spring to 3 winter), made (loads by good id), used,
-## sold, stock (after), content (permille), lines ([{why, hex, amount, count}]), net, realm, town, rest (the people at the
-## season's start), tax, and the people step of the season: people (the country's total at its end), towns (the settlements'
+## sold, stock (after), content (permille), lines ([{why, hex, amount, count}]), net, realm, town, rest (the people the
+## season starts with, after the garrisons' levy), tax, and the people step of the season: people (the country's total at its end), towns (the settlements'
 ## people at its end), fed (permille), grew, starved, left (positive), levels ([{hex, from, to}], the people's level changes)}],
 ## year: {net, realm}} (the sums). `changes`: {hexes: {hex index -> Vector2i(main_use, level)}, tax: int (-1: keep), detail:
 ## bool, lines: bool (default true)}. Every change stands from the first season; the country's works stand from their ready turns. With `detail`
@@ -57,7 +62,8 @@ static func with(game: Game, tag: StringName, changes: Dictionary, seasons: int 
 	var realm_sum := 0
 	# Where this run differs from the baseline (5.0 R5): `lam` the pieces (hex index -> Vector2i(main_use, level)) and `delta`
 	# the people (hex index -> people), each only for the hexes that differ.
-	var run: Dictionary = {"lam": over.duplicate(), "delta": {}}
+	# `garrison` is the run's own garrisons once they differ from the baseline's, else null.
+	var run: Dictionary = {"lam": over.duplicate(), "delta": {}, "garrison": null}
 	var track := ArmyPreviewStep.track(game, tag)  # the country's armies (M6 R9): copies, stepped season by season
 	var armed := not (track["armies"] as Array).is_empty()
 	for k: int in count:
@@ -69,12 +75,13 @@ static func with(game: Game, tag: StringName, changes: Dictionary, seasons: int 
 		var delta: Dictionary = run["delta"]
 		var army := {}
 		if armed:  # the supply phase: the armies eat, forage and starve before production; the foragers' people come off
-			army = ArmyPreviewStep.supply(game, (rec["view"] as StateView).with(lam).with_people(delta), track, stock,
+			army = ArmyPreviewStep.supply(game, (rec["view_pre"] as StateView).with(lam).with_people(delta), track, stock,
 				int(rec["turn"]))
 			stock = ArmyPreviewStep.after_eating(stock, army["eaten"])
 			for i: int in army["foraged"]:  # only the country's own hexes: a foreign hex's people are not this country's
 				if int(game.state.owner[i]) == c.id:
 					delta[i] = _people_before(game, rec, delta, i) - int(army["foraged"][i])
+		GarrisonPreviewStep.run_season(game, c, rec, run)  # the sieges phase: the run's levy, left in `delta`
 		var diverged := not lam.is_empty() or not delta.is_empty()
 		if diverged:
 			made_info = EconomyPreviewDelta.copy_of(rec, lists)
@@ -85,8 +92,9 @@ static func with(game: Game, tag: StringName, changes: Dictionary, seasons: int 
 		var entry := _step(game, c, tax, made_info, view, stock, lists, army)
 		entry["turn"] = rec["turn"]
 		entry["season"] = rec["season"]
-		if diverged or int(entry["fed"]) != int(rec["fed"]):
-			_option_people(game, c, rec, run, entry, tax)
+		var home := GarrisonPreviewStep.run_home(game, c, rec, run)  # the works phase: the men a landing piece sends home
+		if diverged or home != rec["home"] or int(entry["fed"]) != int(rec["fed"]):
+			_option_people(game, c, rec, run, entry, tax, home)
 		else:
 			_same_people(rec, entry)
 		if armed:  # the ready_units phase: the men raised come off the people the next season starts with
@@ -111,9 +119,13 @@ static func expected(game: Game, tag: StringName) -> Dictionary:
 ## one record for each of the next seasons, {turn, season, made, dues, dues_sum, upkeep, upkeep_count, walls, walls_sum, town,
 ## rest, view (the StateView with the works that stand by then)}. Kept in the game's view cache by [&"made", version, tag,
 ## tax] and extended in place, a season at a time, to the longest horizon asked (so a short ask and a long one share the
-## records; the array may be longer than `seasons`). Each record also holds the people step of its season (5.0 R5): p_start and
-## p_next (the people of the hexes that differ from the game's, hex index -> people, at the season's start and end), view_p
-## (the view the step ran on: the works landed by the season's end), view_p2 (after the people moved), view_next (after the
+## records; the array may be longer than `seasons`). Each record also holds the garrisons' season (view_pre and p_pre: the
+## view and the people at the season's start, before the sieges phase; levy: hex index -> the people it moved; forts: the
+## hexes it walks; garrison_pre and garrison_next: hex index -> men where not the game's, at the start and end; landing: the
+## pieces the works phase lays; home: the men they send home) and the people step of its season (5.0 R5): p_start and
+## p_next (the people of the hexes that differ from the game's, hex index -> people, after the levy and at the season's end),
+## view (after the levy: what the season's economy reads), view_p (the view the step ran on: the works landed by the
+## season's end), view_p2 (after the people moved), view_next (after the
 ## level step: the next record's view), steps (hex index -> Vector2i(amount, flow) for each hex that changed), cands (the
 ## settlements the level step looked at), towns_list, gone (the works finished or lost by then), fed, grew, starved, left, people,
 ## towns, levels, and dirty (the hexes whose part of the land differs from the game's). Read-only.
@@ -159,6 +171,7 @@ static func _new_holder(game: Game, tag: StringName) -> Dictionary:
 	var own := StateView.of(game.state)
 	var holder: Dictionary = {"records": [] as Array[Dictionary], "country": c, "memo": {}, "standing": [] as Array[Dictionary],
 		"profile": {}, "live": {}, "own": own, "stepped": 0, "p": {}, "lv": {}, "act": {}, "gone": {}, "landed": 0,
+		"forts": {}, "garrison": {}, "besieged": {},
 		"stock": PackedInt32Array(), "view_next": own, "barracks": [] as Array[int],
 		"cum_town": 0, "cum_rest": 0, "dirty_cum": {}, "cand": {}, "losers": {}, "staff": {}}
 	if c == null or game.defs == null:
@@ -168,6 +181,8 @@ static func _new_holder(game: Game, tag: StringName) -> Dictionary:
 	holder["profile"] = SeasonProfile.of(game, held, c.id)
 	holder["live"] = SeasonProfile.live(game, held, c.id)
 	holder["held"] = held_hexes(game, c)
+	holder["forts"] = GarrisonPreviewStep.hexes_of(game, c)
+	holder["besieged"] = EconomySeason.besieged_set(game)
 	holder["gone"] = Works.lost_works(game)  # never finishing, never blocking
 	holder["standing"] = _standing(game, c, MAX_SEASONS, holder["gone"])
 	holder["stock"] = c.stock.duplicate()
@@ -199,13 +214,17 @@ static func _extend(game: Game, holder: Dictionary, tax: int, want: int) -> void
 		_step_record(game, holder, tax)
 
 
-## The record of season `k` of the baseline: what the land makes with the people and pieces of the season's start.
+## The record of season `k` of the baseline: what the land makes with the pieces of the season's start and the people the
+## garrisons' levy leaves.
 static func _record(game: Game, holder: Dictionary, tax: int, k: int) -> Dictionary:
 	var c: Country = holder["country"]
 	var own: StateView = holder["own"]
 	var lv: Dictionary = holder["lv"]
 	var turn := game.turn + k
 	var season := Calendar.season_of(turn)
+	var before: Dictionary = {"view_pre": holder["view_next"], "p_pre": holder["p"], "garrison_pre": holder["garrison"],
+		"forts": (holder["forts"] as Dictionary).duplicate()}
+	var levy := _regrow(game, holder)  # the sieges phase comes before production
 	var view: StateView = holder["view_next"]
 	var info := SeasonProfile.made(game, holder["profile"], holder["live"], season, calm(), tax)
 	var live: Dictionary = holder["live"]
@@ -213,8 +232,9 @@ static func _record(game: Game, holder: Dictionary, tax: int, k: int) -> Diction
 		"turn": turn, "season": season, "made": info["made"], "dues": info["dues"], "upkeep": int(info["upkeep"]),
 		"upkeep_count": int(info["upkeep_count"]), "walls": info["walls"], "dues_sum": sum_of(info["dues"] as Array),
 		"walls_sum": sum_of(info["walls"] as Array), "town": int(live["town"]), "rest": int(live["rest"]), "view": view,
-		"p_start": holder["p"], "held": holder["held"],
+		"p_start": holder["p"], "held": holder["held"], "besieged": holder["besieged"], "levy": levy,
 	}
+	rec.merge(before)
 	var dirty: Dictionary = {}
 	var heavy := PackedInt32Array()
 	var changed: Array = lv.keys()
@@ -228,6 +248,28 @@ static func _record(game: Game, holder: Dictionary, tax: int, k: int) -> Diction
 	rec["dirty"] = dirty
 	rec["dirty_people"] = holder["dirty_cum"]  # the hexes whose people moved so far (a later season may add more: read-only, a superset is safe)
 	return rec
+
+
+## The sieges phase of the baseline's next season (GarrisonPreviewStep): the garrisons regrow on the holder's view and
+## their men leave its people. Returns the people moved, hex index -> a signed change.
+static func _regrow(game: Game, holder: Dictionary) -> Dictionary:
+	var view: StateView = holder["view_next"]
+	var garrison: Dictionary = (holder["garrison"] as Dictionary).duplicate()
+	var moved := GarrisonPreviewStep.season(game, holder["country"], view, holder["forts"], garrison)
+	holder["garrison"] = garrison
+	if moved.is_empty():
+		return moved
+	var p: Dictionary = (holder["p"] as Dictionary).duplicate()
+	var after: Dictionary = {}
+	for i: int in moved:
+		p[i] = view.people_at(i) + int(moved[i])
+		after[i] = p[i]
+		_note_moved(game, holder, i, int(moved[i]), int(p[i]))
+		if not (holder["besieged"] as Dictionary).has(i):
+			(holder["act"] as Dictionary)[i] = true  # it may have room again
+	holder["p"] = p
+	holder["view_next"] = view.with_people(after)
+	return moved
 
 
 ## The people's part of a record that the pieces' delta (`_adjust`) did not cover: the town and country sums of the hexes
@@ -246,7 +288,7 @@ static func _light(game: Game, holder: Dictionary, rec: Dictionary, view: StateV
 	var skip: Dictionary = {}
 	for i: int in heavy:
 		skip[i] = true
-		if p.has(i):
+		if p.has(i) and not (holder["besieged"] as Dictionary).has(i):
 			var d := int(p[i]) - state.people[i]
 			if state.main_use[i] == Economy.SETTLEMENTS:
 				rec["town"] = int(rec["town"]) - d
@@ -317,10 +359,9 @@ static func _rows_at(holder: Dictionary) -> Dictionary:
 ## the game's, the ones that lost people, and (the first time) the goods districts round it whose staffing may follow.
 static func _note_moved(game: Game, holder: Dictionary, i: int, amount: int, after: int) -> void:
 	var state := game.state
-	if state.main_use[i] == Economy.SETTLEMENTS:
-		holder["cum_town"] = int(holder["cum_town"]) + amount
-	else:
-		holder["cum_rest"] = int(holder["cum_rest"]) + amount
+	if not (holder["besieged"] as Dictionary).has(i):  # a besieged hex's people count nowhere (M7 4.11)
+		var side := "cum_town" if state.main_use[i] == Economy.SETTLEMENTS else "cum_rest"
+		holder[side] = int(holder[side]) + amount
 	var seen: Dictionary = holder["dirty_cum"]
 	if not seen.has(i):
 		seen[i] = true
@@ -368,9 +409,29 @@ static func _land_works(game: Game, holder: Dictionary, turn: int, built: Array[
 		var ruler := int(game.state.occupier[at]) if int(game.state.occupier[at]) != 0 else int(game.state.owner[at])
 		if ruler == c.id:  # M7: the country that controls the hex walks it (People.active)
 			act[at] = true
+		(holder["forts"] as Dictionary)[at] = true  # its garrison may regrow, or go home
 		landed += 1
 	holder["landed"] = landed
 	return landing
+
+
+## The works phase of the record's season: the works land on its view (view_p, returned) and the men a landing piece sends
+## home leave the holder's garrisons; the record takes view_p, landing, home and garrison_next.
+static func _works_step(game: Game, holder: Dictionary, rec: Dictionary) -> StateView:
+	var built: Array[int] = []
+	var landing := _land_works(game, holder, int(rec["turn"]), built)
+	var view_p: StateView = rec["view"]
+	if not landing.is_empty():
+		view_p = view_p.with(landing)
+	if not built.is_empty():
+		view_p = view_p.with_barracks(built)
+	var garrison: Dictionary = (holder["garrison"] as Dictionary).duplicate()
+	rec["home"] = GarrisonPreviewStep.home(game, holder["country"], view_p, landing, garrison)
+	holder["garrison"] = garrison
+	rec["garrison_next"] = garrison
+	rec["landing"] = landing
+	rec["view_p"] = view_p
+	return view_p
 
 
 ## Steps the record of the baseline's next season: the towns' food (the stock chain gives `fed`), then the people step of the
@@ -387,19 +448,13 @@ static func _step_record(game: Game, holder: Dictionary, tax: int) -> void:
 	var step := EconomySeason.goods_step(game, needs, EconomySeason.reserve_for(game, needs), stock, rec["made"], prices)
 	holder["stock"] = step["stock"]
 	var fed := int((step["satisfaction"] as Dictionary)["food"])
-	var turn := int(rec["turn"])
 	var season := int(rec["season"])
 	var lv: Dictionary = holder["lv"]
 	var act: Dictionary = holder["act"]
 	var gone: Dictionary = holder["gone"]
-	var built: Array[int] = []
-	var landing := _land_works(game, holder, turn, built)
-	var home := _garrisons_home(game, c, landing)
-	var view_p: StateView = rec["view"]
-	if not landing.is_empty():
-		view_p = view_p.with(landing)
-	if not built.is_empty():
-		view_p = view_p.with_barracks(built)
+	var view_p := _works_step(game, holder, rec)
+	var landing: Dictionary = rec["landing"]
+	var home: Dictionary = rec["home"]
 	var p: Dictionary = holder["p"]
 	var p_next := p.duplicate()
 	var rates := _rates3(defs, season, tax)
@@ -454,7 +509,6 @@ static func _step_record(game: Game, holder: Dictionary, tax: int) -> void:
 			view_cur = view_cur.with({i: change["pair"]})
 			lv[i] = change["pair"]
 			levels.append({"hex": change["hex"], "from": change["from"], "to": change["to"]})
-	rec["home"] = home
 	rec["fed"] = fed
 	rec["grew"] = flows[People.GREW]
 	rec["starved"] = flows[People.STARVED]
@@ -466,30 +520,12 @@ static func _step_record(game: Game, holder: Dictionary, tax: int) -> void:
 	rec["cands"] = cands
 	rec["towns_list"] = towns
 	rec["gone"] = gone.duplicate()
-	rec["view_p"] = view_p
 	rec["view_p2"] = view_p2
 	rec["view_next"] = view_cur
 	rec["p_next"] = p_next
 	holder["p"] = p_next
 	holder["view_next"] = view_cur
 	holder["stepped"] = int(holder["stepped"]) + 1
-
-
-## The men a landing work sends from its hex's garrison back to its people before the people step (Occupation.trim_garrison,
-## #499), on the country's own hexes: hex index -> men. The garrison is the game's own: the preview foresees no levy.
-static func _garrisons_home(game: Game, c: Country, landing: Dictionary) -> Dictionary:
-	var out: Dictionary = {}
-	var war := game.defs.war
-	if war == null:
-		return out
-	for key: Variant in landing:
-		var i := int(key)
-		var pair: Vector2i = landing[key]
-		var full := Occupation.fortress_of(game, pair.x, pair.y) * war.garrison_per_level
-		var over := (int(game.state.garrison[i]) if i < game.state.garrison.size() else 0) - full
-		if over > 0 and int(game.state.owner[i]) == c.id:
-			out[i] = over
-	return out
 
 
 ## One settlement's level step (4.5) on the view: {} when it neither grows nor falls, else {hex, from, to, pair}.
@@ -522,7 +558,7 @@ static func _levels_out(levels: Array) -> Array[Dictionary]:
 
 ## The people an armed run's season starts with on hex `i` before the supply phase: the run's delta, else the baseline's start.
 static func _people_before(game: Game, rec: Dictionary, delta: Dictionary, i: int) -> int:
-	return int(delta.get(i, (rec["p_start"] as Dictionary).get(i, game.state.people[i])))
+	return int(delta.get(i, (rec["p_pre"] as Dictionary).get(i, game.state.people[i])))
 
 
 ## The ready_units phase of an armed run (M6 R9): the men raised from the people left at each army's hex come off the people
@@ -542,8 +578,9 @@ static func _refill(game: Game, rec: Dictionary, run: Dictionary, entry: Diction
 
 ## The people step of a run that differs from the baseline (5.0 R5): only the hexes whose people or piece differ from the
 ## baseline's (and every settlement when the food differs) are stepped; the rest is the baseline's. Fills the people fields
-## of `entry` and the run's next `lam` (pieces) and `delta` (people).
-static func _option_people(game: Game, c: Country, rec: Dictionary, run: Dictionary, entry: Dictionary, tax: int) -> void:
+## of `entry` and the run's next `lam` (pieces) and `delta` (people). `home`: the men the run's garrisons send home.
+static func _option_people(game: Game, c: Country, rec: Dictionary, run: Dictionary, entry: Dictionary, tax: int,
+		home: Dictionary) -> void:
 	var defs := game.defs
 	var state := game.state
 	var lam: Dictionary = run["lam"]
@@ -558,12 +595,15 @@ static func _option_people(game: Game, c: Country, rec: Dictionary, run: Diction
 	if fed != int(rec["fed"]):
 		for i: int in rec["towns_list"] as PackedInt32Array:
 			wanted[i] = true
+	if home != rec["home"]:
+		wanted.merge(home)
+		wanted.merge(rec["home"] as Dictionary)
 	var keys: Array = wanted.keys()
 	keys.sort()
 	var base_p: StateView = rec["view_p"]
 	var view_p := base_p.with(lam).with_people(delta)
 	var rates := _rates3(defs, int(rec["season"]), tax)
-	var home: Dictionary = rec["home"]
+	var besieged: Dictionary = rec["besieged"]
 	var p_start: Dictionary = rec["p_start"]
 	var p_next: Dictionary = rec["p_next"]
 	var b_steps: Dictionary = rec["steps"]
@@ -575,6 +615,11 @@ static func _option_people(game: Game, c: Country, rec: Dictionary, run: Diction
 	for key: Variant in keys:
 		var i := int(key)
 		var people := int(delta.get(i, p_start.get(i, state.people[i]))) + int(home.get(i, 0))
+		if besieged.has(i):  # it grows nothing and counts nowhere (M7 4.11): only what a levy moved stays apart
+			moved[i] = people
+			if people != int(p_next.get(i, state.people[i])):
+				next_delta[i] = people
+			continue
 		var settlement := view_p.main_use_at(i) == Economy.SETTLEMENTS
 		var change := People.rule_of(defs, people, People.room_i(game, view_p, i), settlement,
 			rates[mini(int(game.map.climate[i]), 2)], fed)
@@ -605,7 +650,7 @@ static func _option_people(game: Game, c: Country, rec: Dictionary, run: Diction
 	var levels: Array = []
 	for key: Variant in order:
 		var i := int(key)
-		if int(state.owner[i]) != c.id or view_cur.main_use_at(i) != Economy.SETTLEMENTS \
+		if int(state.owner[i]) != c.id or besieged.has(i) or view_cur.main_use_at(i) != Economy.SETTLEMENTS \
 				or not People.can_change_level(game, view_cur, i):
 			continue
 		var change := _level_change(game, view_cur, i, fed, gone)

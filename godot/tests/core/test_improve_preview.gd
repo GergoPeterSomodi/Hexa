@@ -117,11 +117,14 @@ func _check_case(g: Game, found: Dictionary, label: String) -> void:
 	if copy == null:
 		return
 	_finish_at_once(copy, hex, option)
+	# The card's piece takes no garrison and sends none home (m7-build-spec.md 4.3): its hex starts as if full.
+	copy.state.garrison[i] = Occupation.garrison_full(copy, hex)
 	var c := Countries.by_tag(copy, tag)
 	for k: int in 4:
 		var p: Dictionary = (preview["seasons"] as Array)[k]
 		var where := "%s season %d" % [label, k + 1]
 		var season := Calendar.season_of(copy.turn)
+		Season.run_phase(copy, &"sieges")  # the garrisons regrow before production (PeopleFixture.season leaves it out)
 		for entry: Dictionary in p["hexes"]:
 			if int(entry["i"]) != i:
 				continue

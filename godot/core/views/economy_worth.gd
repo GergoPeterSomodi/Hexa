@@ -173,11 +173,14 @@ static func worth_of(game: Game, tag: StringName, hex: Vector2i) -> Dictionary:
 
 
 ## What the worth of every hex of a country shares: the season, the prices, the tax level and the towns' factor (the
-## expected season's contentment, kept in the view cache).
+## expected season's contentment, kept in the view cache); `levied` is the season's baseline record when its garrisons take
+## or send home men before production (issue 507), else {}.
 static func _worth_context(game: Game, c: Country) -> Dictionary:
 	var key: Array = [&"content", game.version, c.tag]
 	var content := int(game.view_cache.get_or_make(key, func() -> int: return int(EconomyPreview.expected(game, c.tag).get("content", 1000))))
+	var first: Dictionary = EconomyPreview.baseline(game, c.tag, 1, c.tax)[0]
 	return {
+		"levied": {} if (first["levy"] as Dictionary).is_empty() else first,
 		"defs": game.defs, "season": Calendar.season_of(game.turn), "factor": EconomySeason.factor_of(game, content),
 		"prices": Economy.market_prices(game, null, Economy.market_of(game, c.tag), c.stock), "level": clampi(c.tax, 0, 2),
 		"fams": EconomyPreview.families(game.defs), "view": StateView.of(game.state),
@@ -223,9 +226,17 @@ static func _worth_row(game: Game, ctx: Dictionary, i: int) -> Dictionary:
 	var raw := ints[o + Economy.F_RAW]
 	var own: StateView = ctx["view"]
 	var a0 := Economy.staffed(game, own, i, raw, ints[o + Economy.F_LIFT]).y if raw > 0 else 0
+	var people := own.people_at(i)
+	var rec: Dictionary = ctx["levied"]
+	if not rec.is_empty() and ((rec["dirty"] as Dictionary).has(i) or (rec["dirty_people"] as Dictionary).has(i)):
+		var base := Economy.district_base(game, rec["view"] as StateView, game.map.hex_of(i))  # as worth_seasons reads it
+		ints = _ints_of_base(base)
+		o = 0
+		a0 = int(base["a0"])
+		people = int(base["people"])
 	var step := _worth_step(defs, ctx["fams"] as Array[FamilyDef], ints, o,
 		Economy.slot_for(int(game.map.climate[i]), int(ctx["season"])), int(ctx["level"]), ctx["prices"] as PackedInt32Array,
-		int(ctx["factor"]), goods, a0, own.people_at(i))
+		int(ctx["factor"]), goods, a0, people)
 	if step.x == 0 and step.y == 0:
 		return {}
 	var hex := game.map.hex_of(i)

@@ -518,7 +518,12 @@ static func available(game: Game, hex: Vector2i) -> int:
 	var i := game.map.index_of(hex)
 	if i < 0 or game.map.land[i] == 0 or int(game.state.owner[i]) == 0 or i >= game.state.people.size():
 		return 0
-	return game.state.people[i] * game.defs.levy_permille / 1000
+	return levy_share(game, game.state.people[i])
+
+
+## The share of `people` one levy may take: x levy_permille / 1000, floored (`available`'s arithmetic, on any view's people).
+static func levy_share(game: Game, people: int) -> int:
+	return people * game.defs.levy_permille / 1000
 
 
 ## {ok, reason}: "not a land hex"; M2's home rule; "no men asked"; "only N men can be raised here: ..."; else ok.
