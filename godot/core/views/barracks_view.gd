@@ -31,7 +31,7 @@ static func offered(game: Game, hex: Vector2i) -> bool:
 	var i := game.map.index_of(hex)
 	if Recruiting.def_of(game) == null or i < 0 or int(game.state.main_use[i]) != ImproveRules.SETTLEMENT:
 		return false
-	var work := game.state.work_at(hex)
+	var work := Works.shown_at(game, hex)
 	return not Recruiting.has_barracks(game, hex) and (work == null or work.action != Works.BARRACKS)
 
 

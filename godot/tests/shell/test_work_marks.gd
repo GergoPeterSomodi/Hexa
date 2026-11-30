@@ -103,3 +103,23 @@ func test_marks_are_drawn_from_zoom_045_up() -> void:
 func test_setup_with_no_game_draws_nothing() -> void:
 	_marks.setup(null)
 	assert_eq(_marks.mark_count(), 0)
+
+
+## #506: a work lost with its land loses its mark at once, before the works phase drops it.
+func test_a_work_lost_with_its_land_loses_its_mark() -> void:
+	Session.new_scenario(String(Session.defs().scenarios.back().id), MapScene.START_SEED, &"GEN")
+	var game := Session.game
+	_marks.setup(game)
+	var found := {}
+	for i: int in Territory.districts(game, Countries.by_tag(game, &"GEN").id):
+		var hex := game.map.hex_of(i)
+		if bool(Session.check("upgrade", {"hex": hex, "tag": &"GEN"})["ok"]):
+			found = {"hex": hex}
+			break
+	assert_false(found.is_empty(), "Genoa has a piece to upgrade")
+	var hex := found["hex"] as Vector2i
+	assert_true(Session.act("upgrade", {"hex": hex, "tag": &"GEN"})["ok"])
+	assert_eq(_marks.mark_count(), 1)
+	assert_eq(Session.dev_transfer([hex] as Array[Vector2i], &"MLO"), 1)
+	assert_not_null(game.state.work_at(hex), "the work waits for the works phase")
+	assert_eq(_marks.mark_count(), 0, "redrawn on owners_changed")

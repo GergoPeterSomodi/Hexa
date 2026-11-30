@@ -70,7 +70,7 @@ func _revision() -> int:
 
 func _work(hex: Vector2i) -> Work:
 	var w := Work.new()
-	w.tag = ArmyFixture.TAG
+	w.tag = Territory.owner_tag(_g, hex)
 	w.hex = hex
 	w.action = &"build"
 	w.seasons = 3

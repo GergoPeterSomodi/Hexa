@@ -340,7 +340,7 @@ static func _land(game: Game, tag: StringName, turn: int) -> Dictionary:
 static func _under_way(game: Game, tag: StringName, turn: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for work: Work in game.state.works:
-		if work.tag != tag or work.started_turn >= turn:
+		if work.tag != tag or work.started_turn >= turn or Works.lost(game, work):
 			continue
 		var info := WorksView.at(game, work.hex, tag)
 		var halt := Works.halt_reason(game, work, turn)

@@ -84,7 +84,7 @@ static func _what(game: Game, hex: Vector2i, level: int) -> String:
 	var text := str(words[clampi(level, 0, words.size() - 1)])
 	if bool(Improve.place_of(game.map, hex).get("port", false)):
 		text += " · port"
-	var work := game.state.work_at(hex)
+	var work := Works.shown_at(game, hex)
 	if work != null:
 		var label := WorksView.label(game, work)
 		var cut := label.find(" to ")

@@ -1,7 +1,7 @@
 ## The work marks on the map (docs/architecture/m3-build-spec.md 6.9; z 87, between the pennants at 86 and the marks at 90):
 ## centred on each hex with a work (the floating ribbons rise above it) the kit's hourglass and under it "done/total" seasons, the same count as the hex panel's
-## "2 of 4 seasons". A halted work is drawn FAINT. Drawn at zoom 0.45 and above. Redrawn on the three work signals and
-## season_ended; MapScene calls setup() when a game starts and set_zoom() as the camera moves.
+## "2 of 4 seasons". A halted work is drawn FAINT, a lost one (Works.lost) not at all. Drawn at zoom 0.45 and above.
+## Redrawn on the three work signals, owners_changed and season_ended; MapScene calls setup() when a game starts and set_zoom() as the camera moves.
 class_name WorkMarks
 extends Node2D
 
@@ -33,6 +33,7 @@ func _enter_tree() -> void:
 	Events.work_finished.connect(_on_work)
 	Events.work_cancelled.connect(_on_cancelled)
 	Events.season_ended.connect(_on_season_ended)
+	Events.owners_changed.connect(_on_owners_changed)
 
 
 func _exit_tree() -> void:
@@ -40,6 +41,7 @@ func _exit_tree() -> void:
 	Events.work_finished.disconnect(_on_work)
 	Events.work_cancelled.disconnect(_on_cancelled)
 	Events.season_ended.disconnect(_on_season_ended)
+	Events.owners_changed.disconnect(_on_owners_changed)
 
 
 ## The game whose works are drawn (null: none).
@@ -53,7 +55,7 @@ func refresh() -> void:
 	_marks.clear()
 	if _game != null and _game.state != null:
 		for work: Work in _game.state.works:
-			if not WorksView.told(_game, work, _game.player):  # R37: no mark on an undiscovered hex
+			if Works.lost(_game, work) or not WorksView.told(_game, work, _game.player):  # R37: no mark on an undiscovered hex
 				continue
 			var done := clampi(work.seasons - work.seasons_left + 1, 1, maxi(work.seasons, 1))
 			_marks.append({
@@ -117,6 +119,10 @@ func _on_work(_tag: StringName, _hex: Vector2i, _work: Dictionary) -> void:
 
 
 func _on_cancelled(_tag: StringName, _hex: Vector2i, _work: Dictionary, _why: StringName) -> void:
+	refresh()
+
+
+func _on_owners_changed(_hexes: Array[Vector2i]) -> void:
 	refresh()
 
 

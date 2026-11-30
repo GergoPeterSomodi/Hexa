@@ -43,17 +43,15 @@ static func headline(game: Game, work: Work, verb: String, lead: String) -> Stri
 	return "%s: %s" % [lead, line(game, work)]
 
 
-## The work on `hex` as {label, action, tag, progress ("1 of 4 seasons"), ready ("Spring 1481"), ready_turn, halted
+## The work on `hex` (none when it is lost: Works.lost) as {label, action, tag, progress ("1 of 4 seasons"), ready ("Spring 1481"), ready_turn, halted
 ## (halted in the current season), halt (why: Works.halt_reason, "" when not halted), started_turn, family}; {} when none
 ## or when the viewer is not told of it (`told`). The progress counts the season under way. The viewer "" (the default)
 ## sees all.
 static func at(game: Game, hex: Vector2i, viewer: StringName = &"") -> Dictionary:
 	if game == null or game.state == null:
 		return {}
-	for work: Work in game.state.works:
-		if work.hex == hex:
-			return _entry(game, work) if told(game, work, viewer) else {}
-	return {}
+	var work := Works.shown_at(game, hex)
+	return _entry(game, work) if work != null and told(game, work, viewer) else {}
 
 
 ## Whether `viewer` is told of `work`: its hex is discovered (R18, a foreign work is a fact of the land), and a barracks of
@@ -105,11 +103,11 @@ static func slots(game: Game, tag: StringName) -> Dictionary:
 	return {"used": Works.in_use(game, tag), "total": Works.slots(game, tag)}
 
 
-## at() of each work of `tag`, in id order.
+## at() of each work of `tag` that is not lost (Works.lost), in id order.
 static func of_country(game: Game, tag: StringName) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for work: Work in game.state.works:
-		if work.tag == tag:
+		if work.tag == tag and not Works.lost(game, work):
 			out.append(_entry(game, work))
 	return out
 

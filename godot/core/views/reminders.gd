@@ -150,7 +150,7 @@ static func town_full(game: Game, tag: StringName) -> Dictionary:
 		if not mine or level < top or level >= city or int(game.state.people[i]) < int(open[i]):
 			continue
 		var hex := game.map.hex_of(i)
-		if game.state.work_at(hex) != null:
+		if Works.shown_at(game, hex) != null:
 			continue
 		var place := Words.settlement(game, hex, level)
 		names.append(place)
@@ -278,7 +278,7 @@ static func _maker(game: Game, country: Country, goods: Array[int], last_turn: i
 	var best_ready := 0
 	for work: Work in game.state.works:
 		var i := game.map.index_of(work.hex)
-		if work.tag != country.tag or not Works.changes_piece(work) or i < 0:
+		if work.tag != country.tag or not Works.changes_piece(work) or i < 0 or Works.lost(game, work):
 			continue
 		var ready := Works.ready_turn(game, work)
 		if ready == Works.NO_DATE or ready > last_turn or (best != null and (ready > best_ready or (ready == best_ready and work.id > best.id))):
@@ -483,14 +483,15 @@ static func _country(game: Game, tag: StringName) -> Country:
 
 
 ## {} when it does not apply: the current season is Autumn and some work of `tag` stands on a hex that the coming winter
-## stops (snow climate, the rule on in the definitions). A work that war halts is not the winter's: it is left out.
+## stops (snow climate, the rule on in the definitions). A work that war halts is not the winter's: it is left out, and
+## so is a lost one (Works.lost).
 static func winter_halt(game: Game, tag: StringName) -> Dictionary:
 	if game == null or game.state == null or Calendar.season_of(game.turn) != Calendar.AUTUMN:
 		return {}
 	var items: Array[String] = []
 	var first := WorksView.NO_HEX
 	for work: Work in game.state.works:
-		if work.tag != tag or Works.halt_reason(game, work, game.turn + 1) != Works.HALT_WINTER:
+		if work.tag != tag or Works.lost(game, work) or Works.halt_reason(game, work, game.turn + 1) != Works.HALT_WINTER:
 			continue
 		if items.is_empty():
 			first = work.hex

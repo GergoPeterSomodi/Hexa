@@ -41,7 +41,7 @@ static func of(game: Game, tag: StringName, hex: Vector2i, option: Dictionary) -
 static func options_of(game: Game, tag: StringName, hex: Vector2i, full: bool = false) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	var i := game.map.index_of(hex)
-	if i < 0 or game.map.land[i] == 0 or game.state.work_at(hex) != null:
+	if i < 0 or game.map.land[i] == 0 or Works.shown_at(game, hex) != null:
 		return rows
 	var use := int(game.state.main_use[i])
 	var level := int(game.state.level[i])

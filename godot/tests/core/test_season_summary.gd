@@ -185,8 +185,9 @@ func test_works_lines_are_ranked_and_three_are_top() -> void:
 
 func test_six_lines_show_and_more_counts_the_rest() -> void:
 	_g.turn = 2
-	for n: int in 8:
-		_inject(Works.BUILD, ImproveRules.WHEAT, 1, Vector2i(n, 3), 4 + n, 4)
+	var own := Territory.districts(_g, Countries.by_tag(_g, &"GEN").id)
+	for n: int in 8:  # on Genoa's own land: a work on land it does not hold is lost and not listed
+		_inject(Works.BUILD, ImproveRules.WHEAT, 1, _g.map.hex_of(own[n]), 4 + n, 4)
 	var s := SeasonSummary.of(_g, &"GEN", 1)
 	var works := _section(s, &"works")
 	assert_eq((works["lines"] as Array).size(), SeasonSummary.SHOWN)

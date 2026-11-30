@@ -168,7 +168,7 @@ static func _new_holder(game: Game, tag: StringName) -> Dictionary:
 	holder["profile"] = SeasonProfile.of(game, held, c.id)
 	holder["live"] = SeasonProfile.live(game, held, c.id)
 	holder["held"] = held_hexes(game, c)
-	holder["gone"] = _lost_works(game)  # never finishing, never blocking
+	holder["gone"] = Works.lost_works(game)  # never finishing, never blocking
 	holder["standing"] = _standing(game, c, MAX_SEASONS, holder["gone"])
 	holder["stock"] = c.stock.duplicate()
 	var act: Dictionary = {}
@@ -634,19 +634,9 @@ static func _option_people(game: Game, c: Country, rec: Dictionary, run: Diction
 	entry["levels"] = levels
 
 
-## The works whose country no longer holds the hex (a cession): the next works phase drops them as lost (Works.season), so
-## in every previewed season they put no piece and block no level change. Work -> true, the form of `gone`.
-static func _lost_works(game: Game) -> Dictionary:
-	var out: Dictionary = {}
-	for work: Work in game.state.works:
-		if not bool(Territory.at_home_check(game, work.tag, work.hex)["ok"]):
-			out[work] = true
-	return out
-
-
 ## The works that touch the country's land (a hex it owns, or one beside), ready within the window (and the season after, for
 ## the people step that follows the works phase), as {i, pair, ready, work} in ready order (ties: work id). The `lost` works
-## (_lost_works) are left out.
+## (Works.lost_works) are left out.
 static func _standing(game: Game, c: Country, seasons: int, lost: Dictionary) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var last := game.turn + seasons

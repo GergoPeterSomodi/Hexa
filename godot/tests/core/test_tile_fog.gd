@@ -230,8 +230,10 @@ func _mutate(g: Game, kind: StringName) -> bool:
 					return true
 		&"work":
 			for hex: Vector2i in light:
-				_add_work(g, OTHER, hex)
-				return true
+				var holder := Territory.owner_tag(g, hex)
+				if holder != &"":  # a work of a country that does not hold the hex is lost and not read
+					_add_work(g, holder, hex)
+					return true
 		&"men":
 			for seen: Dictionary in Knowledge.armies_seen(g, VIEWER):
 				var army := seen["army"] as Army

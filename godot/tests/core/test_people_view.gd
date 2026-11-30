@@ -134,6 +134,7 @@ func test_outlook_stays_a_village_beside_a_town() -> void:
 func test_outlook_a_work_under_way() -> void:
 	var g := PeopleFixture.genoa()
 	var work := Work.new()
+	work.tag = Territory.owner_tag(g, SAVONA)
 	work.hex = SAVONA
 	g.state.works.append(work)
 	var o := PeopleView.outlook(g, SAVONA)

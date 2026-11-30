@@ -20,6 +20,8 @@ const HALT_WAR := &"war"
 const HALT_WINTER := &"winter"
 ## The words of a work halted by war: said where its date would stand, and as its halt (halt_words).
 const WAR_WORDS := "halted by war"
+## A check's words on a hex whose work is lost (`lost`) and not yet dropped: they name neither the work nor a country.
+const LOST_WORDS := "the land changed hands: no work can begin here until the season ends"
 
 
 # ----- the checks ------------------------------------------------------------------------------------------------
@@ -67,6 +69,8 @@ static func _begin_check(game: Game, action: StringName, hex: Vector2i, tag: Str
 		return home
 	var under_way := game.state.work_at(hex)
 	if under_way != null:
+		if lost(game, under_way):
+			return _refusal(LOST_WORDS)
 		var when := ready_words(game, under_way)
 		if when != WAR_WORDS:
 			when = "ready " + when
@@ -231,12 +235,11 @@ static func season(game: Game) -> void:
 	var under_way: Array[Work] = game.state.works.duplicate()
 	var gone: Dictionary = {}  # the works finished or cancelled: removed from the list once, in order, after the loop
 	for work: Work in under_way:
-		if game.has_countries():
-			var home := Territory.at_home_check(game, work.tag, work.hex)
-			if not bool(home["ok"]):
-				gone[work] = true
-				_cancelled(game, work, &"lost", str(home["reason"]), 0)
-				continue
+		var why := lost_reason(game, work)
+		if why != "":
+			gone[work] = true
+			_cancelled(game, work, &"lost", why, 0)
+			continue
 		if halted(game, work, game.turn):
 			continue
 		work.seasons_left -= 1
@@ -347,6 +350,32 @@ static func in_use(game: Game, tag: StringName) -> int:
 		if w.tag == tag:
 			n += 1
 	return n
+
+
+## Why `work` is lost, "" while its country holds the hex (always so in a game without countries). The next works phase
+## drops a lost work (`season`); until then no screen lists it and no preview counts it. The one rule for all of them.
+static func lost_reason(game: Game, work: Work) -> String:
+	var home := Territory.at_home_check(game, work.tag, work.hex)
+	return "" if bool(home["ok"]) else str(home["reason"])
+
+
+static func lost(game: Game, work: Work) -> bool:
+	return lost_reason(game, work) != ""
+
+
+## Every lost work (`lost`), Work -> true: the form of the `gone` that People's checks and pending_conflict take.
+static func lost_works(game: Game) -> Dictionary:
+	var out: Dictionary = {}
+	for work: Work in game.state.works:
+		if lost(game, work):
+			out[work] = true
+	return out
+
+
+## The work on `hex` as a screen knows it: state.work_at, null for a lost one.
+static func shown_at(game: Game, hex: Vector2i) -> Work:
+	var work := game.state.work_at(hex)
+	return null if work == null or lost(game, work) else work
 
 
 ## Whether the season `turn` halts the work (halt_reason).

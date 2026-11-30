@@ -75,7 +75,7 @@ static func outlook(game: Game, hex: Vector2i) -> Dictionary:
 		return _countryside(game, view, i, c, room, people, fed)
 	if fed < 1000:
 		return _say("Hungry: it loses people each season until your towns are fed.", &"bad")
-	if game.state.work_at(hex) != null:
+	if Works.shown_at(game, hex) != null:
 		return _say("A work is under way here.", &"plain")
 	return _town(game, view, hex, room, people)
 
@@ -104,7 +104,7 @@ static func _town(game: Game, view: StateView, hex: Vector2i, room: int, people:
 	var fam := defs.family(People.SETTLEMENTS)
 	if level < defs.people_top_level:
 		var seen := view if people >= room else view.with_people({i: room})
-		var verdict := People.grow_check(game, seen, hex, 1000)
+		var verdict := People.grow_check(game, seen, hex, 1000, Works.lost_works(game))
 		if bool(verdict["ok"]):
 			var seasons := seasons_to_full(game, view, hex)
 			var text := "Grows into %s at %s people" % [_word(level + 1), Words.number(room)]
