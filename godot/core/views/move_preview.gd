@@ -17,6 +17,7 @@ const NOT_YOUR_LAND := "not your land"
 const WAY_OUT_TEXT := "Go round their land."
 const RIVER_NAME := "the river"
 const FOG_NO_WAY_TEXT := "no way there by land"
+const SUPPLY_UNKNOWN_TEXT := "Supply there: unknown."
 ## The `why` of a leg (moves-build-spec.md R45): how the walk of this season ends. `fog` comes with the walk's own rules (MV7)
 ## and `warned` with fair warning (R73: the leg ends before land the viewer knows is closed this season, and the leg names its
 ## country in `border`); `sighted` never comes from a preview (an army the viewer sees now cannot be newly sighted). `blocked`
@@ -64,7 +65,7 @@ static func _make_reach(game: Game, army_id: int) -> Dictionary:
 		return {"season": PackedInt32Array(), "next": PackedInt32Array()}
 	var mp := Movement.mp_of(game, a)
 	var steps := StepCosts.of(game.map, game.defs)
-	var allowed := Movement.open_mask(game, a.tag)
+	var allowed := MarchKnow.discovered_only(game, a.tag, Movement.open_mask(game, a.tag))  # #487: no reach in the unknown
 	var winter := Calendar.is_winter(game.turn)
 	var season := _indices(PathSearch.reach(game.map, steps, allowed, a.hex, mp, winter))
 	var next := _indices(PathSearch.reach(game.map, steps, allowed, a.hex, 2 * mp, winter))
@@ -103,6 +104,7 @@ static func to(game: Game, tag: StringName, army_id: int, hex: Vector2i) -> Dict
 	if table.size() >= PREVIEWS_MAX:
 		table.clear()
 	var out := _make_to(game, tag, army_id, hex)
+	out["title"] = Words.place(game, hex, tag)  # #487: no name from the unknown
 	table[hex] = out
 	return out
 
@@ -139,6 +141,7 @@ static func route_words(game: Game, tag: StringName, a: Army, hex: Vector2i, ver
 	var army_id := a.id
 	var walk := _season_walk(game, a, route)
 	var out := _shell(game, hex)
+	out["title"] = Words.place(game, hex, a.tag)  # #487
 	out["verdict"] = verdict
 	out["hexes"] = _hexes(game, route)
 	out["stops"] = _stops(game, a, route, walk)
@@ -156,13 +159,13 @@ static func route_words(game: Game, tag: StringName, a: Army, hex: Vector2i, ver
 	for c: Dictionary in crossed.list:
 		lines.append([c.text, TONE_BAD if bool(c.closed) else TONE_PLAIN])
 	if waits:
-		lines.append(["Waits for spring %s: the pass is closed." % Words.at(game, crossed.waits_at, "at"), TONE_WARN])
+		lines.append(["Waits for spring %s: the pass is closed." % Words.at(game, crossed.waits_at, "at", tag), TONE_WARN])
 	var fin := game.map.hex_of(route[route.size() - 1]) if not route.is_empty() else hex
 	var season_turn := arrives if arrives >= 0 else game.turn
 	var end := _supply_end(game, tag, a, fin, season_turn)
 	out["supply_end"] = end
 	lines.append(_supply_line(end))
-	out["kind"] = &"note" if (waits or not bool(end.in_supply)) else &"go"
+	out["kind"] = &"note" if (waits or not (bool(end.in_supply) or end.has("unknown"))) else &"go"
 	var stand := game.map.hex_of(route[route.size() - 2]) if route.size() >= 2 else a.hex
 	_war_words(game, tag, army_id, hex, stand, out, lines)
 	var leg := _leg(game, tag, a, hex, route, StringName((out.war as Dictionary).kind))
@@ -191,9 +194,9 @@ static func _war_words(game: Game, tag: StringName, army_id: int, hex: Vector2i,
 			text = "Attacks %s: odds %s." % [_enemy_name(game, tag, hex), word if word != "" else "unknown"]
 			tone = TONE_GOOD if str(odds.get("tone", "")) == "good" else (TONE_BAD if str(odds.get("tone", "")) == "bad" else TONE_PLAIN)
 		OddsView.KIND_SIEGE:
-			text = "Besieges %s: %s." % [Words.place(game, hex), word]
+			text = "Besieges %s: %s." % [Words.place(game, hex, tag), word]
 		OddsView.KIND_STORM:
-			text = "Storms %s: %s." % [Words.place(game, hex), word]
+			text = "Storms %s: %s." % [Words.place(game, hex, tag), word]
 		OddsView.KIND_WALK_IN, OddsView.KIND_HELD:
 			text = str((odds.get("notes", []) as Array)[0]) if kind == OddsView.KIND_HELD else "Takes it at the end of the season."
 	if text == "":
@@ -231,8 +234,9 @@ static func stored(game: Game, tag: StringName, army_id: int) -> Dictionary:
 
 
 static func _make_stored(game: Game, a: Army) -> Dictionary:
-	var route := a.route
-	var walk := _season_walk(game, a, route)
+	var shown := MarchVia.shown(game, a)  # #487: never over a step now known to be shut
+	var route: PackedInt32Array = shown.route
+	var walk := _season_walk(game, a, route) if bool(shown.ok) else {"stops": [], "arrives_turn": -1, "seasons": 0}
 	return {
 		"hexes": _hexes(game, route),
 		"via": MarchVia.hexes_of(game, a.via),  # R68: the stops left
@@ -396,7 +400,8 @@ static func _stops(game: Game, a: Army, route: PackedInt32Array, walk: Dictionar
 
 
 ## The crossings of a route from the army's hex, the pass line of the winter rule and the hex it waits at. A crossing is a
-## step that wades or sits on a crossing tile of the map (ford, bridge, ferry, pass).
+## step that wades or sits on a crossing tile of the map (ford, bridge, ferry, pass). A step to or from a hex the army's country
+## has not discovered tells none (#487).
 static func _crossings(game: Game, a: Army, route: PackedInt32Array, waits: bool) -> Dictionary:
 	var m := game.map
 	var steps := StepCosts.of(m, game.defs)
@@ -405,16 +410,17 @@ static func _crossings(game: Game, a: Army, route: PackedInt32Array, waits: bool
 	var waits_at := a.hex
 	var waits_set := false
 	var prev := m.index_of(a.hex)
+	var seen := MarchKnow.known(game, a.tag)
 	for nxt: int in route:
 		var d := Movement.direction(m, prev, nxt)
-		if d >= 0:
+		if d >= 0 and MarchKnow.knows(seen, prev) and MarchKnow.knows(seen, nxt):
 			var kind := _kind_of(game, steps, prev, d)
 			if kind != "":
 				var to_hex := m.hex_of(nxt)
 				var name := Movement.pass_name(m, prev, nxt) if kind == "pass" else RIVER_NAME
 				var closed := kind == "pass" and steps.cost(prev, d, true) == StepCosts.CLOSED
 				list.append({"hex": m.hex_of(prev), "to": to_hex, "kind": StringName(kind), "name": name,
-					"closed": closed, "text": _text(game, kind, name, to_hex, closed)})
+					"closed": closed, "text": _text(kind, name, Words.place(game, to_hex, a.tag), closed)})
 				if kind == "pass" and str(winter.pass) == "":
 					winter.pass = name
 					winter.closes = closed
@@ -445,21 +451,24 @@ static func _kind_of(game: Game, steps: StepCosts, i: int, d: int) -> String:
 	return ""
 
 
-static func _text(game: Game, kind: String, name: String, to_hex: Vector2i, closed: bool) -> String:
+static func _text(kind: String, name: String, place: String, closed: bool) -> String:
 	match kind:
 		"bridge":
-			return "Crosses %s on the bridge at %s." % [name, Words.place(game, to_hex)]
+			return "Crosses %s on the bridge at %s." % [name, place]
 		"ford":
-			return "Fords %s at %s." % [name, Words.place(game, to_hex)]
+			return "Fords %s at %s." % [name, place]
 		"ferry":
-			return "Crosses %s by the ferry at %s." % [name, Words.place(game, to_hex)]
+			return "Crosses %s by the ferry at %s." % [name, place]
 		"wade":
 			return "Wades %s: a whole season." % name
 	return "Crosses %s: closed in winter." % name if closed else "Crosses %s." % name
 
 
 ## The supply at the army's end hex in the season it arrives: in supply, or the land's feed and the hunger a season out of it.
+## An undiscovered end tells nothing of its land: {unknown: true} (#487).
 static func _supply_end(game: Game, tag: StringName, a: Army, fin: Vector2i, season_turn: int) -> Dictionary:
+	if not Knowledge.discovered(game, tag, fin):
+		return {"in_supply": false, "feeds": 0, "loss": 0, "unknown": true}
 	var inside := Supply.in_supply(game, tag, fin, Calendar.is_winter(season_turn))
 	var feeds := 0
 	var loss := 0
@@ -471,6 +480,8 @@ static func _supply_end(game: Game, tag: StringName, a: Army, fin: Vector2i, sea
 
 
 static func _supply_line(end: Dictionary) -> Array:
+	if end.has("unknown"):
+		return [SUPPLY_UNKNOWN_TEXT, TONE_MUTED]
 	if bool(end.in_supply):
 		return ["In supply.", TONE_GOOD]
 	var feeds := int(end.feeds)
@@ -574,6 +585,8 @@ static func _walk(game: Game, tag: StringName, a: Army, goal: Vector2i, route: P
 			break
 		# The stop was caused by an army the viewer does not see: walk on as if it were not there.
 		if _next_is_dear(game, steps, w.end, w.rem, left, winter, mapped):
+			if FogStep.is_fog(mapped, w.rem[0]):
+				out["status"] = FogStep.WHY  # as the walk with nothing unseen ends there (#487: the unseen changes no word)
 			break
 		cur = end_hex
 		rem = w.rem
@@ -687,7 +700,7 @@ static func _risks(game: Game, tag: StringName, a: Army, leg: Dictionary) -> Arr
 	if hexes.is_empty():
 		return out
 	if StringName(leg.why) == WHY_BATTLE and not leg.has("text"):
-		out.append({"kind": RISK_BATTLE, "text": "This opens a battle at %s." % Words.place(game, leg.end)})
+		out.append({"kind": RISK_BATTLE, "text": "This opens a battle at %s." % Words.place(game, leg.end, tag)})
 	var here := Occupation.controller_tag(game, a.hex)
 	var named: Array[StringName] = []
 	for h: Vector2i in hexes:
@@ -717,18 +730,18 @@ static func _leg_lines(game: Game, a: Army, leg: Dictionary, route: PackedInt32A
 	if not hexes.is_empty():
 		made.append([_walks_text(leg, why), TONE_PLAIN])
 	if leg.has("text"):
-		made.append(["Stops at %s: %s." % [Words.place(game, leg.end), str(leg.text)], TONE_WARN])
+		made.append(["Stops at %s: %s." % [Words.place(game, leg.end, a.tag), str(leg.text)], TONE_WARN])
 	match why:
 		WHY_WARNED:
 			made.append([BORDER_TEXT % Words.country_the(game, StringName(leg.border)), TONE_WARN])
 		WHY_POINTS:
 			made.append([_stop_text(game, a, leg, route), TONE_PLAIN])
 		WHY_ZOC:
-			made.append(["Stops beside an enemy at %s: its season is over." % Words.place(game, leg.end), TONE_WARN])
+			made.append(["Stops beside an enemy at %s: its season is over." % Words.place(game, leg.end, a.tag), TONE_WARN])
 		WHY_BLOCKED:
-			made.append(["Stops at %s: another country's army stands in the way." % Words.place(game, leg.end), TONE_WARN])
+			made.append(["Stops at %s: another country's army stands in the way." % Words.place(game, leg.end, a.tag), TONE_WARN])
 		WHY_ROOM:
-			made.append(["Stops at %s: no room for more of your companies further on." % Words.place(game, leg.end), TONE_WARN])
+			made.append(["Stops at %s: no room for more of your companies further on." % Words.place(game, leg.end, a.tag), TONE_WARN])
 		WHY_FOG:
 			var fog := _fog_hex(game, a, leg, route)
 			made.append(["Unmapped land at (%d, %d): the army spends its season finding the way." % [fog.x, fog.y], TONE_WARN])
@@ -760,7 +773,7 @@ static func _walks_text(leg: Dictionary, why: StringName) -> String:
 ## "Stops at Cerano (7, 9) this season; walks on at End turn, there in Autumn 1481." The arrival is the rest of the
 ## route walked from the next season on with full points (each season's leg walks at the End turn before it, R22a).
 static func _stop_text(game: Game, a: Army, leg: Dictionary, route: PackedInt32Array) -> String:
-	var head := "Stops at %s this season; walks on at End turn" % Words.place(game, leg.end)
+	var head := "Stops at %s this season; walks on at End turn" % Words.place(game, leg.end, a.tag)
 	var at := route.find(game.map.index_of(leg.end))
 	if at < 0:
 		return head + "."

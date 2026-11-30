@@ -392,9 +392,12 @@ func test_refusal_of_an_undiscovered_goal_names_no_owner() -> void:
 	assert_ne(goal, Movement.NO_HEX, "an undiscovered foreign land hex exists")
 	var a := ArmyFixture.army(_g, ArmyFixture.TAG, ArmyFixture.find_town(_g), 0, 1)
 	var res := Movement.march_check(_g, {"army": a.id, "tag": ArmyFixture.TAG, "goal": goal})
-	assert_false(bool(res.ok))
-	assert_string_contains(str(res.reason), "another country holds it")
+	assert_false(str(res.reason).contains("holds it"), "P: the check tells the undiscovered hex is held: %s" % res.reason)
 	assert_false(str(res.reason).contains(Movement.country_name(_g, owner)), "P: the undiscovered owner is not named")
+	_g.state.owner[_g.map.index_of(goal)] = 0
+	_g.view_cache.clear()
+	_g.version += 1
+	assert_eq(Movement.march_check(_g, {"army": a.id, "tag": ArmyFixture.TAG, "goal": goal}), res, "held or free, the same")
 
 
 func test_refusal_of_a_discovered_goal_names_its_owner() -> void:

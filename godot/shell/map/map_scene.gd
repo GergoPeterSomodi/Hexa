@@ -53,6 +53,7 @@ var last_rebuilt_border_chunks: Array[Vector2i] = []
 var _seasons := MapSeasons.new(self)
 var _line_queue: Array[Vector2i] = []
 var _border_queue: Array[Vector2i] = []
+var _border_fog := BorderFog.new()
 var _loading_map: MapData = null
 var _loading_state: MapState = null
 var _settings: Settings = null
@@ -327,7 +328,7 @@ func _border_step(budget_ms: float) -> void:
 	var until := SimClock.usec() + int(budget_ms * 1000.0)
 	while not _border_queue.is_empty():
 		var chunk: Vector2i = _border_queue.pop_front()
-		_view.set_chunk_borders(chunk, BorderLines.for_chunk(_loading_map, _loading_state.owner, chunk, _active_palette))
+		_view.set_chunk_borders(chunk, BorderLines.for_chunk(_loading_map, _loading_state.owner, chunk, _active_palette, _border_fog.known(Session.game)))
 		border_chunk_rebuilds += 1
 		last_rebuilt_border_chunks.append(chunk)
 		if SimClock.usec() >= until:
@@ -792,7 +793,7 @@ func _apply_zoom() -> void:
 func _process(delta: float) -> void:
 	_parchment.tick(SimClock.delta(delta))
 	_apply_zoom()
-	_overlay.sync_discovered(Session.game)  # R36: the deep fog follows the explored set (one compare while it holds)
+	_border_fog.sync(_overlay, Session.game, _border_queue)  # R36: the deep fog and the borders follow the discovery
 	if _seasons.tick():
 		return
 	if is_loading():

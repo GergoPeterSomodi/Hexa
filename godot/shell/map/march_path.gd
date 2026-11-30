@@ -64,6 +64,6 @@ static func preview(game: Game, tag: StringName, army_id: int, hex: Vector2i) ->
 	var lines: Array = [[text, MovePreview.TONE_PLAIN]]
 	lines.append_array(out["lines"] as Array)
 	out["lines"] = lines
-	out["title"] = Words.place(game, hex)
+	out["title"] = Words.place(game, hex, tag)
 	out["odds"] = {"kind": OddsView.KIND_NONE}  # the move card, not the odds card of the point before
 	return out

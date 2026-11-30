@@ -215,7 +215,7 @@ static func _action_text(game: Game, action: String, args: Dictionary) -> String
 	match action:
 		"march":
 			var goal := _hex_arg(args.get("goal", null))
-			return "Ordered to march: %s %s." % [name, Words.at(game, goal, "to")]
+			return "Ordered to march: %s %s." % [name, Words.at(game, goal, "to", game.player)]
 		"continue_march":
 			return "Ordered to march on: %s." % name
 		"halt":

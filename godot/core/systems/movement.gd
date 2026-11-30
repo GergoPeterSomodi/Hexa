@@ -358,7 +358,7 @@ static func _components(game: Game, tag: StringName) -> PackedInt32Array:
 static func plan(game: Game, army: Army, goal: Vector2i) -> Dictionary:
 	var mp := mp_of(game, army)
 	var key: Array = [army.id, army.hex, goal, mp, rules_turn(game), army.tag, _hostile_revision, war_key(game),
-		hash(game.state.occupier), hash(game.state.garrison)]
+		hash(game.state.occupier), hash(game.state.garrison), game.sight.revision()]
 	var table: Dictionary = game.view_cache.pinned(&"plans", game.version, func() -> Dictionary: return {}) as Dictionary
 	if table.has(key):
 		return table[key] as Dictionary
@@ -378,9 +378,10 @@ static func replan(game: Game, tag: StringName, from_hex: Vector2i, goal: Vector
 	var i_from := m.index_of(from_hex)
 	if i_from < 0 or m.index_of(goal) < 0 or mp <= 0:
 		return _refused("unreachable")
-	var steps := StepCosts.of(m, game.defs)
-	var mask := open_mask(game, tag)
-	var comps := _components(game, tag)
+	var seen := MarchKnow.of(game, tag, open_mask(game, tag))  # #487: planned on what the country has discovered
+	var steps := seen.steps
+	var mask := seen.mask
+	var comps := _components(game, tag) if seen.whole else PackedInt32Array()
 	var i_goal := m.index_of(goal)
 	var open_goal := i_goal >= 0 and mask[i_goal] == 0 and open_to(game, tag, goal)
 	if mask[i_from] == 0 or open_goal:
@@ -391,13 +392,13 @@ static func replan(game: Game, tag: StringName, from_hex: Vector2i, goal: Vector
 		mask[i_from] = 1
 		if open_goal:
 			mask[i_goal] = 1
-		comps = PathSearch.components(m, steps, mask)
+		comps = PathSearch.components(m, steps, mask) if seen.whole else PackedInt32Array()
 	var wade := game.defs.wade_plan_cost
-	var max_cost := game.defs.march_seasons_max * mp
+	var max_cost := game.defs.march_seasons_max * (mp if seen.whole else maxi(mp, wade))  # fogged: walk_plan refuses by seasons
 	if not winter_now(game):
-		return _from_route(PathSearch.route(m, steps, mask, from_hex, goal, false, max_cost, wade, comps), "")
-	var rw := PathSearch.route(m, steps, mask, from_hex, goal, true, max_cost, wade, comps)
-	var rs := PathSearch.route(m, steps, mask, from_hex, goal, false, max_cost, wade, comps)
+		return _from_route(PathSearch.route(m, steps, mask, from_hex, goal, false, max_cost, wade, comps, seen.whole), "")
+	var rw := PathSearch.route(m, steps, mask, from_hex, goal, true, max_cost, wade, comps, seen.whole)
+	var rs := PathSearch.route(m, steps, mask, from_hex, goal, false, max_cost, wade, comps, seen.whole)
 	if not rs.ok:
 		return _from_route(rw, "")
 	var closed := _closed_on(m, steps, i_from, rs.hexes)
@@ -489,7 +490,7 @@ static func walk_plan(game: Game, army: Army, route: PackedInt32Array, from_turn
 	var stops: Array = []
 	if route.is_empty():
 		return {"stops": stops, "arrives_turn": from_turn, "seasons": 0}
-	var steps := StepCosts.of(game.map, game.defs)
+	var steps := MarchKnow.steps(game, army.tag)
 	var mp := mp_of(game, army)
 	var cur := game.map.index_of(army.hex)
 	var idx := 0
@@ -514,7 +515,8 @@ static func walk_plan(game: Game, army: Army, route: PackedInt32Array, from_turn
 
 ## The whole-map cost to `goal` from every open hex in this season's rules (PathSearch.cost_field; M8's march).
 static func cost_field(game: Game, tag: StringName, goal: Vector2i) -> PackedInt32Array:
-	return PathSearch.cost_field(game.map, StepCosts.of(game.map, game.defs), open_mask(game, tag), goal, winter_now(game))
+	var seen := MarchKnow.of(game, tag, open_mask(game, tag))
+	return PathSearch.cost_field(game.map, seen.steps, seen.mask, goal, winter_now(game))
 
 
 # --- orders ----------------------------------------------------------------------------------------------------------
@@ -623,14 +625,12 @@ static func goal_verdict(game: Game, army: Army, tag: StringName, goal: Vector2i
 		stand_check: bool = true) -> Dictionary:
 	if game.map.index_of(goal) < 0:
 		return _verdict("that is off the map")
-	if not game.map.is_land(goal):
+	if not game.map.is_land(goal) and _discovered(game, tag, goal):  # #487: an undiscovered goal is not refused for its ground
 		return _verdict("armies cannot walk on water")
 	if goal == army.hex:
 		return _verdict("the army stands there already")
-	if not open_to(game, tag, goal):
-		if _discovered(game, tag, goal):
-			return _verdict("not your land: the %s holds it, and your armies cross no border in peace" % country_name(game, Territory.owner_tag(game, goal)))
-		return _verdict("not your land: another country holds it, and your armies cross no border in peace")  # R32: not named
+	if not open_to(game, tag, goal) and _discovered(game, tag, goal):  # nor for its owner: the walk finds out
+		return _verdict("not your land: the %s holds it, and your armies cross no border in peace" % country_name(game, Territory.owner_tag(game, goal)))
 	# R57: the goal's armies are read only where the country sees them (FogVerdict); the walk meets the others (R24, R28).
 	var stand := FogVerdict.stand(game, army, tag, goal, _adding(game, army, goal), _leaving(game, army, goal)) if stand_check else ""
 	if stand != "":
@@ -681,10 +681,10 @@ static func _storm_verdict(game: Game, args: Dictionary) -> Dictionary:
 	var g: Vector2i = goal
 	if game.map.index_of(g) < 0:
 		return _verdict("that is off the map")
-	if not game.map.is_land(g):
-		return _verdict("armies cannot walk on water")
 	if not _storm_in_view(game, army.tag, g):
 		return _verdict(UNSEEN_TEXT)  # one sentence for every place the country cannot see: no walls, no war, no hint (4.15)
+	if not game.map.is_land(g):
+		return _verdict("armies cannot walk on water")
 	var warned := FairWarning.refusal(game, army.tag, g)  # R73
 	if warned != "":
 		return _verdict(warned)

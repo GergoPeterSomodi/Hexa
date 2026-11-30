@@ -30,10 +30,11 @@ var _filled_flags := PackedByteArray()
 var _filled := 0
 
 
-func _init(p_map: MapData, p_defs: GameDefs) -> void:
+## `make_table` false: a subclass that answers from another table (MarchKnow.Steps) allocates none of its own.
+func _init(p_map: MapData, p_defs: GameDefs, make_table: bool = true) -> void:
 	map = p_map
 	defs = p_defs
-	var n := map.hex_count()
+	var n := map.hex_count() if make_table else 0
 	_table.resize(n * SLOTS)
 	_table.fill(0)
 	_filled_flags.resize(n)

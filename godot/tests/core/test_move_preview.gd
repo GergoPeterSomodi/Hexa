@@ -61,17 +61,18 @@ func test_reach_of_a_foreign_army_is_empty_for_the_player() -> void:
 	assert_true((MovePreview.reach(_g, &"", foreign.id).next as PackedInt32Array).is_empty(), "no viewer, no reach")
 
 
-func test_refusal_of_an_undiscovered_owner_does_not_name_it() -> void:
+func test_an_undiscovered_hex_is_not_refused_for_its_owner() -> void:
 	FogFixture.thin(_g, ArmyFixture.TAG, 1)
 	var a := ArmyFixture.army(_g, ArmyFixture.TAG, _gen_hex(), 0, 1)
 	var goal := _undiscovered_land()
 	assert_ne(goal, ArmyFixture.NO_HEX, "the thin map has a foreign land hex Genoa has not discovered")
 	var p := MovePreview.to(_g, ArmyFixture.TAG, a.id, goal)
-	var owner := Territory.owner_tag(_g, goal)
-	assert_eq(p.lines[0][0], "not your land: another country holds it, and your armies cross no border in peace",
-		"P: the owner is not named")
-	assert_false(str(p.lines[0][0]).contains(str(owner)), "the owner's tag and name stay out of it")
-	assert_false(str(p.verdict.reason).contains("the the"), "no doubled article")
+	var words := str(p.verdict.reason) + str(p.lines)
+	assert_false(words.contains("not your land") or words.contains("holds it"), "P: the preview tells it is held: %s" % words)
+	_g.state.owner[_g.map.index_of(goal)] = 0
+	_g.view_cache.clear()
+	_g.version += 1
+	assert_eq(str(MovePreview.to(_g, ArmyFixture.TAG, a.id, goal)), str(p), "held or free, the same preview")
 
 
 func test_refusal_of_a_known_explored_owner_names_it_once() -> void:
@@ -515,6 +516,8 @@ func _thin() -> Game:
 	for a: Army in g.armies.duplicate():
 		if a.tag == MovesFixture.MILAN:
 			Armies.remove(g, a)
+	# (10, 7), which Savoy knows, is a neutral's land: the way east runs over the unmapped (10, 6) (a route prefers known land).
+	g.state.owner[g.map.index_of(Vector2i(10, 7))] = Countries.by_tag(g, &"VEN").id
 	Sight.refresh(g)
 	return g
 

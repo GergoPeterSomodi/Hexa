@@ -55,8 +55,6 @@ var _army := -1
 var _cursor := NO_HEX
 var _hover := NO_HEX
 var _reach: Dictionary = {REACH_LAYER: [], REACH_NEXT_LAYER: [], REACH_AHEAD_LAYER: []}
-## MapModes.discovered_key of the hexes the reach was kept to when it was filled; [] when it was filled whole (the tiles).
-var _reach_fog: Array = []
 var _zoom := 1.0
 var _colour_blind := false
 var _dirty := false
@@ -214,14 +212,6 @@ func route_marks() -> PathMarks:
 
 func stored_marks() -> PathMarks:
 	return _stored
-
-
-## Fills the reach again when what it is kept to moved: the drawn map came or went, or, while it shows, the viewer or
-## what the viewer has discovered changed. The scene calls it each time it decides what shows (MapSceneParchment); a
-## discovery that moves with no view change also comes through sync().
-func follow_drawn_map() -> void:
-	if _army >= 0 and _reach_fog_now() != _reach_fog:
-		_fill_reach()
 
 
 ## How many hexes the reach layer `layer` (one of the three REACH_*) holds for the selected army.
@@ -683,9 +673,8 @@ func _with_beyond(preview: Dictionary, from: Vector2i) -> Dictionary:
 func _fill_reach() -> void:
 	_clear_reach()
 	var reach := MovePreview.reach(Session.game, Session.player_tag(), _army)
-	_reach_fog = _reach_fog_now()
-	var season := _on_known(reach["season"] as PackedInt32Array)
-	var next := _on_known(reach["next"] as PackedInt32Array)
+	var season := reach["season"] as PackedInt32Array
+	var next := reach["next"] as PackedInt32Array
 	_paint(REACH_LAYER, season)
 	_paint(REACH_NEXT_LAYER, next)
 	var ahead := PackedInt32Array()
@@ -693,27 +682,6 @@ func _fill_reach() -> void:
 		if not season.has(i):
 			ahead.append(i)
 	_paint(REACH_AHEAD_LAYER, ahead)
-
-
-## What the reach is to be kept to now: while the drawn map shows, the viewer's discovered hexes (by their key); else [].
-func _reach_fog_now() -> Array:
-	var game := Session.game
-	if game == null or game.map == null or not _scene.parchment().visible:
-		return []
-	return MapModes.discovered_key(game, Session.player_tag())
-
-
-## `indices` as the reach may show them: on the drawn map none on a hex the viewer has not discovered (its unexplored paper
-## would show the coast of unknown land, map-overview-build-spec.md R12, R15); on the tiles all of them.
-func _on_known(indices: PackedInt32Array) -> PackedInt32Array:
-	if _reach_fog.is_empty():
-		return indices
-	var seen := MapModes.discovered_bytes(Session.game, Session.player_tag())
-	var out := PackedInt32Array()
-	for i: int in indices:
-		if seen[i] == 1:
-			out.append(i)
-	return out
 
 
 func _paint(layer: String, indices: PackedInt32Array) -> void:

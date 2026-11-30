@@ -16,6 +16,7 @@ const INNER := Vector2i(8, 7)
 const FRONT := Vector2i(9, 7)
 const FOG_1 := Vector2i(10, 6)
 const DEEP := Vector2i(11, 6)
+const KNOWN_WAY := Vector2i(10, 7)
 ## Row 4 runs east into Milan's hills: (8, 4) is explored, (9, 4) to (13, 4) are not (the pace case).
 const ROW4_FRONT := Vector2i(8, 4)
 ## Far east, past Milan into Austria's land (at war with Savoy for the pace case only), for a march of more than four seasons.
@@ -37,9 +38,17 @@ func _thin(defs: GameDefs = null) -> Game:
 	for a: Army in g.armies.duplicate():
 		if a.tag == MLO:
 			Armies.remove(g, a)
+	_shut_the_known_way(g)
 	Sight.refresh(g)
 	g.turn = PACE_TURNS[0]
 	return g
+
+
+## (10, 7), which Savoy knows, is a neutral's land: the way east runs over the unmapped (10, 6). A route prefers known land
+## (issue 487: an unmapped step is priced as a whole season).
+func _shut_the_known_way(g: Game) -> void:
+	g.state.owner[g.map.index_of(KNOWN_WAY)] = Countries.by_tag(g, &"VEN").id
+	g.view_cache.clear()
 
 
 func _scene_holds(g: Game) -> void:
@@ -128,7 +137,12 @@ func _pace(kind: int) -> Array[int]:
 	var g := _thin()
 	WarFixture.at_war(g, SAV, AUSTRIA)
 	var a := ArmyFixture.army(g, SAV, ROW4_FRONT, kind, 1, 0)
-	assert_true(MovesFixture.standing(g, a, FAR_EAST), "a march of more than four seasons")
+	# the way a country that knew the land would take (the pace is the walk's: Savoy's own plan cannot see the ground, #487)
+	var mapped := MovesFixture.duel()
+	WarFixture.at_war(mapped, SAV, AUSTRIA)
+	var route := Movement.plan(mapped, ArmyFixture.army(mapped, SAV, ROW4_FRONT, kind, 1, 0), FAR_EAST).hexes as PackedInt32Array
+	assert_gt(route.size(), 4, "a march of more than four seasons")
+	Armies.set_order(g, a, Army.ORDER_MARCH, FAR_EAST, route)
 	var out: Array[int] = []
 	for t: int in PACE_TURNS:
 		g.turn = t
@@ -184,9 +198,9 @@ func test_an_undiscovered_goal_is_accepted_and_a_refusal_names_nothing_undiscove
 	var venice := Vector2i(13, 5)
 	assert_eq(Territory.owner_tag(_g, venice), &"VEN")
 	assert_false(Sight.explored(_g, SAV, venice) or Sight.sees(_g, SAV, venice), "an undiscovered hex of a country at peace")
-	var no := _g.check("march", {"army": a.id, "goal": venice, "tag": SAV})
-	assert_false(bool(no.ok))
-	assert_eq(str(no.reason).find(Movement.country_name(_g, &"VEN")), -1, "the owner of an undiscovered hex is not named")
+	var also := _g.check("march", {"army": a.id, "goal": venice, "tag": SAV})
+	assert_true(bool(also.ok), "P: an undiscovered hex refused for its owner (issue 487): %s" % str(also.reason))
+	assert_eq(str(also.reason), "", "and nothing of it is told")
 
 
 # --- R39: north Italy --------------------------------------------------------------------------------------------------------------

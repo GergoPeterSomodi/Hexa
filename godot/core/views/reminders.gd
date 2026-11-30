@@ -319,11 +319,12 @@ static func army_hungry(game: Game, tag: StringName) -> Array[Dictionary]:
 static func season_end(game: Game, a: Army) -> Vector2i:
 	if a.order != Army.ORDER_MARCH or a.route.is_empty():
 		return a.hex
-	var stops: Array = Movement.walk_plan(game, a, a.route, game.turn).get("stops", [])
+	var route: PackedInt32Array = MarchVia.shown(game, a).route  # #487: never over a step now known to be shut
+	var stops: Array = Movement.walk_plan(game, a, route, game.turn).get("stops", []) if not route.is_empty() else []
 	if stops.is_empty():
 		return a.hex
 	var now := int((stops[0] as Dictionary)["index"])
-	return game.map.hex_of(int(a.route[now - 1])) if now > 0 else a.hex
+	return game.map.hex_of(int(route[now - 1])) if now > 0 else a.hex
 
 
 static func _out_of_supply_line(game: Game, tag: StringName, hungry: Array[Army]) -> Dictionary:
@@ -414,29 +415,35 @@ static func no_raising(game: Game, tag: StringName) -> Dictionary:
 
 
 ## {} when it does not apply: it is Autumn and a march of `tag` stops this season short of its goal and will wait in Winter at a
-## pass that winter closes (its walk does not move in the winter season, and the next step crosses a pass; severity 1): "Winter
-## closes the Little St Bernard: the Army of Turin waits for spring at (3, 7) near Hospice Little St Bernard unless it crosses this
-## season." The walk is Movement.walk_plan of the stored route (4.13 (c)). The action selects the army.
+## pass that winter closes (its walk does not move in the winter season, and the next step is a pass closed then; severity 1):
+## "Winter closes the Little St Bernard: the Army of Turin waits for spring at (3, 7) near Hospice Little St Bernard unless it
+## crosses this season." The walk is Movement.walk_plan of the march's route (4.13 (c); MarchVia.shown: planned again for the
+## picture once a step is known to be shut). The action selects the army.
 static func winter_passes(game: Game, tag: StringName) -> Dictionary:
 	if game == null or game.state == null or Calendar.season_of(game.turn) != Calendar.AUTUMN or not Calendar.is_winter(game.turn + 1):
 		return {}
 	for a: Army in Armies.of_country(game, tag):
 		if a.order != Army.ORDER_MARCH or a.route.is_empty():
 			continue
-		var stops: Array = Movement.walk_plan(game, a, a.route, game.turn).get("stops", [])
+		var shown := MarchVia.shown(game, a)
+		var route: PackedInt32Array = shown.route
+		if not bool(shown.ok):
+			continue  # no way known: no pass to cross
+		var stops: Array = Movement.walk_plan(game, a, route, game.turn).get("stops", [])
 		if stops.size() < 2:
 			continue
 		var now := int((stops[0] as Dictionary)["index"])
-		if int((stops[1] as Dictionary)["index"]) != now or now >= a.route.size():
+		if int((stops[1] as Dictionary)["index"]) != now or now >= route.size():
 			continue  # the walk goes on in winter: nothing waits
-		var at := game.map.index_of(a.hex) if now == 0 else int(a.route[now - 1])
-		var pass_name := Movement.pass_name(game.map, at, int(a.route[now]))
-		if pass_name.is_empty():
-			continue  # held by the snow, not by a pass
+		var at := game.map.index_of(a.hex) if now == 0 else int(route[now - 1])
+		var d := Movement.direction(game.map, at, int(route[now]))
+		if d < 0 or MarchKnow.steps(game, tag).cost(at, d, true) != StepCosts.CLOSED:
+			continue  # held by something else than a pass winter closes
+		var pass_name := Movement.pass_name(game.map, at, int(route[now]))
 		return {
 			"kind": &"winter_passes", "severity": 1, "hint": "", "hex": game.map.hex_of(at),
-			"text": "Winter closes the %s: the %s waits for spring %s unless it crosses this season." % [
-				pass_name, a.name, Words.at(game, game.map.hex_of(at))],
+			"text": "Winter closes %s: the %s waits for spring %s unless it crosses this season." % [
+				pass_name if pass_name == "a pass" else "the " + pass_name, a.name, Words.at(game, game.map.hex_of(at))],
 			"action": [&"select_army", a.id], "action_label": "Show the army",
 		}
 	return {}

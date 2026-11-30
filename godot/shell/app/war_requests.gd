@@ -187,7 +187,7 @@ func show_castle_area(hex: Vector2i) -> void:
 	var game := Session.game
 	if _scene == null or game == null:
 		return
-	var castle := AreaLines.held_by(game, hex)["fortress"] as Vector2i
+	var castle := AreaLines.held_by(game, hex, Session.player_tag())["fortress"] as Vector2i
 	if castle == Army.NO_HEX:
 		castle = hex
 	_scene.select_hex(castle)

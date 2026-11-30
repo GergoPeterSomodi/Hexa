@@ -95,7 +95,7 @@ static func plan_from(game: Game, army: Army, from: Vector2i, goal: Vector2i) ->
 	if Movement.has_hostility():
 		return Movement.replan(game, army.tag, from, goal, mp)
 	var key: Array = [army.id, from, goal, mp, Movement.rules_turn(game), army.tag, Movement.war_key(game), hash(game.state.occupier),
-		hash(game.state.garrison)]
+		hash(game.state.garrison), game.sight.revision()]
 	var table: Dictionary = game.view_cache.pinned(&"via_plans", game.version, func() -> Dictionary: return {}) as Dictionary
 	if table.has(key):
 		return table[key] as Dictionary
@@ -170,6 +170,35 @@ static func ahead(via: PackedInt32Array, rem: PackedInt32Array) -> PackedInt32Ar
 		if k >= 0 and rem[i] == via[k]:
 			k -= 1
 	return via.slice(k + 1)
+
+
+## The route of `army`'s march as its picture and its estimate show it (issue 487): {route, ok}. The stored route, unless a step
+## of it is now known to be shut (unmapped land that proved water, a ridge or closed land): then the route planned again through
+## the stops left, from where the army stands. Nothing is written: the army itself plans again only when it gets there (R18). No
+## way left: ok false and the stored steps before the shut one. A country that knows the whole map reads the stored route. Cached
+## in the view cache.
+static func shown(game: Game, army: Army) -> Dictionary:
+	if army.route.is_empty() or MarchKnow.known(game, army.tag).is_empty():
+		return {"route": army.route, "ok": true}
+	var key: Array = [&"shown_route", game.version, game.sight.revision(), army.id, army.tag, army.hex, hash(army.route)]
+	return game.view_cache.get_or_make(key, func() -> Dictionary: return _make_shown(game, army)) as Dictionary
+
+
+static func _make_shown(game: Game, army: Army) -> Dictionary:
+	var steps := MarchKnow.steps(game, army.tag)
+	var bits := MarchKnow.known(game, army.tag)
+	var prev := game.map.index_of(army.hex)
+	for k: int in army.route.size():
+		var nxt := army.route[k]
+		var d := Movement.direction(game.map, prev, nxt)
+		var wall := d >= 0 and steps.cost(prev, d, false) == StepCosts.BLOCKED
+		if wall or (MarchKnow.knows(bits, nxt) and not Movement.open_step(game, army.tag, game.map.hex_of(nxt), army.goal)):
+			var res := route_through(game, army.tag, army.hex, army.via, army.goal, Movement.mp_of(game, army))
+			if bool(res.ok):
+				return {"route": res.hexes, "ok": true}
+			return {"route": army.route.slice(0, k), "ok": false}
+		prev = nxt
+	return {"route": army.route, "ok": true}
 
 
 ## `army` itself when its stops are `via`, else a copy of it holding `via` (the preview's march with other stops than the kept

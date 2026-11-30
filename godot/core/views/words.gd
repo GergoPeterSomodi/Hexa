@@ -65,10 +65,10 @@ static func orders_progress(done: int, total: int) -> String:
 
 
 ## "Savona (6, 13)" for the hex of a named place; "near Savona (7, 12)" for a hex within 2 hexes of one (the nearest,
-## ties by place order); "(7, 12)" otherwise.
-static func place(game: Game, hex: Vector2i) -> String:
+## ties by place order); "(7, 12)" otherwise. A `viewer` reads no name of a hex or a place it has not discovered.
+static func place(game: Game, hex: Vector2i, viewer: StringName = &"") -> String:
 	var coords := "(%d, %d)" % [hex.x, hex.y]
-	var found := _pick(game, hex)
+	var found := _pick(game, hex, viewer)
 	if found.is_empty():
 		return coords
 	return "%s %s" % [found[0], coords] if int(found[1]) == 0 else "near %s %s" % [found[0], coords]
@@ -76,14 +76,25 @@ static func place(game: Game, hex: Vector2i) -> String:
 
 ## "at Susa (4, 9)" on a named hex, "to (3, 8) near Hospice Mont Cenis" beside one (the coordinates first), "at (3, 8)"
 ## with none; `word` is "at", "to" or another preposition.
-static func at(game: Game, hex: Vector2i, word: String = "at") -> String:
+static func at(game: Game, hex: Vector2i, word: String = "at", viewer: StringName = &"") -> String:
 	var coords := "(%d, %d)" % [hex.x, hex.y]
-	var found := _pick(game, hex)
+	var found := _pick(game, hex, viewer)
 	if found.is_empty():
 		return "%s %s" % [word, coords]
 	if int(found[1]) == 0:
 		return "%s %s %s" % [word, found[0], coords]
 	return "%s %s near %s" % [word, coords, found[0]]
+
+
+## `at` as `viewer` may be told it (a line about another country, or about land that changed hands, #504): `at` read for
+## that viewer, so no name of a hex or a place it has not discovered. The viewer "" reads all.
+static func at_known(game: Game, viewer: StringName, hex: Vector2i, word: String = "at") -> String:
+	return at(game, hex, word, viewer)
+
+
+## `place` as `viewer` may be told it, as at_known.
+static func place_known(game: Game, viewer: StringName, hex: Vector2i) -> String:
+	return place(game, hex, viewer)
 
 
 ## "1,000 men".
@@ -124,33 +135,11 @@ static func _article(word: String) -> String:
 	return "An" if "AEIOUaeiou".contains(word.left(1)) else "A"
 
 
-## `at` as `viewer` may be told it (a line about another country, or about land that changed hands, #504): the place's
-## name only when `may_name`; else the coordinates alone, as `at` gives where no place is near.
-static func at_known(game: Game, viewer: StringName, hex: Vector2i, word: String = "at") -> String:
-	if not may_name(game, viewer, hex):
-		return "%s (%d, %d)" % [word, hex.x, hex.y]
-	return at(game, hex, word)
-
-
-## `place` as `viewer` may be told it: the coordinates alone unless `may_name`.
-static func place_known(game: Game, viewer: StringName, hex: Vector2i) -> String:
-	if not may_name(game, viewer, hex):
-		return "(%d, %d)" % [hex.x, hex.y]
-	return place(game, hex)
-
-
-## True when a place may be named for `hex` to `viewer`: one is near, and the viewer has discovered the hex and the named
-## place's own hex (the map shows no name on an undiscovered hex).
-static func may_name(game: Game, viewer: StringName, hex: Vector2i) -> bool:
-	var found := _pick(game, hex)
-	return not found.is_empty() and Knowledge.discovered(game, viewer, hex) \
-			and Knowledge.discovered(game, viewer, found[2] as Vector2i)
-
-
-## The nearest named place within NEAR hexes of `hex` as [name, distance, its hex] (distance 0 on the hex itself), [] when
-## none. The nearest wins; ties go to the place order (the first of two on one hex).
-static func _pick(game: Game, hex: Vector2i) -> Array:
-	if game == null or game.map == null:
+## The nearest named place within NEAR hexes of `hex` as [name, distance, its hex] (distance 0 on the hex itself), [] when none.
+## The nearest wins; ties go to the place order (the first of two on one hex). For a `viewer`: nothing for a hex it has not
+## discovered, and no place on such a hex.
+static func _pick(game: Game, hex: Vector2i, viewer: StringName = &"") -> Array:
+	if game == null or game.map == null or (viewer != &"" and not Knowledge.discovered(game, viewer, hex)):
 		return []
 	var names := _place_names(game)
 	var seen: Dictionary = {hex: true}
@@ -161,7 +150,7 @@ static func _pick(game: Game, hex: Vector2i) -> Array:
 		var best_hex := hex
 		for at: Vector2i in ring:
 			var held: Variant = names.get(at)
-			if held != null and int((held as Array)[1]) < best_order:
+			if held != null and int((held as Array)[1]) < best_order and (viewer == &"" or Knowledge.discovered(game, viewer, at)):
 				best_order = int((held as Array)[1])
 				best_name = str((held as Array)[0])
 				best_hex = at

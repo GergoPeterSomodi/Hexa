@@ -32,8 +32,11 @@ static func hex_corners(hex: Vector2i) -> PackedVector2Array:
 
 
 ## Border ink lines and inner country bands for one chunk (EdgeLines.CHUNK cells a side).
-## Only visits each hex's three owned edges (E, NE, NW) so no edge is emitted twice across chunk seams.
-static func for_chunk(map: MapData, owner: PackedByteArray, chunk: Vector2i, palette: PackedColorArray) -> Array[Dictionary]:
+## Only visits each hex's three owned edges (E, NE, NW) so no edge is emitted twice across chunk seams. `seen` (one byte a
+## hex, MapModes.discovered_bytes; empty: all) leaves out every edge with an undiscovered hex on either side (issue 483): a
+## border over the unknown would tell who holds it.
+static func for_chunk(map: MapData, owner: PackedByteArray, chunk: Vector2i, palette: PackedColorArray,
+		seen: PackedByteArray = PackedByteArray()) -> Array[Dictionary]:
 	if map == null or owner.size() != map.hex_count():
 		return []
 	var x0 := maxi(chunk.x * EdgeLines.CHUNK, 0)
@@ -79,6 +82,8 @@ static func for_chunk(map: MapData, owner: PackedByteArray, chunk: Vector2i, pal
 					continue
 				var own_b := int(owner[other_idx])
 				if own_a == own_b:
+					continue
+				if seen.size() == owner.size() and (seen[idx] == 0 or seen[other_idx] == 0):
 					continue
 				if not have_a:
 					centre_a = Vector2(cell_w * (float(col) + shift), cy_a)

@@ -53,8 +53,8 @@ static func path_line(game: Game, via: Array[Vector2i], hex: Vector2i) -> String
 		return ""
 	var places := PackedStringArray()
 	for point: Vector2i in via:
-		places.append(Words.place(game, point))
-	places.append(Words.place(game, hex))
+		places.append(Words.place(game, point, game.player))
+	places.append(Words.place(game, hex, game.player))
 	return PATH_LINE % PATH_JOIN.join(places)
 
 
@@ -93,7 +93,7 @@ static func storm_risks(game: Game, tag: StringName, army_id: int, hex: Vector2i
 		return out
 	var leg := MovePreview.leg_of(game, tag, army_id, hex)
 	if army.hex == hex or (not (leg["hexes"] as Array).is_empty() and leg["end"] == hex):
-		out.append({"kind": MovePreview.RISK_BATTLE, "text": BATTLE_RISK % Words.place(game, hex)})
+		out.append({"kind": MovePreview.RISK_BATTLE, "text": BATTLE_RISK % Words.place(game, hex, tag)})
 	for risk: Dictionary in march_risks(game, tag, army_id, hex):
 		if StringName(risk["kind"]) != MovePreview.RISK_BATTLE:
 			out.append(risk)
@@ -120,7 +120,7 @@ static func words(game: Game, tag: StringName, army_id: int, army_name: String, 
 		return out
 	var battle := str(BattleView.of(game, tag, record).get("name", ""))
 	var tail := "the " + battle if battle != "" else "a battle"
-	return {"text": LOST_WORDS % [army_name, Words.place(game, walk["to"] as Vector2i), tail],
+	return {"text": LOST_WORDS % [army_name, Words.place(game, walk["to"] as Vector2i, tag), tail],
 		"tone": MovePreview.TONE_WARN}
 
 
@@ -132,4 +132,4 @@ static func storm_words(game: Game, tag: StringName, army_id: int, army_name: St
 	if stopped != WalkNow.NO_POINTS:
 		return words(game, tag, army_id, army_name, walk)
 	var tail := ": %s" % odds_word if odds_word != "" else ""
-	return {"text": STORM_WORDS % [army_name, Words.place(game, hex), tail], "tone": MovePreview.TONE_PLAIN}
+	return {"text": STORM_WORDS % [army_name, Words.place(game, hex, tag), tail], "tone": MovePreview.TONE_PLAIN}

@@ -176,14 +176,15 @@ func test_others_work_on_a_named_town_names_it() -> void:
 	assert_eq(_others_work_text(other, SAVONA), "%s finished a vineyard at (7, 12) near Savona." % who)
 
 
-## No new fact (#504): on an undiscovered hex (its own town unknown, or a known town near it), and beside a town the
-## viewer has not discovered, only the coordinates.
+## No new fact (#504): on an undiscovered hex (its own town unknown, or a known town near it) only the coordinates; beside
+## a town the viewer has not discovered, never that town's name (a discovered town may stand for it).
 func test_others_work_tells_no_name_the_viewer_has_not_discovered() -> void:
 	FogFixture.thin(_g, &"GEN", 0)
 	var other := _known()
 	var who := LogLines.short_name(_g, other)
 	var unseen_town := Vector2i(-1, -1)
 	var beside := Vector2i(-1, -1)  # a discovered hex whose nearest named place is undiscovered
+	var hidden := ""  # that place's name
 	for place: Dictionary in _g.map.places:
 		var at: Vector2i = place.get("hex", Vector2i(-1, -1))
 		if Improve.entry_name(_g, place) == "" or Knowledge.discovered(_g, &"GEN", at):
@@ -195,6 +196,7 @@ func test_others_work_tells_no_name_the_viewer_has_not_discovered() -> void:
 			if beside.x < 0 and _g.map.is_land(n) and Knowledge.discovered(_g, &"GEN", n) \
 					and Words.at(_g, n).ends_with(" near " + Improve.entry_name(_g, place)):
 				beside = n
+				hidden = Improve.entry_name(_g, place)
 	var unseen_beside := Vector2i(-1, -1)  # an undiscovered hex whose nearest named place is discovered
 	for i: int in _g.map.hex_count():
 		var hex := _g.map.hex_of(i)
@@ -209,7 +211,9 @@ func test_others_work_tells_no_name_the_viewer_has_not_discovered() -> void:
 	assert_ne(beside, Vector2i(-1, -1), "a discovered hex beside such a town")
 	assert_eq(_others_work_text(other, unseen_town), "%s finished a vineyard at (%d, %d)." % [who, unseen_town.x,
 		unseen_town.y])
-	assert_eq(_others_work_text(other, beside), "%s finished a vineyard at (%d, %d)." % [who, beside.x, beside.y])
+	var told := _others_work_text(other, beside)
+	assert_string_contains(told, "(%d, %d)" % [beside.x, beside.y])
+	assert_false(told.contains(hidden), "the undiscovered town %s is named: %s" % [hidden, told])
 	assert_eq(_others_work_text(other, unseen_beside), "%s finished a vineyard at (%d, %d)." % [who, unseen_beside.x,
 		unseen_beside.y])
 

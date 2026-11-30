@@ -175,10 +175,11 @@ static func storm_garrison(game: Game, hex: Vector2i, tag: StringName) -> int:
 # --- castle areas (4.3) -------------------------------------------------------------------------------------------
 
 
-## The fortress whose area holds a hex (the hex itself for a fortress), or Army.NO_HEX.
-static func area_of(game: Game, hex: Vector2i) -> Vector2i:
+## The fortress whose area holds a hex (the hex itself for a fortress), or Army.NO_HEX. `built` (build_areas' dictionary,
+## empty: the war cache's) is read when given: the areas as a viewer knows them (AreaLines.areas_of).
+static func area_of(game: Game, hex: Vector2i, built: Dictionary = {}) -> Vector2i:
 	var i := _index(game, hex)
-	var areas := game.war_cache.area_index(game)
+	var areas: PackedInt32Array = built["area"] if not built.is_empty() else game.war_cache.area_index(game)
 	if i < 0 or i >= areas.size() or areas[i] < 0:
 		return Army.NO_HEX
 	return game.map.hex_of(areas[i])
@@ -186,14 +187,15 @@ static func area_of(game: Game, hex: Vector2i) -> Vector2i:
 
 ## What a hex is in its castle area (4.3): &"castle" a fortress; &"open" no area, or occupied; &"held" its owner holds
 ## it and its fortress stands; &"fallen" its owner holds it and its fortress is occupied. `standing` (the byte array of
-## standing(), by hex index) is read when given, else the fortress's occupier is read now.
-static func area_state(game: Game, hex: Vector2i, standing_bytes: PackedByteArray = PackedByteArray()) -> StringName:
+## standing(), by hex index) is read when given, else the fortress's occupier is read now; `built` as area_of reads it.
+static func area_state(game: Game, hex: Vector2i, standing_bytes: PackedByteArray = PackedByteArray(),
+		built: Dictionary = {}) -> StringName:
 	var i := _index(game, hex)
 	if i < 0 or game.map.land[i] == 0:
 		return &"open"
 	if fortress_level(game, hex) > 0:
 		return &"castle"
-	var fortress := area_of(game, hex)
+	var fortress := area_of(game, hex, built)
 	if fortress == Army.NO_HEX or is_occupied(game, hex):
 		return &"open"
 	var f := game.map.index_of(fortress)
@@ -202,13 +204,13 @@ static func area_state(game: Game, hex: Vector2i, standing_bytes: PackedByteArra
 
 
 ## The hexes of a fortress's area, nearest first, then by hex index; the fortress itself first.
-static func members(game: Game, fortress: Vector2i) -> PackedInt32Array:
+static func members(game: Game, fortress: Vector2i, built: Dictionary = {}) -> PackedInt32Array:
 	var f := _index(game, fortress)
 	var out := PackedInt32Array()
 	if f < 0:
 		return out
-	var areas := game.war_cache.area_index(game)
-	var steps := game.war_cache.area_steps(game)
+	var areas: PackedInt32Array = built["area"] if not built.is_empty() else game.war_cache.area_index(game)
+	var steps: PackedInt32Array = built["steps"] if not built.is_empty() else game.war_cache.area_steps(game)
 	var rows: Array = []
 	for i: int in areas.size():
 		if areas[i] == f:
@@ -459,15 +461,16 @@ static func support_season(game: Game) -> void:
 ## The fortress lists of WarCache: the fortresses (hex indices ascending), each hex's level at the time, each hex's
 ## fortress (its own index for a fortress, -1 for no area) and its steps. A fortress walks its owner's land up to
 ## area_reach[level] steps, never across a crest without a pass; a hex belongs to the nearest fortress, ties to the higher
-## level, then the lower index.
-static func build_areas(game: Game) -> Dictionary:
+## level, then the lower index. `seen` (one byte a hex, empty: all) builds them as a viewer knows them: no fortress on a hex
+## it has not discovered, and no walk onto one (issue 487).
+static func build_areas(game: Game, seen: PackedByteArray = PackedByteArray()) -> Dictionary:
 	var n := game.map.hex_count()
 	var levels := PackedByteArray()
 	levels.resize(n)
 	levels.fill(0)
 	var fortresses := PackedInt32Array()
 	for i: int in n:
-		var lvl := _level_at(game, i)
+		var lvl := _level_at(game, i) if seen.is_empty() or seen[i] == 1 else 0
 		levels[i] = lvl
 		if lvl > 0:
 			fortresses.append(i)
@@ -481,10 +484,10 @@ static func build_areas(game: Game) -> Dictionary:
 		area[f] = f
 	for f: int in fortresses:
 		var reach := _reach_of(game, levels[f])
-		var seen := _walk(game, f, reach)
-		for key: Variant in seen:
+		var walked := _walk(game, f, reach, seen)
+		for key: Variant in walked:
 			var j := int(key)
-			var s := int(seen[key])
+			var s := int(walked[key])
 			if area[j] < 0 or s < steps[j] or (s == steps[j] and levels[f] > levels[area[j]]):
 				area[j] = f
 				steps[j] = s
@@ -492,7 +495,7 @@ static func build_areas(game: Game) -> Dictionary:
 
 
 ## The hexes a fortress's walk reaches over its owner's land, as hex index -> steps (the fortress at 0).
-static func _walk(game: Game, f: int, reach: int) -> Dictionary:
+static func _walk(game: Game, f: int, reach: int, known: PackedByteArray) -> Dictionary:
 	var seen: Dictionary = {f: 0}
 	var owner_id := _at_byte(game.state.owner, f)
 	if reach <= 0 or owner_id == 0:
@@ -503,7 +506,8 @@ static func _walk(game: Game, f: int, reach: int) -> Dictionary:
 		for h: int in frontier:
 			for d: int in 6:
 				var j := StepCosts.neighbour_index(game.map.cols, game.map.rows, h, d)
-				if j < 0 or game.map.land[j] == 0 or seen.has(j) or _at_byte(game.state.owner, j) != owner_id:
+				if j < 0 or game.map.land[j] == 0 or seen.has(j) or _at_byte(game.state.owner, j) != owner_id \
+						or not (known.is_empty() or known[j] == 1):
 					continue
 				if _crest_blocked(game.map, h, d, j):
 					continue

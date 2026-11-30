@@ -328,7 +328,7 @@ static func _land(game: Game, viewer: StringName, hex: Vector2i, case_id: String
 	out["battle"] = _battle_row(game, viewer, hex)
 	out["armies_hidden"] = (case_id == &"foreign" or case_id == &"unowned") and sight != &"sight"
 	out["supply"] = bool(SupplyView.at(game, viewer, hex).get("shown", false))
-	out["castle_area"] = AreaLines.held_by(game, hex)["fortress"] != Army.NO_HEX
+	out["castle_area"] = AreaLines.held_by(game, hex, viewer)["fortress"] != Army.NO_HEX
 	out["made"] = _made(game, viewer, hex, case_id)
 	out["food"] = _food(game, viewer, hex, case_id)
 	if case_id == &"foreign" or case_id == &"unowned":

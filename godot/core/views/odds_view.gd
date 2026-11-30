@@ -46,7 +46,11 @@ static func of(game: Game, viewer: StringName, army_id: int, hex: Vector2i, stor
 			or viewer == &"":
 		return {}
 	var key: Array = [&"odds", game.version, viewer, army_id, hex, storm, stand]
-	return game.view_cache.get_or_make(key, func() -> Dictionary: return _make(game, viewer, army_id, hex, storm, stand)) as Dictionary
+	return game.view_cache.get_or_make(key, func() -> Dictionary:
+		var card := _make(game, viewer, army_id, hex, storm, stand)
+		if game.map.has(hex):
+			card["title"] = Words.place(game, hex, viewer)  # #487: no name from the unknown
+		return card) as Dictionary
 
 
 ## The odds word of a value (ratio x 1,000 / factor, in permille): Combat.odds_word with the game's war numbers.
@@ -58,11 +62,15 @@ static func _make(game: Game, viewer: StringName, army_id: int, hex: Vector2i, s
 	var a := Armies.by_id(game, army_id)
 	if a == null or a.tag != viewer:
 		return _shell(game, hex, KIND_NONE, false, "no army of yours")
-	if game.map.index_of(hex) < 0 or not game.map.is_land(hex):
+	if game.map.index_of(hex) < 0:
 		return _shell(game, hex, KIND_NONE, false, "no way there by land")
 	if not _in_view(game, viewer, hex):
-		return _shell(game, hex, KIND_NONE, false, "")
+		return _shell(game, hex, KIND_NONE, false, "")  # before the water: an undiscovered hex does not say what it is (#487)
+	if not game.map.is_land(hex):
+		return _shell(game, hex, KIND_NONE, false, "no way there by land")
 	var from := stand if stand != Army.NO_HEX else a.hex
+	if not _in_view(game, viewer, from):
+		from = Army.NO_HEX  # an undiscovered stand gives no ground and no crossing chip
 	var kind := _kind_of(game, viewer, hex, storm)
 	var by_storm := storm and kind != KIND_ATTACK
 	var verdict: Dictionary = Movement.storm_check(game, {"army": a.id, "goal": hex, "tag": viewer}) if by_storm \
@@ -93,7 +101,7 @@ static func _kind_of(game: Game, viewer: StringName, hex: Vector2i, storm: bool)
 		return KIND_SIEGE
 	if fortress:
 		return KIND_WALK_IN
-	var held := AreaLines.held_by(game, hex)
+	var held := AreaLines.held_by(game, hex, viewer)  # #487: a castle the viewer has not discovered holds nothing here
 	return KIND_HELD if held["state"] == &"held" else KIND_WALK_IN
 
 
@@ -188,13 +196,13 @@ static func _siege(game: Game, viewer: StringName, a: Army, hex: Vector2i, out: 
 	out.kind_text = "Besiege · " + str(out.word)
 	out.tone = TONE_BAD if seasons < 0 else TONE_PLAIN
 	out.storm_word = _storm_word(game, viewer, a, hex)
-	out.opens = maxi(0, Occupation.members(game, hex).size() - 1)
+	out.opens = maxi(0, int(AreaLines.held_by(game, hex, viewer)["members"]) - 1)  # the districts the viewer knows of
 	out.notes = _fortress_notes(game, hex, out) as Array[String]
 
 
 ## Held land (4.3): the army walks in, but the standing castle holds it; the hint is the siege of that castle.
 static func _held(game: Game, viewer: StringName, a: Army, hex: Vector2i, out: Dictionary) -> void:
-	var held := AreaLines.held_by(game, hex)
+	var held := AreaLines.held_by(game, hex, viewer)
 	var fortress: Vector2i = held["fortress"]
 	var distance := int(held["distance"])
 	var where := "%s (%d, %d)" % [str(held["name"]), fortress.x, fortress.y]

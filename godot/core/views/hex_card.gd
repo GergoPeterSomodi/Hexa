@@ -312,7 +312,7 @@ static func war_rows_for(game: Game, viewer: StringName, hex: Vector2i) -> Array
 	elif access == &"land":
 		rows.append(["Siege", &"warn", "%s: Besieged, %d of %d" % [_siege_place(siege), siege.progress, Occupation.siege_need(game, hex)]])
 	if viewer != &"" and not Wars.enemies(game, viewer).is_empty():
-		var area := _area_text(game, hex)
+		var area := _area_text(game, viewer, hex)
 		if area != "":
 			rows.append(["Castle area", &"plain", area])
 	return rows
@@ -361,10 +361,10 @@ static func _short_name(game: Game, tag: StringName) -> String:
 
 ## The castle-area row: "Held by the castle of Pavia (10, 9), 7 hexes" (the castle's own hex: "This is ..."), "Open: the
 ## castle of Pavia (10, 9) has fallen", "Open land: no castle holds it"; "" on occupied land (its row says so).
-static func _area_text(game: Game, hex: Vector2i) -> String:
+static func _area_text(game: Game, viewer: StringName, hex: Vector2i) -> String:
 	if Occupation.is_occupied(game, hex):
 		return ""
-	var info := AreaLines.held_by(game, hex)
+	var info := AreaLines.held_by(game, hex, viewer)
 	var fortress: Vector2i = info["fortress"]
 	if fortress == Army.NO_HEX:
 		return "Open land: no castle holds it"

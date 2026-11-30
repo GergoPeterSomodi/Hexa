@@ -28,9 +28,11 @@ class Run extends RefCounted:
 ## The cheapest route from `from` to `goal` (A*, the heuristic is the hex distance, every step costs 1 or more). `hexes`
 ## gives the steps after the start, the goal last; `why` is "" when ok, else "unreachable" (no route at all) or "too_far"
 ## (a route exists but costs more than `max_cost`). WADE steps count `wade_cost`. `comps` (from `components`, optional)
-## answers a goal in another component at once.
+## answers a goal in another component at once. `explain` false: a search cut by the budget answers "too_far" at once, with no
+## second search without a budget to tell it from "unreachable" (a fogged map, where that search could cover the whole map).
 static func route(map: MapData, steps: StepCosts, allowed: PackedByteArray, from: Vector2i, goal: Vector2i,
-		winter: bool, max_cost: int, wade_cost: int, comps: PackedInt32Array = PackedInt32Array()) -> Dictionary:
+		winter: bool, max_cost: int, wade_cost: int, comps: PackedInt32Array = PackedInt32Array(),
+		explain: bool = true) -> Dictionary:
 	var s := map.index_of(from)
 	var g := map.index_of(goal)
 	if s < 0 or g < 0:
@@ -45,7 +47,9 @@ static func route(map: MapData, steps: StepCosts, allowed: PackedByteArray, from
 	if run.reached:
 		return _found(run, s, g)
 	var why := "unreachable"
-	if run.cut:
+	if run.cut and not explain:
+		why = "too_far"
+	elif run.cut:
 		var free := _search(steps, allowed, PackedInt32Array([s]), g, UNREACHED, winter, false, false, wade_cost, false, true)
 		if free.reached:
 			why = "too_far"

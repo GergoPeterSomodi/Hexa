@@ -2,7 +2,9 @@
 ## Pure core/views/ code: no nodes, no engine calls, never writes.
 ## A hex is in a held area when its fortress stands (its owner holds the fortress, no occupier), the hex is its owner's
 ## land and no occupier holds the hex. Only the areas of countries at war with the viewer are drawn or tinted; a fallen
-## area (its fortress occupied) keeps no line and no tint. Occupation is public (4.15), so nothing here is fogged.
+## area (its fortress occupied) keeps no line and no tint. Occupation is public (4.15) on discovered land only: a hex the
+## viewer has not discovered, or one whose fortress it has not discovered, is in no area, and no line runs along the unknown
+## (issue 483).
 class_name AreaLines
 extends RefCounted
 
@@ -27,19 +29,26 @@ static func _make_area_bytes(game: Game, viewer: StringName) -> PackedByteArray:
 	out.fill(0)
 	if viewer == &"" or not game.has_countries():
 		return out
-	var areas := game.war_cache.area_index(game)
+	var areas := _area_index(game, viewer)
 	var enemies := _enemy_ids(game, viewer)
 	if areas.size() != n or enemies.is_empty():
 		return out
 	var standing := Occupation.standing(game)
+	var seen := MapModes.discovered_bytes(game, viewer)
 	for i: int in n:
 		var f := areas[i]
-		if f < 0 or standing[f] != 1 or game.state.occupier[i] != 0:
+		if f < 0 or standing[f] != 1 or game.state.occupier[i] != 0 or seen[i] == 0:
 			continue
 		if game.map.land[i] == 0 or not enemies.has(int(game.state.owner[i])):
 			continue
 		out[i] = 1
 	return out
+
+
+## Per hex the index of its fortress as the viewer knows the areas.
+static func _area_index(game: Game, viewer: StringName) -> PackedInt32Array:
+	var built := areas_of(game, viewer)
+	return built["area"] if not built.is_empty() else game.war_cache.area_index(game)
 
 
 ## The ids of the countries at war with viewer, as a set (id -> true).
@@ -64,7 +73,8 @@ static func for_chunk(game: Game, viewer: StringName, chunk: Vector2i) -> Array[
 	var bytes := area_bytes(game, viewer)
 	if bytes.size() != map.hex_count():
 		return out
-	var areas := game.war_cache.area_index(game)
+	var areas := _area_index(game, viewer)
+	var seen := MapModes.discovered_bytes(game, viewer)
 	var x0 := maxi(chunk.x * EdgeLines.CHUNK, 0)
 	var x1 := mini((chunk.x + 1) * EdgeLines.CHUNK, map.cols)
 	var y0 := maxi(chunk.y * EdgeLines.CHUNK, 0)
@@ -78,7 +88,7 @@ static func for_chunk(game: Game, viewer: StringName, chunk: Vector2i) -> Array[
 			var corners := BorderLines.hex_corners(hex)
 			for d: int in 6:
 				var other := map.index_of(map.neighbour(hex, d))
-				if other < 0:
+				if other < 0 or seen[other] == 0:
 					continue
 				if bytes[other] != 0:
 					if areas[other] == areas[i]:
@@ -105,16 +115,28 @@ static func chunks_touched(game: Game, hexes: Array[Vector2i]) -> Array[Vector2i
 	return BorderLines.chunks_touched(game.map, hexes)
 
 
+## The castle areas as `viewer` knows them (Occupation.build_areas' dictionary): empty when it has discovered the whole map
+## (the war cache's own are then read), else built over its discovered hexes only (issue 487).
+static func areas_of(game: Game, viewer: StringName) -> Dictionary:
+	if MarchKnow.known(game, viewer).is_empty():
+		return {}
+	var key: Array = [&"known_areas", game.version, viewer, game.sight.revision()]
+	return game.view_cache.get_or_make(key, func() -> Dictionary:
+		return Occupation.build_areas(game, MapModes.discovered_bytes(game, viewer))) as Dictionary
+
+
 ## What a land hex is in its castle area, for the hex card and the panels: {state (Occupation.area_state: castle, held,
 ## fallen, open), fortress (Vector2i, Army.NO_HEX for none), name ("the castle of Pavia", "" for none), distance (hex
 ## steps to the fortress, -1 for none), fallen (bool: the hex's fortress is occupied), members (the area's hex count)}.
-static func held_by(game: Game, hex: Vector2i) -> Dictionary:
+## A `viewer` reads the areas as it knows them (areas_of).
+static func held_by(game: Game, hex: Vector2i, viewer: StringName = &"") -> Dictionary:
 	var out := {"state": &"open", "fortress": Army.NO_HEX, "name": "", "distance": -1, "fallen": false, "members": 0}
 	if game == null or game.map == null or game.state == null or not game.map.has(hex):
 		return out
 	var standing := Occupation.standing(game)
-	out["state"] = Occupation.area_state(game, hex, standing)
-	var fortress := Occupation.area_of(game, hex)
+	var built := areas_of(game, viewer) if viewer != &"" else {}
+	out["state"] = Occupation.area_state(game, hex, standing, built)
+	var fortress := Occupation.area_of(game, hex, built)
 	if fortress == Army.NO_HEX:
 		return out
 	var f := game.map.index_of(fortress)
@@ -122,7 +144,7 @@ static func held_by(game: Game, hex: Vector2i) -> Dictionary:
 	out["name"] = _castle_name(game, fortress)
 	out["distance"] = _hex_distance(hex, fortress)
 	out["fallen"] = f >= 0 and f < standing.size() and standing[f] == 0
-	out["members"] = Occupation.members(game, fortress).size()
+	out["members"] = Occupation.members(game, fortress, built).size()
 	return out
 
 

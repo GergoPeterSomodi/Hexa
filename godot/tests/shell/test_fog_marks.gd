@@ -218,6 +218,71 @@ func test_a_country_is_named_by_its_discovered_hexes_only() -> void:
 	assert_true(_has_tag(labels.entries(), _dark), "the country is named once its land is discovered")
 
 
+## The largest connected region of a country with no discovered hex in it: [country id, the region's hex indices].
+func _dark_region() -> Array:
+	var best: Array = [0, PackedInt32Array()]
+	for id: int in _ids():
+		for region: PackedInt32Array in ScenarioGrowth.regions(_g.map, _g.state.owner, id):
+			var dark := true
+			for i: int in region:
+				dark = dark and not _discovered(_g.map.hex_of(i))
+			if dark and region.size() > (best[1] as PackedInt32Array).size():
+				best = [id, region]
+	return best
+
+
+## Discovers `n` hexes of `region`, joined to each other, from `seed`; the hexes.
+func _patch(region: PackedInt32Array, seed: int, n: int) -> PackedInt32Array:
+	var out := PackedInt32Array([seed])
+	var head := 0
+	while head < out.size() and out.size() < n:
+		for d: int in 6:
+			var j := StepCosts.neighbour_index(_g.map.cols, _g.map.rows, out[head], d)
+			if j >= 0 and region.has(j) and not out.has(j) and out.size() < n:
+				out.append(j)
+		head += 1
+	for i: int in out:
+		_discover(_g.map.hex_of(i))
+	return out
+
+
+## Issue 476: two discovered patches of one country that connect only through unexplored land are named apart.
+func test_patches_joined_only_through_unexplored_land_are_named_apart() -> void:
+	var found := _dark_region()
+	var id: int = found[0]
+	var region: PackedInt32Array = found[1]
+	var first := region[0]
+	var far := first
+	for i: int in region:
+		var from := _g.map.hex_of(first)
+		if ImproveRules.hex_distance(_g.map.hex_of(i), from) > ImproveRules.hex_distance(_g.map.hex_of(far), from):
+			far = i
+	assert_gt(ImproveRules.hex_distance(_g.map.hex_of(first), _g.map.hex_of(far)), 7, "the case: room for two patches apart")
+	var one := PackedInt32Array([id])
+	var a := _patch(region, first, 3)
+	var b := _patch(region, far, 4)
+	assert_eq([a.size(), b.size()], [3, 4], "the case: two patches of the minimum size and more")
+	var entries := CountryLabels.fog_places_of(_g, one, ArmyFixture.TAG)
+	var sizes: Array[int] = []
+	for entry: Dictionary in entries:
+		sizes.append(int(entry["hexes"]))
+		var at := EdgeLines.hex_of_point(entry["at"] as Vector2)
+		assert_true(_discovered(at), "a name stands on a discovered hex")
+	sizes.sort()
+	assert_eq(sizes, [3, 4] as Array[int], "P: one name for two patches joined only through the unknown")
+	assert_eq(CountryLabels.fog_places_of(_g, one, &"").size(), ScenarioGrowth.regions(_g.map, _g.state.owner, id).filter(
+		func(r: PackedInt32Array) -> bool: return r.size() >= CountryNames.MIN_REGION_HEXES).size(),
+		"with the whole map discovered, one name a region")
+
+
+## Issue 476: a patch under the minimum size stays unnamed, however large the region it is part of.
+func test_a_patch_under_the_minimum_size_stays_unnamed() -> void:
+	var found := _dark_region()
+	var region: PackedInt32Array = found[1]
+	_patch(region, region[0], CountryNames.MIN_REGION_HEXES - 1)
+	assert_eq(CountryLabels.fog_places_of(_g, PackedInt32Array([int(found[0])]), ArmyFixture.TAG), [] as Array[Dictionary])
+
+
 func test_a_place_on_an_undiscovered_hex_has_no_plate() -> void:
 	var none: Array[Rect2] = []
 	var screen := Rect2(Vector2(-100000.0, -100000.0), Vector2(200000.0, 200000.0))

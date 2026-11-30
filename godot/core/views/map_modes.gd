@@ -287,6 +287,18 @@ static func _make_discovered_bytes(game: Game, viewer: StringName) -> PackedByte
 	return out
 
 
+## The mode overlay's quad on a map of `map_size`: a cell more on every side, so the deep fog also covers what the tiles
+## draw past the grid: the half hex at the end of each row and the art that stands over the rim (issue 483).
+static func overlay_rect(map_size: Vector2) -> Rect2:
+	return Rect2(Vector2.ZERO, map_size).grow_individual(MapTiles.CELL.x, MapTiles.CELL.y, MapTiles.CELL.x, MapTiles.CELL.y)
+
+
+## The hex whose deep fog covers the map pixel `px`: the hex under it, and past the grid the hex of the grid beside it
+## (mode_overlay.gdshader does the same).
+static func fog_hex_at(px: Vector2, grid: Vector2i) -> Vector2i:
+	return hex_at_px(px).clamp(Vector2i.ZERO, grid - Vector2i.ONE)
+
+
 ## 256-entry colours by Supply byte: [0] clear, [1..6] SUPPLY_COLOURS, the rest clear.
 static func supply_ramp() -> PackedColorArray:
 	if _cached_supply_ramp.size() != PALETTE_SIZE:

@@ -24,7 +24,7 @@ static func of(game: Game, viewer: StringName, army_id: int, walk: Dictionary) -
 	var who := "The " + a.name
 	var stopped := StringName(walk.get("stopped", &""))
 	var to: Vector2i = walk.get("to", a.hex)
-	var at := Words.place(game, to)
+	var at := Words.place(game, to, viewer)
 	match stopped:
 		&"":
 			if int(walk.get("steps", 0)) <= 0:
@@ -35,7 +35,7 @@ static func of(game: Game, viewer: StringName, army_id: int, walk: Dictionary) -
 		&"no_points":
 			return _plain("%s sets out for %s%s%s" % [who, _named(game, viewer, a.goal), _by(game, viewer, walk), STORED_TAIL])
 		&"winter":
-			return _winter(game, who, walk)
+			return _winter(game, viewer, who, walk)
 		&"sighted":
 			return _warn("%s stops at %s: %s." % [who, at, _sighted(game, viewer, walk)])
 		&"battle":
@@ -70,15 +70,13 @@ static func _left(walk: Dictionary) -> String:
 
 ## A place as the viewer may name it: its name and coordinates where it has discovered the hex, else the coordinates alone.
 static func _named(game: Game, viewer: StringName, hex: Vector2i) -> String:
-	if game.map.index_of(hex) >= 0 and Knowledge.discovered(game, viewer, hex):
-		return Words.place(game, hex)
-	return "(%d, %d)" % [hex.x, hex.y]
+	return Words.place(game, hex, viewer)
 
 
 ## Walked as far as the points reach: with the rest standing, "... walks to Cerano (7, 9); it marches on to Pavia (10, 9) at End
 ## turn." (the End-turn leg walks it with the next season's points, moves-build-spec.md R22a)
 static func _points(game: Game, viewer: StringName, a: Army, who: String, walk: Dictionary) -> Dictionary:
-	var head := "%s walks to %s" % [who, Words.place(game, walk.get("to", a.hex))]
+	var head := "%s walks to %s" % [who, Words.place(game, walk.get("to", a.hex), viewer)]
 	var by := _by(game, viewer, walk)
 	if by != "" and bool(walk.get("standing", false)) and a.goal != Army.NO_HEX:
 		return _plain("%s on its way to %s%s: %s." % [head, _named(game, viewer, a.goal), by, _left(walk)])
@@ -108,11 +106,11 @@ static func _border(game: Game, a: Army) -> String:
 
 
 ## A closed pass: the army waits for spring where it stands (the pass is named by the engine's text, a place of the map).
-static func _winter(game: Game, who: String, walk: Dictionary) -> Dictionary:
+static func _winter(game: Game, viewer: StringName, who: String, walk: Dictionary) -> Dictionary:
 	var to: Vector2i = walk.get("to", Army.NO_HEX)
 	var head := who
 	if int(walk.get("steps", 0)) > 0:
-		head = "%s walks to %s and" % [who, Words.place(game, to)]
+		head = "%s walks to %s and" % [who, Words.place(game, to, viewer)]
 	return _warn("%s waits for spring: the pass is closed." % head)
 
 
@@ -136,7 +134,7 @@ static func _battle(game: Game, viewer: StringName, who: String, walk: Dictionar
 	if record >= 0:
 		name = str(BattleView.of(game, viewer, record).get("name", ""))
 	var tail := "the " + name if name != "" else "a battle"
-	return _warn("%s attacks at %s: %s." % [who, Words.place(game, to), tail])
+	return _warn("%s attacks at %s: %s." % [who, Words.place(game, to, viewer), tail])
 
 
 ## "an army of the Duchy of Milan" for the first army of a country at war that the viewer sees beside `hex`; else "an enemy".

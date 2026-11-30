@@ -97,14 +97,13 @@ static func _garrison_text(game: Game, hex: Vector2i) -> String:
 static func _relief(game: Game, holder: StringName, hex: Vector2i) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	var target := game.map.index_of(hex)
-	var steps := StepCosts.of(game.map, game.defs)
-	var allowed := Movement.open_mask(game, holder)
+	var known := MarchKnow.of(game, holder, Movement.open_mask(game, holder))
 	var winter := Calendar.is_winter(game.turn)
 	for a: Army in Armies.of_country(game, holder):
 		var mp := Movement.mp_of(game, a)
 		if mp <= 0 or a.hex == hex:
 			continue
-		var reach := PathSearch.reach(game.map, steps, allowed, a.hex, RELIEF_SEASONS * mp, winter)
+		var reach := PathSearch.reach(game.map, known.steps, known.mask, a.hex, RELIEF_SEASONS * mp, winter)
 		if not reach.has(target):
 			continue
 		var cost := int(reach[target])

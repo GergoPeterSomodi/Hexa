@@ -191,6 +191,8 @@ rule below applies to it.
   (one line a country, `OTHERS_PER_SEASON`, `NOTIFY_RANGE`) bound the log.
 - **R32** A check's refusal follows D15: `MovePreview._foreign_reason` and `Movement`'s reasons name a hex's owner or
   fortress only when `discovered`; an army or march only when `sees` (today's `_fog_safe`). P: an undiscovered owner named.
+  Since issue 487 a march to an undiscovered hex is not refused for anything that stands there: routes, reach, previews and
+  odds read discovered hexes only (moves-build-spec.md R38 as amended).
 
 ### 3.7 The AI
 
@@ -211,6 +213,10 @@ rule below applies to it.
 - **R37** Map marks and labels (`CountryLabels`, `MapLabels` place names, `CapitalMarks`, `WorkMarks`, `MapPeople`, war marks
   and the siege dial) skip undiscovered hexes; the siege dial shows on a discovered hex in light fog without the besieger's
   colour (R21); army tokens and replay walks keep the sight rule. The minimap shows the deep-fog fill and no owners there.
+  Added 2026-11-30 (issues 476, 483): a country name's regions are split over discovered hexes alone; a border or
+  castle-area line is drawn only between two discovered hexes (`BorderFog` rebuilds them as discovery grows); the castle
+  areas a viewer reads are built from the castles and land it has discovered (`AreaLines.areas_of`); the deep-fog fill
+  covers a cell past the grid, as its neighbour in the grid.
 
 ### 3.9 Saves, replay, digest
 

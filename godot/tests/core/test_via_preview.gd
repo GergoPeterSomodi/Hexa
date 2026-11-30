@@ -127,10 +127,24 @@ func test_fog_safe_words_on_the_thin_duel() -> void:
 		"P: a leg's refusal that names an unseen army's country")
 	if foreign != Army.NO_HEX:
 		var q := MovePreview.via(g, MovesFixture.SAVOY, home.id, _stops([foreign]), fogged)
-		assert_false(bool(q.verdict.ok))
-		assert_true(str(q.verdict.reason).begins_with("Point 1: "))
 		assert_false(str(q.verdict.reason).contains(Words.country_the(g, Territory.owner_tag(g, foreign))),
 			"P: a refusal that names the owner of an undiscovered stop: %s" % q.verdict.reason)
+		g.state.owner[g.map.index_of(foreign)] = 0  # held or free, an undiscovered stop reads the same (issue 487)
+		g.view_cache.clear()
+		g.version += 1
+		assert_eq(str(MovePreview.via(g, MovesFixture.SAVOY, home.id, _stops([foreign]), fogged)), str(q))
+	var seen_foreign := Army.NO_HEX
+	for i: int in g.map.hex_count():
+		var hex := g.map.hex_of(i)
+		var owner := Territory.owner_tag(g, hex)
+		if g.map.land[i] == 1 and owner != &"" and owner != MovesFixture.SAVOY and owner != MovesFixture.MILAN \
+				and Knowledge.discovered(g, MovesFixture.SAVOY, hex):
+			seen_foreign = hex
+			break
+	assert_ne(seen_foreign, Army.NO_HEX, "a discovered neutral hex")
+	var r := MovePreview.via(g, MovesFixture.SAVOY, home.id, _stops([seen_foreign]), fogged)
+	assert_false(bool(r.verdict.ok))
+	assert_true(str(r.verdict.reason).begins_with("Point 1: "), "P: a stop's refusal without its point: %s" % r.verdict.reason)
 	# the leg with unmapped land is marked
 	if bool(p.verdict.ok):
 		var marked := false

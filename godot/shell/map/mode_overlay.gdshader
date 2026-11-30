@@ -75,10 +75,9 @@ void fragment() {
 	int row = int(floor(rr + 0.5));
 	int col = int(floor(rq + 0.5)) + int(floor(rr * 0.5));
 	// Deep fog (R36): a hex the viewer has never discovered is one flat fill in every mode, sea included; nothing under it shows.
-	bool fogged = false;
-	if (col >= 0 && row >= 0 && col < grid_size.x && row < grid_size.y) {
-		fogged = int(floor(texelFetch(discovered, ivec2(col, row), 0).r * 255.0 + 0.5)) == 0;
-	}
+	// Past the grid (a row's end half hex, the rim) the hex of the grid beside the pixel decides (MapModes.fog_hex_at).
+	ivec2 beside = clamp(ivec2(col, row), ivec2(0), max(grid_size - ivec2(1), ivec2(0)));
+	bool fogged = int(floor(texelFetch(discovered, beside, 0).r * 255.0 + 0.5)) == 0;
 
 	if (col < 0 || row < 0 || col >= grid_size.x || row >= grid_size.y) {
 		COLOR = vec4(0.0);

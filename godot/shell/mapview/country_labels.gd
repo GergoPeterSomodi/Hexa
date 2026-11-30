@@ -178,26 +178,34 @@ func obstacles() -> Array[Rect2]:
 	return _boxes
 
 
-## The label placements of the countries `ids` (ascending), each named by the hexes of its region that the viewer has
-## discovered (R37): a region keeps only those and is named at the centre-most of them; fewer than
-## CountryNames.MIN_REGION_HEXES of them give no label. With every hex discovered (the viewer "") it is CountryNames.places_of.
+## The label placements of the countries `ids` (ascending), each named by the hexes the viewer has discovered (R37): the regions
+## are split over those alone (issue 476: patches joined only through unexplored land are named apart), each at its
+## centre-most hex; a patch of fewer than CountryNames.MIN_REGION_HEXES hexes gives no label. With every hex discovered (the
+## viewer "") it is CountryNames.places_of.
 static func fog_places_of(game: Game, ids: PackedInt32Array, viewer: StringName) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if game == null or not game.has_countries() or game.map == null or game.state == null:
 		return out
+	var owners := _known_owners(game, viewer)
 	for cid: int in ids:
 		var country := Countries.by_id(game, cid)
 		if country == null:
 			continue
 		var cdef := Countries.def_of(game, country.tag)
 		var short_name := cdef.name if cdef != null and not cdef.name.is_empty() else String(country.tag)
-		for region: PackedInt32Array in ScenarioGrowth.regions(game.map, game.state.owner, cid):
-			var known := PackedInt32Array()
-			for idx: int in region:
-				if Knowledge.discovered(game, viewer, game.map.hex_of(idx)):
-					known.append(idx)
-			if known.size() >= CountryNames.MIN_REGION_HEXES:
-				out.append(_entry(game.map, cid, country.tag, short_name, known))
+		for region: PackedInt32Array in ScenarioGrowth.regions(game.map, owners, cid):
+			if region.size() >= CountryNames.MIN_REGION_HEXES:
+				out.append(_entry(game.map, cid, country.tag, short_name, region))
+	return out
+
+
+## The owner bytes as the viewer reads them: 0 on every hex it has not discovered (no part of any region).
+static func _known_owners(game: Game, viewer: StringName) -> PackedByteArray:
+	var seen := MapModes.discovered_bytes(game, viewer)
+	var out := game.state.owner.duplicate()
+	for i: int in mini(out.size(), seen.size()):
+		if seen[i] == 0:
+			out[i] = 0
 	return out
 
 

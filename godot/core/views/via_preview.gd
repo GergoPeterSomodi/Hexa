@@ -68,7 +68,7 @@ static func _legs(game: Game, pa: Army, raw: Array, route: PackedInt32Array, out
 		cost += int(leg.cost)
 		if arrives >= 0:
 			before = arrives
-		lines.append([_leg_text(game, k + 1, made), MovePreview.TONE_WARN if fog else MovePreview.TONE_PLAIN])
+		lines.append([_leg_text(game, pa.tag, k + 1, made), MovePreview.TONE_WARN if fog else MovePreview.TONE_PLAIN])
 	var total := {"cost": cost, "seasons": int(walk.seasons), "arrives_turn": int(walk.arrives_turn), "legs": legs.size()}
 	lines.append([_total_text(game, total), MovePreview.TONE_PLAIN])
 	out["legs"] = legs
@@ -84,9 +84,9 @@ static func _arrives(season_stops: Array, at: int) -> int:
 
 
 ## "Leg 2: Vercelli (6, 9) to Novara (8, 9): 5 move points, 1 season, there in Summer 1481." (and the unmapped land, R67).
-static func _leg_text(game: Game, n: int, leg: Dictionary) -> String:
-	var text := "Leg %d: %s to %s: %d move points, %s" % [n, Words.place(game, leg.from), Words.place(game, leg.to), int(leg.cost),
-		_when(game, int(leg.seasons), int(leg.arrives_turn))]
+static func _leg_text(game: Game, tag: StringName, n: int, leg: Dictionary) -> String:
+	var text := "Leg %d: %s to %s: %d move points, %s" % [n, Words.place(game, leg.from, tag), Words.place(game, leg.to, tag),
+		int(leg.cost), _when(game, int(leg.seasons), int(leg.arrives_turn))]
 	return text + (" Unmapped land on the way." if bool(leg.fog) else "")
 
 
@@ -119,7 +119,7 @@ static func _refusal(game: Game, tag: StringName, a: Army, stops: Array[Vector2i
 		if (lv.at as Vector2i) != NO_HEX:
 			at = lv.at as Vector2i
 	var out := MovePreview.refused(game, tag, at, tail).duplicate(true)
-	out["title"] = Words.place(game, hex)
+	out["title"] = Words.place(game, hex, tag)
 	if prefix != "":
 		out["verdict"] = {"ok": false, "reason": prefix + str((out.verdict as Dictionary).reason)}
 		var lines: Array = out.lines

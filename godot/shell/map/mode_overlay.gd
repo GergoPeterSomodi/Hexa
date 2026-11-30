@@ -761,7 +761,7 @@ func area_texture() -> ImageTexture:
 
 func _draw() -> void:
 	if _map_size.x > 0.0 and _map_size.y > 0.0:
-		draw_rect(Rect2(Vector2.ZERO, _map_size), Color.WHITE)
+		draw_rect(MapModes.overlay_rect(_map_size), Color.WHITE)  # a cell wider all round: the deep fog covers the rim
 
 
 func _sync_uniforms() -> void:

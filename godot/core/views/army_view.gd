@@ -279,10 +279,12 @@ static func _order(game: Game, a: Army) -> Dictionary:
 	if a.halt_why != &"":
 		text = "Halted: " + a.halt_text
 	elif a.order == Army.ORDER_MARCH:
-		text = "Marching " + Words.at(game, a.goal, "to") + _by(game, a)
-		var walk := Movement.walk_plan(game, a, a.route, game.turn)
-		stops.assign(walk.stops)
-		if int(walk.arrives_turn) >= 0:
+		text = "Marching " + Words.at(game, a.goal, "to", a.tag) + _by(game, a)
+		var shown := MarchVia.shown(game, a)
+		var walk := Movement.walk_plan(game, a, shown.route, game.turn)
+		if bool(shown.ok):  # no way known now: no stop and no arrival
+			stops.assign(walk.stops)
+		if bool(shown.ok) and int(walk.arrives_turn) >= 0:
 			arrives_text = "Arrives in " + Calendar.date_text(int(walk.arrives_turn), game.start_year)
 	elif a.order == Army.ORDER_NONE and a.goal != Army.NO_HEX:
 		text = "Halted, can march on"  # a halted march keeps its goal: continue_march resumes it
@@ -306,7 +308,7 @@ static func _by(game: Game, a: Army) -> String:
 		return ""
 	var names := PackedStringArray()
 	for h: Vector2i in MarchVia.hexes_of(game, a.via):
-		names.append(Words.place(game, h))
+		names.append(Words.place(game, h, a.tag))
 	return " by " + ", ".join(names)
 
 

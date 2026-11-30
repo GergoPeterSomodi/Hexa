@@ -13,7 +13,9 @@ extends GutTest
 
 const S := MovesFixture.SAVOY
 const M := MovesFixture.MILAN
-const SEED := 1480
+## The seed of the orders: re-picked for issue 487 (orders into the unknown are accepted, so the draws moved, and seed 1480
+## then drew no order that ends in a battle, which only one to three in 200 do).
+const SEED := 7
 const ORDERS := 200
 ## Orders given in one game before the next is made, and the most games.
 const PER_GAME := 8

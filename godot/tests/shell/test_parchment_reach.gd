@@ -1,6 +1,7 @@
 ## The army's next-season reach on the drawn map (docs/architecture/map-overview-build-spec.md, amendment of
 ## 2026-11-28): the hexes only the next season reaches are hatched while the parchment shows, in Terrain, Owner and
-## Goods, in both contrasts and both country palettes; the tile view's reach is as it was. The renderer of a headless run
+## Goods, in both contrasts and both country palettes; the tile view's reach keeps its looks. No reach lies on an unexplored
+## hex of either map (issue 487). The renderer of a headless run
 ## draws nothing, so these checks read the layers, the material, its settings and the colours; the stripes themselves are
 ## seen in the pictures (pm_army_over). (P): a pale pair of stripes, and a layer with no hatch: the checks report them.
 extends GutTest
@@ -179,9 +180,8 @@ func _open_thin() -> void:
 	await _open()
 
 
-## The hexes each reach layer is to hold for the selected army, by layer: all that MovePreview.reach gives, or on the
-## drawn map only those of them Genoa has discovered.
-func _wanted_reach(drawn: bool) -> Dictionary[String, Array]:
+## The hexes each reach layer is to hold for the selected army, by layer: all that MovePreview.reach gives.
+func _wanted_reach() -> Dictionary[String, Array]:
 	var g := Session.game
 	var armies := _scene.get_node("MapArmies") as MapArmies
 	var reach := MovePreview.reach(g, GEN, armies.selected_army())
@@ -189,47 +189,48 @@ func _wanted_reach(drawn: bool) -> Dictionary[String, Array]:
 	var out: Dictionary[String, Array] = {"reach": [], "reach_next": [], "reach_ahead": []}
 	for i: int in reach["next"] as PackedInt32Array:
 		var hex := g.map.hex_of(i)
-		if drawn and not Knowledge.discovered(g, GEN, hex):
-			continue
 		out["reach_next"].append(hex)
 		out["reach_ahead" if not season.has(i) else "reach"].append(hex)
 	return out
 
 
-## What is wrong with the reach layers' cells, tiles (all of the reach) or drawn map (none on unexplored paper).
+## What is wrong with the reach layers' cells, on the tiles or the drawn map: not MovePreview's reach, or on the unknown.
 func _fog_problems(drawn: bool, what: String) -> Array[String]:
 	var out: Array[String] = []
 	if _scene.parchment().visible != drawn:
 		out.append("%s: the drawn map shows %s" % [what, _scene.parchment().visible])
-	var wanted := _wanted_reach(drawn)
+	var wanted := _wanted_reach()
 	for layer_name: String in wanted:
 		var want: Array = wanted[layer_name]
 		var got: Array = Array(_scene.view().layer(layer_name).get_used_cells())
 		want.sort()
 		got.sort()
 		if got != want:
-			var extra := got.filter(func(hex: Vector2i) -> bool: return not want.has(hex))
-			out.append("%s: %s holds %d hexes, not %d; too many: %s" % [what, layer_name, got.size(), want.size(),
-				extra.slice(0, 6)])
+			out.append("%s: %s holds %d hexes, not %d" % [what, layer_name, got.size(), want.size()])
+		var unknown := got.filter(func(hex: Vector2i) -> bool: return not Knowledge.discovered(Session.game, GEN, hex))
+		if not unknown.is_empty():
+			out.append("%s: %s lies on unexplored hexes: %s" % [what, layer_name, unknown.slice(0, 6)])
 	return out
 
 
-## How many hexes of each reach layer's whole reach Genoa has not discovered.
-func _unknown_in_reach() -> Dictionary[String, int]:
-	var whole := _wanted_reach(false)
-	var known := _wanted_reach(true)
-	var out: Dictionary[String, int] = {}
-	for layer_name: String in whole:
-		out[layer_name] = whole[layer_name].size() - known[layer_name].size()
-	return out
+## How many hexes the true map's reach of two seasons holds that Genoa has not discovered.
+func _unknown_in_true_reach() -> int:
+	var g := Session.game
+	var armies := _scene.get_node("MapArmies") as MapArmies
+	var army := Armies.by_id(g, armies.selected_army())
+	var found := PathSearch.reach(g.map, StepCosts.of(g.map, g.defs), Movement.open_mask(g, GEN), army.hex,
+		2 * Movement.mp_of(g, army), Calendar.is_winter(g.turn))
+	var n := 0
+	for i: Variant in found:
+		n += 0 if Knowledge.discovered(g, GEN, g.map.hex_of(int(i))) else 1
+	return n
 
 
-func test_no_reach_lies_on_unexplored_paper_and_the_tiles_keep_it_whole() -> void:
+func test_no_reach_lies_on_an_unexplored_hex_of_the_tiles_or_the_paper() -> void:
 	await _open_thin()
-	var unknown := _unknown_in_reach()
+	assert_gt(_unknown_in_true_reach(), 0, "the case: the ground the army could walk runs into the unknown")
 	for layer_name: String in ["reach", "reach_next", "reach_ahead"]:
-		assert_gt(unknown.get(layer_name, 0), 0, "the case: %s reaches into the unknown" % layer_name)
-		assert_gt((_wanted_reach(true)[layer_name] as Array).size(), 0, "and holds known hexes too: %s" % layer_name)
+		assert_gt((_wanted_reach()[layer_name] as Array).size(), 0, "the case holds known hexes: %s" % layer_name)
 	var far := _scene.camera_rig().min_zoom()
 	var found: Array[String] = []
 	# [mode, zoom, whether the drawn map shows], in an order that goes back and forth.
@@ -251,22 +252,7 @@ func test_no_reach_lies_on_unexplored_paper_and_the_tiles_keep_it_whole() -> voi
 	assert_eq(found, [] as Array[String])
 
 
-func test_the_reach_is_kept_off_the_paper_as_the_drawn_map_comes_in() -> void:
-	await _open_thin()
-	await _at(1.0)
-	_scene.set_process(false)
-	(_scene.get_node("MapArmies") as MapArmies).set_process(false)  # the scene alone: no frame may show it unfiltered
-	_scene.parchment().set_instant(false)
-	_scene.frame_at(_scene.map_size() / 2.0, _scene.camera_rig().min_zoom())
-	_scene._process(ParchmentSwitch.FADE_SEC * 0.5)
-	assert_true(_scene.parchment().is_fading(), "the case is mid-fade")
-	assert_eq(_fog_problems(true, "mid-fade"), [] as Array[String])
-	_scene.parchment().set_instant(true)
-	_scene.frame_at(_scene.map_size() / 2.0, 1.0)
-	assert_eq(_fog_problems(false, "back on the tiles, in the same call"), [] as Array[String])
-
-
-func test_the_reach_on_the_drawn_map_follows_discovery_and_the_viewer() -> void:
+func test_the_reach_follows_discovery_and_the_viewer() -> void:
 	await _open_thin()
 	await _at(_scene.camera_rig().min_zoom())
 	assert_eq(_fog_problems(true, "thin"), [] as Array[String])

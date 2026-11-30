@@ -298,8 +298,20 @@ rule holds for the player's armies and the computer's alike.
   next steps are mapped by the next season: about one hex a season with sight 1, about two with sight 2. P: a sight-2 army
   that advances one hex a season through unmapped land.
 - **R38** `Movement.walk_season` and `walk_plan` take the walker's country's unexplored hexes as fog steps (a cautious
-  arrival estimate); the route search keeps using the real map (the leak the owner's answer accepts; section 10). An
-  undiscovered goal is not refused for being undiscovered, and its refusal words follow fog R32.
+  arrival estimate). An undiscovered goal is not refused for being undiscovered, and its refusal words follow fog R32.
+  **Amended 2026-11-30 (issue 487): the route search, the plan's seasons and the march's checks read only what the
+  walker's country has discovered** (`MarchKnow`). Every undiscovered hex reads as open land that a step takes a whole
+  season to cross (priced `wade_plan_cost`): no water, ridge, river, road, owner or fortress. So an order to such a hex
+  is accepted whatever lies there. The walk meets the true map: a step is only ever taken onto a hex beside the army, which
+  is in sight; where the route proves shut the march is planned again with what is now seen (R18), and where no way is
+  left it halts "no way to (x, y)". A leg ends before an undiscovered hex past its first step without reading it. The
+  reach holds discovered hexes only; the preview, the path card and the odds card name no place, crossing, supply or
+  castle of an undiscovered hex. P: two maps that differ only in undiscovered hexes and give different answers
+  (`test_fog_reach.gd`).
+  On a fogged map the route is searched up to `march_seasons_max` x the larger of the army's move points and
+  `wade_plan_cost` (the season count is what refuses), a search cut there says "too far" without a second search, and
+  the open land is not labelled into components. A stored march with a step now known to be shut is drawn and estimated
+  by a route planned again (`MarchVia.shown`); the army itself plans again when it gets there (R18).
 - **R39** On north Italy every country has explored every hex at the start (fog D3), so R36 to R38 change nothing there; they
   are proved on `FogFixture.thin`. P: a fog step on north Italy.
 
@@ -887,8 +899,8 @@ stop and computes the risks only for the hovered hex; past `preview_via_ms`, the
 - **Stop on sight changes End season's marches.** Standing marches that see a new enemy now halt instead of walking into it; the
   AI re-orders every season, the player gets a halt to answer. The soak's war ranges (battles a season, wars lost) are read
   again by the systems designer (MV11).
-- **The route finder knows the fog.** Orders into deep fog are planned on the real map (R38): a ridge the country never saw
-  shapes its route. Accepted by owner answer 6's "may be ordered"; the final deep-fog rule may change it.
+- **A march into deep fog may wander.** The route is planned as if unknown land were open (R38, amended for issue 487), so
+  an army may meet water, a ridge or a neutral's border on the way, plan again, take longer than first said, or halt.
 - **The deep-fog default reads oddly.** A hex in sight but never mapped (in sight, not explored) costs a whole season: the preview
   line names it ("Unmapped land"). The owner will set the final rule.
 - **Two engines in disguise.** `WalkNow` and the phase share `MarchLeg` (D2); MV1 is a pure refactor proved by digests, so later
@@ -938,7 +950,7 @@ These sections are amended by this page; the old pages stay as written.
 | 1 | A battle exists only between the movement and battles phases, so the battle record must now be saved (`battle/2`, one format bump for both) | `game.battles` is already in the save (`battles/1`), empty at idle | Fought in the act, nothing is open at idle: no `battle/2` now; FORMAT 8 is for `army/3` only (D10, D22) |
 | 2 | After a battle the rest of the winner's standing march continues in later seasons (and m7-build-spec 4.8: "an army in a battle keeps its march order") | `Battles._step_in` sets order none (goal and route kept); the winner must Continue | Today's code kept (D12) |
 | 3 | Raising: a new company is not given to an army that has already moved | `Military.raise` joins the first army on the hex that does not march | Changed (R15) |
-| 4 | Orders into never-discovered land are refused (2.8; replaced by owner answer 6) | No discovery gate: undiscovered goals are accepted and routed on the real map, at normal cost | The fog step penalty (D9) |
+| 4 | Orders into never-discovered land are refused (2.8; replaced by owner answer 6) | No discovery gate: undiscovered goals are accepted; routed on what the country knows (R38 as amended, issue 487) | The fog step penalty (D9) |
 | 5 | A blocked step onto an unseen army at peace gives the check's words "another country's army stands at ..." | The phase's `_cut` names the country whatever the sight | Fog-safe words in both walks (R24) |
 | 6 | The behaviour oracle is turned off and re-based by hand | The oracle (`tools/same_behaviour.py`) is the frozen Python game's; the Godot game has none | The proofs are the replay and digest tests, the soak and MV1's digest comparison |
 | 7 | Fair warning keeps the player from being struck in the season a war begins, and "the AI defender already has its turn before the walks" (M8 D23) | Fair warning is the AI's rule only; under at-once moves the defender has no turn before the player's walk | Fair warning for every country (D24, R73): no army enters the declared enemy's land in the declaration season |

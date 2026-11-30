@@ -2,8 +2,8 @@
 ## 2026-11-28; used by MapSceneParchment): the tile view's pale fill is too faint on the paper, so while the drawn map
 ## shows, the hexes only the next season reaches (the view's reach_ahead layer, MapArmies) are hatched
 ## (parchment_reach.gdshader, colours ParchmentTokens'). With the drawn map hidden that layer is not drawn, and the tile
-## view's reach is untouched either way. This season's reach stays a flat fill. Keeping the reach off unexplored hexes
-## while the drawn map shows is MapArmies' (it fills the layers). It holds no rules and reads no game.
+## view's reach is untouched either way. This season's reach stays a flat fill. The reach holds no unexplored hex on
+## either map (MovePreview.reach, issue 487). It holds no rules and reads no game.
 class_name ParchmentReach
 extends RefCounted
 

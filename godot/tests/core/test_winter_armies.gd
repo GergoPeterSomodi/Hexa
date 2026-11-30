@@ -112,3 +112,26 @@ func test_another_country_is_not_named() -> void:
 	_to_season(g, Calendar.AUTUMN)
 	_marching_from_turin(g)
 	assert_true(Reminders.winter_passes(g, ArmyFixture.TAG).is_empty(), "the player's own list holds no army of Savoy")
+
+
+## A march held by a step that no winter closes (here a stored step onto water) names no pass.
+func test_a_march_held_by_something_else_than_a_closed_pass_names_none() -> void:
+	var g := ArmyFixture.game()
+	_to_season(g, Calendar.AUTUMN)
+	var shore := Army.NO_HEX
+	var sea := Army.NO_HEX
+	for i: int in g.map.hex_count():
+		var hex := g.map.hex_of(i)
+		if shore != Army.NO_HEX or g.map.land[i] != 1 or Territory.owner_tag(g, hex) != SAVOY and Territory.owner_tag(g, hex) != &"GEN":
+			continue
+		for d: int in 6:
+			var beside := g.map.neighbour(hex, d)
+			if g.map.index_of(beside) >= 0 and not g.map.is_land(beside):
+				shore = hex
+				sea = beside
+	assert_ne(shore, Army.NO_HEX, "a coast of Savoy or Genoa")
+	var owner := Territory.owner_tag(g, shore)
+	var a := ArmyFixture.army(g, owner, shore, 0, 1)
+	Armies.set_order(g, a, Army.ORDER_MARCH, sea, PackedInt32Array([g.map.index_of(sea)]))
+	g.version += 1
+	assert_eq(Reminders.winter_passes(g, owner), {}, "P: a pass named where no pass is closed")

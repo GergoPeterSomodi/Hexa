@@ -129,6 +129,8 @@ panels, legend, buttons and hover card keep the game's walnut and gold kit frame
   has not discovered: on the unknown paper it would draw the coast of unknown land (R12). `MapArmies` fills the layers so
   and fills them again as the parchment comes or goes and as the viewer's discovery moves. On the tiles the reach is as
   before.
+  Amendment (2026-11-30, issue 487): the same now holds on the tiles. `MovePreview.reach` gives discovered hexes only, so
+  `MapArmies` fills both maps with it as it is and has no filter of its own.
 
 ### Coexistence
 

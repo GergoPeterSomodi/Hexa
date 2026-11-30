@@ -77,7 +77,7 @@ static func room_text(game: Game, tag: StringName, hex: Vector2i, adding: int,
 	var present := Armies.units_at(game, tag, hex, leaving)
 	var limit := stack_limit(game, tag)
 	if present + adding > limit:
-		return "no room at %s: %d of %d companies" % [hex_text(game, hex), present + adding, limit]
+		return "no room at %s: %d of %d companies" % [hex_text(game, hex, tag), present + adding, limit]
 	return ""
 
 
@@ -141,9 +141,10 @@ static func raise_options(game: Game, tag: StringName, hex: Vector2i) -> Array[D
 
 ## The place of a hex as the player reads it: "Turin (5, 9)" when the hex holds a named place (Improve.place_of), else
 ## "(3, 8)".
-static func hex_text(game: Game, hex: Vector2i) -> String:
+static func hex_text(game: Game, hex: Vector2i, viewer: StringName = &"") -> String:
 	var coords := "(%d, %d)" % [hex.x, hex.y]
-	if game == null or game.map == null:
+	# A `viewer` that has not discovered the hex reads no place name (#487).
+	if game == null or game.map == null or (viewer != &"" and not (Sight.explored(game, viewer, hex) or Sight.sees(game, viewer, hex))):
 		return coords
 	var place_name := Improve.place_name(game, hex)
 	return "%s %s" % [place_name, coords] if place_name != "" else coords

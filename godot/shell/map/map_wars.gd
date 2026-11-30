@@ -240,6 +240,7 @@ func _sync_fog() -> void:
 	if rev != _fog_rev:
 		_fog_rev = rev
 		_refresh_marks()
+		_sync_gate()
 
 
 ## The replay badges on discovered hexes only (R37).

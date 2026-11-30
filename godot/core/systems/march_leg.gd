@@ -98,6 +98,10 @@ static func leg(game: Game, steps: StepCosts, army: Army, winter: bool, points: 
 	while mp > 0 and w.goal >= 0 and not w.arrived():
 		var nxt := w.rem[0] if not w.rem.is_empty() else -1
 		var d := Movement.direction(m, w.end, nxt) if nxt >= 0 else -1
+		# #487: past its first step a leg never reads the truth of an undiscovered hex: it ends there as before any fog step.
+		if not first and FogStep.is_fog(mapped, nxt) and not Sight.sees(game, w.tag, m.hex_of(nxt)):
+			w.status = FogStep.WHY
+			break
 		var c: int = steps.cost(w.end, d, winter) if d >= 0 else StepCosts.BLOCKED
 		var open := c != StepCosts.BLOCKED and Movement.open_step(game, w.tag, m.hex_of(nxt), w.goal_hex)
 		if not open:
@@ -228,7 +232,7 @@ static func _count_replan(game: Game, w: MarchLeg) -> bool:
 
 static func _no_way(game: Game, w: MarchLeg, to: Vector2i = Army.NO_HEX) -> void:
 	w.status = Movement.WHY_NO_WAY
-	w.text = "no way to %s" % Military.hex_text(game, w.goal_hex if to == Army.NO_HEX else to)
+	w.text = "no way to %s" % Military.hex_text(game, w.goal_hex if to == Army.NO_HEX else to, w.tag)
 
 
 
