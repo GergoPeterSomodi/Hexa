@@ -56,6 +56,8 @@ var _only := ""
 var _ai_map := ""
 var _ai_scenario := ""
 var _r: Dictionary = {}
+var _started := Time.get_ticks_msec()
+var _stage_at := _started
 
 
 func _initialize() -> void:
@@ -94,15 +96,20 @@ func _initialize() -> void:
 		quit(_finish_war() if code == 0 else code)
 		return
 	code = _measure()
-	if code == 0:
-		code = _war_rows()
-	if code == 0:
-		code = _europe_40()
-	if code == 0:
-		code = PerfMoves.measure(_r)
-	if code == 0:
-		code = _ai_rows("", "", true)
+	_stage("season and views")
+	for part: Array in [["war rows", _war_rows], ["40 seasons", _europe_40], ["moves rows", PerfMoves.measure.bind(_r)],
+			["AI rows", _ai_rows.bind("", "", true)]]:
+		if code == 0:
+			code = (part[1] as Callable).call()
+			_stage(str(part[0]))
 	quit(_finish() if code == 0 else code)
+
+
+## A line when a part is done: a run that hits the job's time limit shows how far it got.
+func _stage(part: String) -> void:
+	var now := Time.get_ticks_msec()
+	print("perf_core: %s done in %.0f s (%.0f s in all)" % [part, float(now - _stage_at) / 1000.0, float(now - _started) / 1000.0])
+	_stage_at = now
 
 
 ## The war or moves rows alone (--only=war, --only=moves): the rows of the budget that this run measured, printed with their verdicts, the results in the

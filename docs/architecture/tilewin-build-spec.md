@@ -567,6 +567,10 @@ TW1 recorded the baseline of the existing rows; TW18 adds the new rows and measu
 | `hud_frame_worst_ms`, `hex_menu_war_ms`, `works_card_push_ms`, `army_panel_open_ms` | as today | as today | unchanged | baseline from TW1 |
 
 **As built:** the core rows are `tile_view_ms`, `tile_view_worst_ms`, `tile_army_ms` and `tile_buildings_ms` (with `tile_buildings_gains_ms`, known over its limit, issue 458); the UI rows are `tile_window_open_ms`, `tile_tab_switch_ms`, `gain_fill_frame_ms` and `raise_screen_open_ms` (`tools/ui/perf_ui_tile.gd`; budgets in `tests/perf_core_budget.json` and `tests/perf_ui_budget.json`).
+`tile_view_ms` and `tile_view_worst_ms` run on the made-up Europe, cold, over 100 land hexes of the largest country spread
+evenly (every one of its 9,682 hexes cold took about 40 minutes, issue 491); `tile_view_warm_ms` and
+`tile_view_warm_worst_ms` time the hex's own view over every one of them with the country's shared views warm, under the
+same limits.
 
 If `tile_window_open_ms` passes its limit: the open tab fills on the frame after the header. If a single gain passes 12 ms
 (one fill frame), `TileBuildings.gain` reuses one `EconomyPreview` base per frame for all rows (the M4 cache key).

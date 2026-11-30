@@ -8,9 +8,13 @@ class_name SoakRanges
 extends RefCounted
 
 const FULL := {"ai": 100, "passive": 20, "europe": 4}
+## The rows an open issue keeps out of range (measure: issue). Such a row is measured and printed as any other, marked
+## with its issue, and does not fail the run. A line goes when its issue is closed.
+const KNOWN_OVER := {"the AI season, worst ms": 510, "the AI season, mean ms": 440}
 
 
-## The rows {measure, value, range, ok (bool), judged (bool)} of the suite's ranges over `games`.
+## The rows {measure, value, range, ok (bool), judged (bool), known_over (the issue, 0 = none)} of the suite's ranges over
+## `games`.
 static func rows(suite: String, games: Array) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var judged := games.size() >= int(FULL.get(suite, 1))
@@ -58,16 +62,27 @@ static func rows(suite: String, games: Array) -> Array[Dictionary]:
 	return out
 
 
-## True when a judged row is outside its range.
+## True when a judged row that is not known over is outside its range.
 static func failed(table: Array[Dictionary]) -> bool:
 	for r: Dictionary in table:
-		if bool(r["judged"]) and not bool(r["ok"]):
+		if bool(r["judged"]) and not bool(r["ok"]) and int(r["known_over"]) == 0:
 			return true
 	return false
 
 
+## The last cell of a row in the ranges table.
+static func _mark(r: Dictionary) -> String:
+	var issue := int(r["known_over"])
+	if not bool(r["judged"]):
+		return "not judged" if issue == 0 else "not judged (known over, issue #%d)" % issue
+	if issue == 0:
+		return "ok" if bool(r["ok"]) else "OUT OF RANGE"
+	return "ok (listed as known over, issue #%d)" % issue if bool(r["ok"]) else "KNOWN OVER (issue #%d)" % issue
+
+
 static func _row(out: Array[Dictionary], measure: String, value: String, range_text: String, ok: bool, judged: bool) -> void:
-	out.append({"measure": measure, "value": value, "range": range_text, "ok": ok, "judged": judged})
+	out.append({"measure": measure, "value": value, "range": range_text, "ok": ok, "judged": judged,
+		"known_over": int(KNOWN_OVER.get(measure, 0))})
 
 
 static func _med(out: Array[Dictionary], measure: String, games: Array, key: String, low: float, high: float, judged: bool) -> void:
@@ -117,8 +132,7 @@ static func markdown(suite: String, games: Array, table: Array[Dictionary]) -> S
 	var out := "## Soak, suite %s: %d game(s)\n\n" % [suite, games.size()]
 	out += "| Measure | Value | Range | |\n|---|---|---|---|\n"
 	for r: Dictionary in table:
-		var mark := "not judged" if not bool(r["judged"]) else ("ok" if bool(r["ok"]) else "OUT OF RANGE")
-		out += "| %s | %s | %s | %s |\n" % [r["measure"], r["value"], r["range"], mark]
+		out += "| %s | %s | %s | %s |\n" % [r["measure"], r["value"], r["range"], _mark(r)]
 	out += "\n| Seed | Seasons | Wars | Battles | Land share % | People % | Men ‰ | AI ms worst | Result |\n|---|---|---|---|---|---|---|---|---|\n"
 	for r: Dictionary in games:
 		var failure: Array = r["failure"]

@@ -6,7 +6,10 @@
 ## Windowed (a GPU, or Mesa's software renderer under xvfb in CI), sync off, 1920 x 1080:
 ##   godot --path godot -s res://tools/perf_map.gd -- [--gpu-limits] [--out=perf.json] [--summary=summary.md]
 ##         [--cols=494 --rows=247 --seed=1480] [--budget=res://tests/perf_budget.json] [--frames=240]
-##         [--cpu-scale=2.0] [--countries=60]
+##         [--cpu-scale=2.0] [--countries=60] [--pan-seconds=10]
+## `--pan-seconds=S` (0 = off) ends a timed pan after S seconds once it has PerfParchment.MIN_FRAMES frames, and its settling after a
+## quarter of that: a software renderer draws the whole-map zooms so slowly that the fixed frame count did not finish
+## within the nightly job's time limit (#491). Only frame rows (class gpu) read the timed pans.
 ## M2 (m2-build-spec.md section 9): after the map passes a `--countries=N` pass (60 by default, 0 = off) puts the made-up
 ## scenario (FakeScenario) on the map and measures the overlay, the borders, an owner change, the country names and the
 ## owner-mode frames (rows `owner_*`, `height_bytes_ms`, `overlay_setup_ms`, `mode_switch_ms`, `borders_all_ms`,
@@ -41,6 +44,8 @@ var _cols := 494
 var _rows := 247
 var _seed := 1480
 var _timed := 240
+var _pan_seconds := 0.0
+var _stage_at := Time.get_ticks_msec()
 var _gpu_limits := false
 var _cpu_scale := 1.0
 var _out := ""
@@ -79,6 +84,8 @@ func _initialize() -> void:
 			_seed = int(arg.substr(7))
 		elif arg.begins_with("--frames="):
 			_timed = int(arg.substr(9))
+		elif arg.begins_with("--pan-seconds="):
+			_pan_seconds = float(arg.substr(14))
 		elif arg.begins_with("--out="):
 			_out = arg.substr(6)
 		elif arg.begins_with("--summary="):
@@ -130,12 +137,25 @@ func _measure() -> int:
 	await process_frame
 	_r["video_mb_summer"] = _video_mb() - video_before
 	await _fill()
+	_stage("fill")
 	_chunk_lines()
+	_stage("chunk lines")
 	await _frame_times()
+	_stage("tile frames")
 	await _builds()
+	_stage("builds")
 	await _season_swaps(video_before)
+	_stage("season swaps")
 	await _countries_pass()
+	_stage("countries and parchment")
 	return _finish()
+
+
+## A line when a part is done: a run that hits the job's time limit shows how far it got.
+func _stage(part: String) -> void:
+	var now := Time.get_ticks_msec()
+	print("perf_map: %s done in %.0f s" % [part, float(now - _stage_at) / 1000.0])
+	_stage_at = now
 
 
 func _ms_since(start_usec: int) -> float:
@@ -252,16 +272,20 @@ func _frame_times() -> void:
 func _pan(zoom: float, what: String) -> Dictionary:
 	var size := Vector2(float(_cols) * MapTiles.CELL.x, float(_rows) * MapTiles.ROW)
 	_camera.zoom = Vector2(zoom, zoom)
+	var settling := Time.get_ticks_usec()
 	for i: int in SETTLE:
 		_camera.position = size * Vector2(0.3, 0.4)
 		if _pan_hook.is_valid():
 			_pan_hook.call()
 		await process_frame
+		if i + 1 >= PerfParchment.SETTLE_MIN and PerfParchment.pan_over(settling, _pan_seconds * 0.25):
+			break
 	var last := Time.get_ticks_usec()
 	var worst := 0
 	var start := last
+	var frames := 0
 	for i: int in _timed:
-		var sweep := float(i) / float(_timed)
+		var sweep := PerfParchment.pan_share(i, _timed, start, _pan_seconds)
 		_camera.position = size * Vector2(0.3 + 0.4 * sweep, 0.4 + 0.2 * sin(sweep * TAU))
 		if _pan_hook.is_valid():
 			_pan_hook.call()
@@ -269,10 +293,13 @@ func _pan(zoom: float, what: String) -> Dictionary:
 		var now := Time.get_ticks_usec()
 		worst = maxi(worst, now - last)
 		last = now
+		frames += 1
+		if frames >= PerfParchment.MIN_FRAMES and PerfParchment.pan_over(start, _pan_seconds):
+			break
 	return {
-		"what": what, "zoom": zoom,
+		"what": what, "zoom": zoom, "frames": frames,
 		"hexes_on_screen": int((float(FRAME.x) / zoom / MapTiles.CELL.x) * (float(FRAME.y) / zoom / MapTiles.ROW)),
-		"mean_ms": float(last - start) / 1000.0 / float(_timed), "worst_ms": float(worst) / 1000.0,
+		"mean_ms": float(last - start) / 1000.0 / float(maxi(frames, 1)), "worst_ms": float(worst) / 1000.0,
 		"draw_calls": int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 		"objects": int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
 	}
@@ -414,7 +441,7 @@ func _countries_pass() -> void:
 		_add_labels()
 	await _owner_changes()
 	await _owner_frames()
-	await PerfParchment.measure(self, _r, _map, _countries, _seed, _timed, _dry)  # the parchment_* rows
+	await PerfParchment.measure(self, _r, _map, _countries, _seed, _timed, _dry, _pan_seconds)  # the parchment_* rows
 
 
 ## CPU time of `set_mode`, worst of four switches (it ends in Owner mode). The frame wait sits outside the timing:
@@ -658,12 +685,13 @@ func _markdown(limit_rows: String) -> String:
 	if _dry:
 		return _markdown_dry(limit_rows)
 	var s := "## Map speed (fake Europe %d x %d = %d hexes, seed %d)\n\n" % [_cols, _rows, _r["hexes"], _seed]
-	s += "Renderer: %s, window %s, %d timed frames a zoom. GPU limits %s.\n\n" % [
-		_r["renderer"], _r["window"], _timed, "enforced" if _gpu_limits else "reported only"]
-	s += "| Frame (panning) | hexes on screen | mean ms | worst ms | draw calls | objects |\n|---|---|---|---|---|---|\n"
+	var cut := "" if _pan_seconds <= 0.0 else " (a pan ends after %.0f s once it has %d)" % [_pan_seconds, PerfParchment.MIN_FRAMES]
+	s += "Renderer: %s, window %s, %d timed frames a zoom%s. GPU limits %s.\n\n" % [
+		_r["renderer"], _r["window"], _timed, cut, "enforced" if _gpu_limits else "reported only"]
+	s += "| Frame (panning) | hexes on screen | frames | mean ms | worst ms | draw calls | objects |\n|---|---|---|---|---|---|---|\n"
 	for row: Dictionary in _r["frames"]:
-		s += "| %s, zoom %s | %d | %.2f | %.2f | %d | %d |\n" % [row["what"], str(row["zoom"]), row["hexes_on_screen"],
-			row["mean_ms"], row["worst_ms"], row["draw_calls"], row["objects"]]
+		s += "| %s, zoom %s | %d | %d | %.2f | %.2f | %d | %d |\n" % [row["what"], str(row["zoom"]), row["hexes_on_screen"],
+			row["frames"], row["mean_ms"], row["worst_ms"], row["draw_calls"], row["objects"]]
 	s += "\n| Fill | value |\n|---|---|\n"
 	s += "| map built (FakeMap) | %.0f ms |\n" % _r["map_build_ms"]
 	s += "| first screen (zoom 0.5) | %.1f ms |\n| all slices (CPU) | %.0f ms in %d slices, worst slice %.1f ms, worst frame while filling %.1f ms |\n" % [
@@ -690,10 +718,10 @@ func _markdown(limit_rows: String) -> String:
 func _markdown_countries() -> String:
 	if not _r.has("countries"):
 		return ""
-	var s := "\n| Owner mode (panning, borders and names on) | hexes on screen | mean ms | worst ms | draw calls | objects |\n|---|---|---|---|---|---|\n"
+	var s := "\n| Owner mode (panning, borders and names on) | hexes on screen | frames | mean ms | worst ms | draw calls | objects |\n|---|---|---|---|---|---|---|\n"
 	for row: Dictionary in _r.get("owner_frames", []):
-		s += "| zoom %s | %d | %.2f | %.2f | %d | %d |\n" % [str(row["zoom"]), row["hexes_on_screen"], row["mean_ms"],
-			row["worst_ms"], row["draw_calls"], row["objects"]]
+		s += "| zoom %s | %d | %d | %.2f | %.2f | %d | %d |\n" % [str(row["zoom"]), row["hexes_on_screen"], row["frames"],
+			row["mean_ms"], row["worst_ms"], row["draw_calls"], row["objects"]]
 	s += "\n| Countries | value |\n|---|---|\n"
 	s += "| made-up scenario | %d countries, built in %.0f ms (growth alone %.0f ms, equals the stored owner: %s) |\n" % [
 		_r["countries"], _r["scenario_build_ms"], _r["scenario_grow_ms"], str(_r["scenario_grow_matches"])]

@@ -32,6 +32,8 @@ const CHANGES := 24
 const VIEWS := 24
 const COLD_RUNS := 3
 const SETTLE := 20
+const MIN_FRAMES := 10  # the fewest frames a pan cut short by --pan-seconds times (perf_map's pans too)
+const SETTLE_MIN := 3  # and the fewest it settles
 const BAND_STEPS := 30  # frames a cross-fade is spread over
 const MB := 1048576.0
 const NOT_DONE := 1.0e9  # a row that was not measured as it says
@@ -74,6 +76,7 @@ var _tree: SceneTree = null
 var _r: Dictionary = {}
 var _dry := false
 var _timed := 240
+var _pan_seconds := 0.0  # perf_map's --pan-seconds: the time limit of a timed pan or cross-fade, 0 = none
 var _camera: Camera2D = null
 var _europe: Sheet = null
 var _italy: Sheet = null
@@ -84,12 +87,13 @@ var _broken: Dictionary[String, bool] = {}  # the rows given NOT_DONE
 
 ## Measures every row into `r` (KEYS) and leaves the table in r["parchment_table"]. `map` is the made-up Europe.
 static func measure(tree: SceneTree, r: Dictionary, map: MapData, countries: int, seed_value: int, timed: int,
-		dry: bool) -> void:
+		dry: bool, pan_seconds: float = 0.0) -> void:
 	var run := PerfParchment.new()
 	run._tree = tree
 	run._r = r
 	run._dry = dry
 	run._timed = timed
+	run._pan_seconds = pan_seconds
 	await run._run(map, countries, seed_value)
 
 
@@ -458,6 +462,23 @@ static func _border_picks(game: Game) -> Array[Dictionary]:
 # ----- the frame rows (windowed) -------------------------------------------------------------------------------------
 
 
+## Whether `seconds` have passed since `from_usec`; never when `seconds` is 0 (no limit).
+static func pan_over(from_usec: int, seconds: float) -> bool:
+	return seconds > 0.0 and float(Time.get_ticks_usec() - from_usec) >= seconds * 1.0e6
+
+
+## How far along its way (0 to 1) frame `i` of `count` of a pan is: by the frame count, or by the clock when a pan with a
+## time limit is further on by that, so a pan cut short still crosses the whole way. The clock takes it no further than
+## frame `i` of a pan of MIN_FRAMES would be (its last frame at the end), so very slow frames do not reach the end early
+## and then time a still camera.
+static func pan_share(i: int, count: int, from_usec: int, seconds: float) -> float:
+	var share := float(i) / float(count)
+	if seconds > 0.0:
+		var by_clock := float(Time.get_ticks_usec() - from_usec) / (seconds * 1.0e6)
+		share = maxf(share, minf(by_clock, float(i + 1) / float(MIN_FRAMES)))
+	return minf(share, 1.0)
+
+
 ## The made-up Europe panning with the parchment solid: Terrain and Owner at the switch and the limit zoom, Goods at
 ## those and at GOODS_ZOOMS.
 func _frame_rows() -> void:
@@ -500,20 +521,29 @@ func _parchment_frame(sheet: Sheet, at: Vector2, zoom: float, delta: float) -> f
 
 
 func _pan(sheet: Sheet, zoom: float) -> Dictionary:
-	for _n: int in SETTLE:
+	var settling := Time.get_ticks_usec()
+	for n: int in SETTLE:
 		_parchment_frame(sheet, sheet.pan(0, _timed), zoom, 0.0)
 		await _tree.process_frame
+		if n + 1 >= SETTLE_MIN and pan_over(settling, _pan_seconds * 0.25):
+			break
 	var last := Time.get_ticks_usec()
 	var start := last
 	var worst := 0
+	var frames := 0
 	for k: int in _timed:
-		_parchment_frame(sheet, sheet.pan(k, _timed), zoom, 1.0 / 60.0)
+		var share := pan_share(k, _timed, start, _pan_seconds)
+		_parchment_frame(sheet, sheet.pan(roundi(share * _timed), _timed), zoom, 1.0 / 60.0)
 		await _tree.process_frame
 		var now := Time.get_ticks_usec()
 		worst = maxi(worst, now - last)
 		last = now
+		frames += 1
+		if frames >= MIN_FRAMES and pan_over(start, _pan_seconds):
+			break
 	return {
-		"zoom": zoom, "mean_ms": float(last - start) / 1000.0 / float(_timed), "worst_ms": float(worst) / 1000.0,
+		"zoom": zoom, "frames": frames, "mean_ms": float(last - start) / 1000.0 / float(maxi(frames, 1)),
+		"worst_ms": float(worst) / 1000.0,
 		"draw_calls": int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 		"objects": int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
 	}
@@ -583,11 +613,14 @@ func _fades(sheet: Sheet, under: Callable, what: String) -> float:
 		under.call(in_zoom, _parchment_frame(sheet, middle, in_zoom, 0.0))
 		await _tree.process_frame
 	var last := Time.get_ticks_usec()
+	var began := last
 	var timed := 0
 	var total := 0
 	var worst := 0
+	var cut := false  # --pan-seconds ended it with fewer frames: that is not a problem of the cross-fade
 	for k: int in _timed * 4:
-		if timed >= _timed:
+		cut = timed >= MIN_FRAMES and pan_over(began, _pan_seconds)
+		if timed >= _timed or cut:
 			break
 		var at := middle + sheet.size * Vector2(0.1 * sin(float(k) * 0.05), 0.05 * cos(float(k) * 0.05))
 		var alpha := _parchment_frame(sheet, at, zoom, delta)
@@ -606,11 +639,12 @@ func _fades(sheet: Sheet, under: Callable, what: String) -> float:
 			zoom = out_zoom
 	sheet.map_node.visible = false
 	sheet.names.visible = false
-	if timed < _timed:
+	if timed < _timed and not cut:
 		_problem("parchment_band_frame_worst_ms", "%s: only %d frames of the cross-fade" % [what, timed])
 		if timed == 0:
 			return NOT_DONE
-	_frames.append({"what": "cross-fade, %s" % what, "zoom": out_zoom, "mean_ms": float(total) / 1000.0 / float(timed),
+	_frames.append({"what": "cross-fade, %s" % what, "zoom": out_zoom, "frames": timed,
+		"mean_ms": float(total) / 1000.0 / float(timed),
 		"worst_ms": float(worst) / 1000.0,
 		"draw_calls": int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 		"objects": int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))})
@@ -627,8 +661,8 @@ func _table() -> String:
 	for line: String in _info:
 		s += "| | %s |\n" % line
 	if not _frames.is_empty():
-		s += "\n| Parchment (panning) | zoom | mean ms | worst ms | draw calls | objects |\n|---|---|---|---|---|---|\n"
+		s += "\n| Parchment (panning) | zoom | frames | mean ms | worst ms | draw calls | objects |\n|---|---|---|---|---|---|---|\n"
 		for row: Dictionary in _frames:
-			s += "| %s | %.4f | %.2f | %.2f | %d | %d |\n" % [row["what"], row["zoom"], row["mean_ms"], row["worst_ms"],
-				row["draw_calls"], row["objects"]]
+			s += "| %s | %.4f | %d | %.2f | %.2f | %d | %d |\n" % [row["what"], row["zoom"], row["frames"], row["mean_ms"],
+				row["worst_ms"], row["draw_calls"], row["objects"]]
 	return s

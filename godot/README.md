@@ -363,6 +363,15 @@ check) and **Check** (the deep validation; its lines go to `facts` and the Outpu
   test or 1.5 million in a process, too much memory or a timeout. Locally: `python tools/run_gut.py --godot <engine>`
   (all groups, one run at a time on a machine). A newer push cancels a branch's older run, never one on master.
 - `ui-shots`: on pull requests touching `shell/{app,ui,hud,screens,input}/` (or manual dispatch), renders 1x/2x UI screenshots (`shot_ui.gd`) and checks UI budgets (`perf_ui.gd`) under `xvfb-run` + Mesa.
-- `perf`: nightly (and manual dispatch), `tools/perf_map.gd` on the fake Europe map.
+- `perf-map`: nightly (and manual dispatch), `tools/perf_map.gd` on the fake Europe map under `xvfb-run` + Mesa, with
+  `--pan-seconds=10`: the software renderer is too slow for 240 frames a pan, so a timed pan ends after 10 s (at least 10
+  frames; only the reported frame times read them).
+- `perf-core`: nightly (and manual dispatch), `tools/perf_core.gd` against `tests/perf_core_budget.json`, headless.
+- `soak` and `soak-ranges`: nightly (and manual dispatch), `tools/soak.gd` (four `ai` runs, `passive`, a `europe` run a
+  seed), then the `ai` and `europe` ranges over the merged reports.
+- `nightly-report`: after a scheduled run, opens or comments on the issue "Nightly run is red" when one of the jobs above
+  did not succeed, and closes it after a green night. Their measuring steps have time limits below their jobs', so that a
+  step that runs too long makes the run fail instead of "cancelled". A push never cancels the scheduled run (its own
+  concurrency group).
 - `export-windows` / `smoke-windows`: on a tag `v0.3.*` (or manual dispatch), builds the Windows zip and runs a smoke start on a Windows runner.
 - `frozen-python`: fails any pull request that changes a file under `hexa/` (frozen since v0.2.2).

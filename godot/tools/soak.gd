@@ -1,7 +1,7 @@
 ## The soak (docs/architecture/m8-build-spec.md 4.17, D41; M8 plan K22): all-AI games (and the passive seat's) for many seeds, the
 ## invariants of tests/core/invariants.gd after every season, the expected ranges, a JSON report and a Markdown summary. A failed game
 ## ends with the lines of its broken invariants and the line that replays it; the exit code is 1 on a broken game, an engine or script
-## error, or a judged range out of range. Headless, no GUT. Suites: ai (seeds 1-100, 80 seasons), passive (1-20, 80), europe (1-4, 40).
+## error, or a judged range out of range (not one SoakRanges lists as known over). Headless, no GUT. Suites: ai (seeds 1-100, 80 seasons), passive (1-20, 80), europe (1-4, 40).
 ##
 ##   godot --headless --path godot -s res://tools/soak.gd -- --suite=ai --seeds=1-25 --seasons=80 --out=soak.json --summary=FILE
 ##   godot --headless --path godot -s res://tools/soak.gd -- --quick                  # every suite, short

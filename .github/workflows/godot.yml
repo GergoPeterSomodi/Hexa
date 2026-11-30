@@ -9,8 +9,13 @@ name: godot
 # - gut: the GUT tests, on the same pushes, one parallel job per group of tools/run_gut.py (which also holds the
 #   guards against a false pass). It does not wait for `checks`, so a red check never hides the tests;
 # - ui-shots: on pull requests touching shell UI/input or by hand, renders UI pictures (1x & 2x) and checks UI budgets under xvfb;
-# - perf: nightly and by hand, tools/perf_map.gd on the made-up Europe map with the full tileset (m1-build-spec section 9), then
-#   tools/perf_core.gd (headless) on the same size of world: the season, the stats, a save and a load (m3-build-spec section 8);
+# - perf-map: nightly and by hand, tools/perf_map.gd on the made-up Europe map with the full tileset (m1-build-spec section 9);
+# - perf-core: with it, tools/perf_core.gd (headless) on the same size of world: the season, the stats, a save and a load
+#   (m3-build-spec section 8). A job of its own, so that a map that is slow to draw never keeps the core rows from running;
+# - soak, soak-ranges: nightly and by hand, all-AI games and the ranges over each suite (m8-build-spec section 4.17);
+# - nightly-report: after a nightly run, opens or comments on the issue "Nightly run is red" when any of those jobs did
+#   not succeed, and closes it after a green night. The measuring steps have their own time limits, below their job's: a
+#   step past its limit fails the job, where a job past its limit only ends as "cancelled", like a run nobody wanted;
 # - export-windows and smoke-windows: on a tag v0.3.*, or by hand, the Windows zip and a smoke start on a Windows runner.
 # The 0.3.0 map job (rebuild of europe_1480.json) is gone with that map (M0, step R3). A check of the committed map
 # file against its builder comes back with the new map file (architecture section 4.2); the goldens come with M1.
@@ -18,7 +23,7 @@ name: godot
 on:
   workflow_dispatch:      # a playtest build of master: the Windows zip without a tag (and the speed job)
   schedule:
-    - cron: "41 3 * * *"  # the nightly speed job (perf) only
+    - cron: "41 3 * * *"  # the nightly speed, soak and report jobs only
   pull_request:
   push:
     branches: ["**"]
@@ -254,15 +259,16 @@ jobs:
           path: ${{ runner.temp }}/gut
           if-no-files-found: ignore
 
-  # The speed job: no GPU on the runner, so the window is Mesa's software OpenGL (llvmpipe) under xvfb. Frame times
+  # The map speed job: no GPU on the runner, so the window is Mesa's software OpenGL (llvmpipe) under xvfb. Frame times
   # are reported, not enforced (tests/perf_budget.json: class gpu; run `--gpu-limits` on real hardware). The CPU limits
   # (fill, season swap, chunk rebuild, one build) and the memory limits fail the job; the runner is about twice as slow
-  # as the PC the limits were read on, hence --cpu-scale.
-  perf:
+  # as the PC the limits were read on, hence --cpu-scale. The software renderer draws the whole-map zooms so slowly that the
+  # fixed 240 frames a pan did not finish in 30 minutes: --pan-seconds ends a timed pan after 10 s (at least 10 frames).
+  perf-map:
     name: map speed (fake Europe)
     if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Set up Godot
@@ -280,9 +286,11 @@ jobs:
         run: |
           "$GODOT" --headless --path godot --import > import.log 2>&1 || { cat import.log; exit 1; }
       - name: Measure (section 9 table in the job summary)
+        timeout-minutes: 45
         run: |
           set -uo pipefail
-          xvfb-run -a -s "-screen 0 1920x1080x24" "$GODOT" --path godot --rendering-driver opengl3             -s res://tools/perf_map.gd -- --cpu-scale=2.0 --out="$RUNNER_TEMP/perf.json" --summary="$GITHUB_STEP_SUMMARY" 2>&1 | tee perf.log
+          xvfb-run -a -s "-screen 0 1920x1080x24" "$GODOT" --path godot --rendering-driver opengl3 \
+            -s res://tools/perf_map.gd -- --cpu-scale=2.0 --pan-seconds=10 --out="$RUNNER_TEMP/perf.json" --summary="$GITHUB_STEP_SUMMARY" 2>&1 | tee perf.log
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
             echo "::error::The map is over a CPU or memory limit of godot/tests/perf_budget.json (see the job summary)."
@@ -295,7 +303,24 @@ jobs:
           name: perf-map
           path: ${{ runner.temp }}/perf.json
           if-no-files-found: ignore
+
+  # The core speed job: headless, no display.
+  perf-core:
+    name: core speed (fake Europe)
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Godot
+        uses: ./.github/actions/setup-godot
+      - name: Warm up the import cache (output discarded)
+        run: '"$GODOT" --headless --path godot --import > /dev/null 2>&1 || true'
+      - name: Import the project
+        run: |
+          "$GODOT" --headless --path godot --import > import.log 2>&1 || { cat import.log; exit 1; }
       - name: Measure the core (m3-build-spec section 8 table in the job summary)
+        timeout-minutes: 75
         run: |
           set -uo pipefail
           "$GODOT" --headless --path godot -s res://tools/perf_core.gd -- --cpu-scale=2.0 --out="$RUNNER_TEMP/perf_core.json" --summary="$GITHUB_STEP_SUMMARY" 2>&1 | tee perf_core.log
@@ -370,8 +395,9 @@ jobs:
           path: ${{ runner.temp }}/perf_ui.json
           if-no-files-found: ignore
 
-  # The soak (m8-build-spec section 4.17): all-AI games with the invariants every season. Six runs: the `ai` suite in four shards of
-  # 25 seeds, `passive` and `europe`; each uploads its JSON; soak-ranges judges the `ai` ranges over the 100 games.
+  # The soak (m8-build-spec section 4.17): all-AI games with the invariants every season. Nine runs: the `ai` suite in four
+  # shards of 25 seeds, `passive`, and `europe` a seed a run (its four games did not fit one job's two hours); each uploads
+  # its JSON; soak-ranges judges the `ai` ranges over the 100 games and the `europe` range over its 4.
   soak:
     name: soak (${{ matrix.suite }} ${{ matrix.seeds }})
     if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
@@ -386,7 +412,10 @@ jobs:
           - {suite: ai, seeds: "51-75", seasons: 80, name: ai-3}
           - {suite: ai, seeds: "76-100", seasons: 80, name: ai-4}
           - {suite: passive, seeds: "1-20", seasons: 80, name: passive}
-          - {suite: europe, seeds: "1-4", seasons: 40, name: europe}
+          - {suite: europe, seeds: "1", seasons: 40, name: europe-1}
+          - {suite: europe, seeds: "2", seasons: 40, name: europe-2}
+          - {suite: europe, seeds: "3", seasons: 40, name: europe-3}
+          - {suite: europe, seeds: "4", seasons: 40, name: europe-4}
     steps:
       - uses: actions/checkout@v4
       - name: Set up Godot
@@ -397,6 +426,7 @@ jobs:
         run: |
           "$GODOT" --headless --path godot --import > import.log 2>&1 || { cat import.log; exit 1; }
       - name: Play the games (tables in the job summary)
+        timeout-minutes: 105
         run: |
           set -uo pipefail
           "$GODOT" --headless --path godot -s res://tools/soak.gd -- --suite=${{ matrix.suite }} --seeds=${{ matrix.seeds }} \
@@ -415,7 +445,7 @@ jobs:
           if-no-files-found: ignore
 
   soak-ranges:
-    name: soak ranges (ai, 100 games)
+    name: soak ranges (ai, europe)
     needs: soak
     if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
@@ -436,6 +466,7 @@ jobs:
           path: ${{ runner.temp }}/soak
           merge-multiple: true
       - name: Judge the ai ranges over the 100 games
+        timeout-minutes: 5
         run: |
           set -uo pipefail
           "$GODOT" --headless --path godot -s res://tools/soak.gd -- \
@@ -445,6 +476,65 @@ jobs:
           if [ "$status" -ne 0 ] || grep -qE 'SCRIPT ERROR|Parse Error' ranges.log; then
             echo "::error::An expected range of the ai suite is broken (see the job summary)."
             exit 1
+          fi
+      - name: Download the four europe reports
+        if: success() || failure()
+        uses: actions/download-artifact@v4
+        with:
+          pattern: soak-europe-*
+          path: ${{ runner.temp }}/soak
+          merge-multiple: true
+      # A missing report fails the step, so a suite short of a game never passes unjudged.
+      - name: Judge the europe range over the 4 games
+        if: success() || failure()
+        timeout-minutes: 5
+        run: |
+          set -uo pipefail
+          "$GODOT" --headless --path godot -s res://tools/soak.gd -- \
+            --merge="$RUNNER_TEMP/soak/soak-europe-1.json,$RUNNER_TEMP/soak/soak-europe-2.json,$RUNNER_TEMP/soak/soak-europe-3.json,$RUNNER_TEMP/soak/soak-europe-4.json" \
+            --summary="$GITHUB_STEP_SUMMARY" 2>&1 | tee ranges_europe.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ] || grep -qE 'SCRIPT ERROR|Parse Error' ranges_europe.log; then
+            echo "::error::The europe range is broken or a report is missing (see the job summary)."
+            exit 1
+          fi
+
+  # A red night is told to the owner as an issue: GitHub's own mail says little, and nothing for a cancelled run.
+  nightly-report:
+    name: nightly report
+    needs: [perf-map, perf-core, soak, soak-ranges]
+    if: always() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open, update or close the issue "Nightly run is red"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          RESULTS: ${{ toJSON(needs) }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          title="Nightly run is red"
+          bad=$(jq -r 'to_entries[] | select(.value.result != "success") | "- \(.key): \(.value.result)"' <<< "$RESULTS")
+          number=$(gh issue list --state open --label ci --limit 200 --json number,title \
+            --jq "map(select(.title == \"$title\")) | .[0].number // empty")
+          if [ -z "$bad" ]; then
+            if [ -n "$number" ]; then
+              gh issue close "$number" --comment "Green again at $COMMIT: $RUN_URL"
+            fi
+            exit 0
+          fi
+          printf -v body '@%s the nightly run at %s did not succeed: %s\n\n%s\n\nThe job summaries on that page name the rows and ranges that failed.\n\nDone when: a nightly run is green (this issue then closes itself).' \
+            "$OWNER" "$COMMIT" "$RUN_URL" "$bad"
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "$title" --label bug --label ci --label godot --body "$body"
           fi
 
   export-windows:

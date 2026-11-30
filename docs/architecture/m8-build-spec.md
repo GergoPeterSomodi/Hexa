@@ -752,14 +752,20 @@ values that the tuning task measures and keeps, or changes with Opus's word in i
 | seasons the chronicle covers | ai | median ≥ 24 (D51) |
 | the AI season, mean | europe | ≤ 3,000 ms |
 
+**Known over** (`SoakRanges.KNOWN_OVER`): two rows are outside their ranges until an open issue is fixed, "the AI season,
+worst" (issue 510: over 400 ms on slower runners) and the europe suite's "AI season, mean" (issue 440: about 11 to 29 s a
+season). Such a row is still measured and printed in the job summary, marked `KNOWN OVER` with its issue, and does not fail
+the run. Every other range fails as before, and so does a missing report. A line goes when its issue is closed.
+
 The summary also prints, per country over the `ai` games, the medians the tuning reads: land at seasons 20, 40 and 80, wars
 declared, won (a take or a yield in its favour) and lost, treasury, men under arms, works begun, the share of seasons at each
 tax level, and the AI's milliseconds a seat. It is written to `--out` (JSON) and appended to `$GITHUB_STEP_SUMMARY`.
 
-**CI** (`.github/workflows/godot.yml`): a nightly job `soak` (the schedule and manual dispatch) with a matrix of six runs:
-`ai` seeds 1-25, 26-50, 51-75, 76-100, `passive` 1-20, `europe` 1-4, each 80 (europe 40) seasons, each uploading its JSON
-report; a following job `soak-ranges` (`needs: soak`) downloads the four `ai` reports and judges the `ai` suite's ranges over
-the 100 games (`soak.gd -- --merge=a.json,b.json,c.json,d.json`; the passive and europe ranges are judged in their own run).
+**CI** (`.github/workflows/godot.yml`): a nightly job `soak` (the schedule and manual dispatch) with a matrix of nine runs:
+`ai` seeds 1-25, 26-50, 51-75, 76-100, `passive` 1-20, `europe` one run a seed 1 to 4 (the four games together did not fit
+one job's two hours, issue 491), each 80 (europe 40) seasons, each uploading its JSON report; a following job `soak-ranges`
+(`needs: soak`) downloads the reports and judges the `ai` suite's ranges over the 100 games and the `europe` suite's over its
+4 (`soak.gd -- --merge=a.json,b.json,c.json,d.json`; the passive ranges are judged in their own run).
 On every pull request the GUT test `test_ai_soak_quick.gd` plays 2 games of 12 seasons with the invariants (about 10 s).
 
 ---

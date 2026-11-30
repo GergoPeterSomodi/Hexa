@@ -6,22 +6,32 @@ class_name PerfTileRows
 extends RefCounted
 
 const RUNS := 20
+## The cold tile view rows time this many land hexes, spread evenly over the country (each cold call works out the whole
+## country's worth again: all 9,682 hexes of the made-up Europe's largest took about 40 minutes, #491).
+const COLD_HEXES := 100
 const COLS := 494
 const ROWS := 247
 const SEED := 1480
 const COUNTRIES := 60
 const PER_COUNTRY := 10
 const GAME_DEFS := "res://data/defs/game_defs.tres"
-## TW18 adds the tile view (every land hex of the largest country, mean and worst) and the army read (TileArmy.of with every
-## raise kind, the hex with the most options). Rows in tests/perf_core_budget.json.
-const KEYS: Array[String] = ["tile_buildings_ms", "tile_buildings_gains_ms", "tile_view_ms", "tile_view_worst_ms", "tile_army_ms"]
+## TW18 adds the tile view (mean and worst: COLD_HEXES land hexes of the largest country cold, and every one of them with
+## the country's shared views warm) and the army read (TileArmy.of with every raise kind, the hex with the most options).
+## Rows in tests/perf_core_budget.json.
+const KEYS: Array[String] = ["tile_buildings_ms", "tile_buildings_gains_ms", "tile_view_ms", "tile_view_worst_ms",
+	"tile_view_warm_ms", "tile_view_warm_worst_ms", "tile_army_ms"]
 
 
 static func measure(game: Game, tag: StringName, results: Dictionary) -> void:
 	var hex := _most_options(game, tag)
-	var view := _view_ms(game, tag)
+	var view := _view_ms(game, tag, COLD_HEXES, true)
 	results["tile_view_ms"] = view["mean"]
 	results["tile_view_worst_ms"] = view["worst"]
+	results["tile_view_cold_hexes"] = view["hexes"]
+	var warm := _view_ms(game, tag, 0, false)
+	results["tile_view_warm_ms"] = warm["mean"]
+	results["tile_view_warm_worst_ms"] = warm["worst"]
+	results["tile_view_warm_hexes"] = warm["hexes"]
 	if hex == Vector2i(-1, -1):
 		results["tile_buildings_ms"] = 0.0
 		results["tile_buildings_gains_ms"] = 0.0
@@ -34,25 +44,35 @@ static func measure(game: Game, tag: StringName, results: Dictionary) -> void:
 	results["tile_army_ms"] = _army_ms(game, tag, hex)
 
 
-## TileView.of over every land hex of the country, the cache cleared before each: the mean and the worst hex, in ms.
-static func _view_ms(game: Game, tag: StringName) -> Dictionary:
+## The tile view over `count` land hexes of the country, spread evenly (0: every one): the mean and the worst hex in ms, and
+## how many were timed. Cold: TileView.of, a new game version before each (the views are made again). Warm: one new version
+## and one untimed call that makes the shared views, then each hex's own view (TileView._make, so that 9,682 entries do not
+## push the country's worth out of the 64 of the view cache).
+static func _view_ms(game: Game, tag: StringName, count: int, cold: bool) -> Dictionary:
 	var c := Countries.by_tag(game, tag)
+	var land := PackedInt32Array() if c == null else PackedInt32Array(Territory.districts(game, c.id))
+	var n := land.size() if count <= 0 else mini(count, land.size())
+	if n == 0:
+		return {"mean": 0.0, "worst": 0.0, "hexes": 0}
 	var total := 0
 	var worst := 0
-	var n := 0
-	if c == null:
-		return {"mean": 0.0, "worst": 0.0}
-	for i: int in Territory.districts(game, c.id):
+	if not cold:
 		game.version += 1
+		TileView._make(game, tag, game.map.hex_of(land[0]))
+	for k: int in n:
+		@warning_ignore("integer_division")
+		var hex := game.map.hex_of(land[(k * land.size()) / n])
+		if cold:
+			game.version += 1
 		var t := Time.get_ticks_usec()
-		TileView.of(game, tag, game.map.hex_of(i))
+		if cold:
+			TileView.of(game, tag, hex)
+		else:
+			TileView._make(game, tag, hex)
 		var dt := Time.get_ticks_usec() - t
 		total += dt
 		worst = maxi(worst, dt)
-		n += 1
-	if n == 0:
-		return {"mean": 0.0, "worst": 0.0}
-	return {"mean": float(total) / 1000.0 / float(n), "worst": float(worst) / 1000.0}
+	return {"mean": float(total) / 1000.0 / float(n), "worst": float(worst) / 1000.0, "hexes": n}
 
 
 ## TileArmy.of on `hex` (armies and every raise row), uncached, mean of RUNS.
