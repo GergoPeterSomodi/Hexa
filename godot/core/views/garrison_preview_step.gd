@@ -23,8 +23,8 @@ static func hexes_of(game: Game, c: Country) -> Dictionary:
 
 ## The sieges phase's regrowth (Occupation.regrow_all) on the country's hexes of `hexes`, in hex index order, with the pieces
 ## and people of `view`: each garrison above its full sends the excess home, each other takes its levy. Writes the new numbers
-## into `garrison`; returns the people moved, hex index -> a signed change.
-static func season(game: Game, c: Country, view: StateView, hexes: Dictionary, garrison: Dictionary) -> Dictionary:
+## into `overlay`; returns the people moved, hex index -> a signed change.
+static func season(game: Game, c: Country, view: StateView, hexes: Dictionary, overlay: Dictionary) -> Dictionary:
 	var moved: Dictionary = {}
 	var order: Array = hexes.keys()
 	order.sort()
@@ -32,32 +32,32 @@ static func season(game: Game, c: Country, view: StateView, hexes: Dictionary, g
 		var i := int(key)
 		if int(game.state.owner[i]) != c.id:
 			continue
-		var have := _men(game, garrison, i)
+		var have := _men(game, overlay, i)
 		var over := Occupation.over_full(game, view, i, have)
 		if over > 0:
 			moved[i] = int(moved.get(i, 0)) + over
-			garrison[i] = have - over
+			overlay[i] = have - over
 			continue
 		for take: Vector2i in Occupation.levy_plan(game, view, i, have, moved):
 			moved[take.x] = int(moved.get(take.x, 0)) - take.y
 			have += take.y
-			garrison[i] = have
+			overlay[i] = have
 	return moved
 
 
 ## The works phase's trim (#499) on the pieces `landing` laid on `view` (hex index -> pair): the men each sends from its hex's
-## garrison back to its people, on the country's own hexes: hex index -> men. Writes the new numbers into `garrison`.
-static func home(game: Game, c: Country, view: StateView, landing: Dictionary, garrison: Dictionary) -> Dictionary:
+## garrison back to its people, on the country's own hexes: hex index -> men. Writes the new numbers into `overlay`.
+static func home(game: Game, c: Country, view: StateView, landing: Dictionary, overlay: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
 	for key: Variant in landing:
 		var i := int(key)
 		if int(game.state.owner[i]) != c.id:
 			continue
-		var have := _men(game, garrison, i)
+		var have := _men(game, overlay, i)
 		var over := Occupation.over_full(game, view, i, have)
 		if over > 0:
 			out[i] = over
-			garrison[i] = have - over
+			overlay[i] = have - over
 	return out
 
 
@@ -112,5 +112,5 @@ static func _reaches(game: Game, forts: Dictionary, delta: Dictionary) -> bool:
 	return false
 
 
-static func _men(game: Game, garrison: Dictionary, i: int) -> int:
-	return int(garrison.get(i, game.state.garrison[i] if i < game.state.garrison.size() else 0))
+static func _men(game: Game, overlay: Dictionary, i: int) -> int:
+	return int(overlay.get(i, game.state.garrison[i] if i < game.state.garrison.size() else 0))
