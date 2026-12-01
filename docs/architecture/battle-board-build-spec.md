@@ -89,6 +89,12 @@ the plan's section 0 does not say otherwise.
   battle to the window; `Esc` keeps nothing. With the setting `auto` no season stops; the computer's attacks still wait
   for the battles phase. The Options row reads Ask me, Fight automatically, Play them myself; `BattlesAtEnd.available`
   is gone.
+- **The setting changed while a season runs or waits** holds at once: `auto` sets the hook's `automatic` and fights a
+  waited battle that has no window yet (an open live window stays the player's); `board` takes the question away; `board`
+  and `ask` stop the season at battles again. An unchanged setting leaves a **Yes** in force.
+- **A stop and the view.** A stop closes a window left on an older battle (opened while the countries moved). After a
+  season that waited, the map goes back to the view of the `End season` press before the replay, which is timed by what
+  is in view.
 - **No replay before a waited battle** (the cut of the plan's section 0). The map shows the armies where the season has
   them; the walks play after the season. The retreat of an attack that waited for the battles phase is laid after the
   movement's walks (`ReplayPlan`).

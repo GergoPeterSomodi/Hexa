@@ -113,6 +113,7 @@ func _ready() -> void:
 	for sig: Signal in [Events.army_raised, Events.army_disbanded, Events.army_changed, Events.unit_moved,
 			Events.march_halted, Events.army_starved, Events.unit_lost, Events.season_ended]:
 		_link(sig, _mark_dirty)
+	_link(Events.battle_ended, _on_battle_ended)
 	sync()
 
 
@@ -133,6 +134,14 @@ func _link(sig: Signal, fn: Callable) -> void:
 func _mark_dirty(_a: Variant = null, _b: Variant = null, _c: Variant = null, _d: Variant = null, _e: Variant = null,
 		_f: Variant = null) -> void:
 	_dirty = true
+
+
+## A battle is over. One fought in the window ends while the world is stopped, with no _process to follow it: a lost
+## army's selection and token go at once.
+func _on_battle_ended(_hex: Vector2i, _record: int, _winner: StringName) -> void:
+	_mark_dirty()
+	if not can_process():
+		sync()
 
 
 func _on_game_started() -> void:

@@ -6,8 +6,10 @@
 ## App can show the battle window, the season stops (BATTLE) before each of them is decided. At a season's first stop the
 ## question "Fight your N battles automatically?" goes up once the screen is free (game/battles_at_end): Yes fights that
 ## battle and the later ones, No leaves each to the window, which the App opens on the live battle. The season goes on once
-## the battle is fought and its window closed. With the setting auto it never stops. Nothing of the wait is saved; a new or
-## loaded game drops it.
+## the battle is fought and its window closed. With the setting auto it never stops, and the setting changed while a season
+## runs or waits holds at once. A stop closes the window of an old battle, and the replay starts from the view the player had
+## at End season, not from where the battle windows left the camera. Nothing of the wait is saved; a new or loaded game drops
+## it.
 class_name SeasonFlow
 extends Node
 
@@ -72,6 +74,12 @@ var orders_progress: Callable = Callable()
 ## () -> bool: the battle window is on the screen (a live battle, or its result card). Set by the App (WarRequests), which
 ## opens the window on a live battle by itself. Invalid means no window can be shown: no season stops at a battle.
 var battle_window_up: Callable = Callable()
+## () -> void: closes a battle window that shows no live battle, at a season's stop.
+var close_old_window: Callable = Callable()
+## () -> Dictionary: the map's view now ({} with no map). view_back is given it again.
+var view_now: Callable = Callable()
+## (view: Dictionary) -> void: puts a view of view_now back.
+var view_back: Callable = Callable()
 ## () -> bool: no screen is in the way of the battle question (a screen that gives way is closed). Invalid: none is.
 var screen_free: Callable = Callable()
 ## () -> int: the N of the question; the default is BattlesAtEnd.count. Tests give a stub.
@@ -93,6 +101,9 @@ var _camera_at := -CAMERA_QUIET_MS * 100
 var _ask: AutoBattlesAsk = null  # the battle question that is up; the season waits for its answer
 var _asked := false  # the season in hand has had its first stop: the question is not put again
 var _question_due := false  # the question waits for the screen to be free
+var _answer := AutoBattlesAsk.ASK  # the setting game/battles_at_end as the season in hand last read it
+var _view: Dictionary = {}  # the map's view at End season
+var _waited := false  # the run of seasons stopped at a battle: its window moved the camera
 
 
 func _init() -> void:
@@ -118,6 +129,8 @@ func reset() -> void:
 	_ask = null
 	_asked = false
 	_question_due = false
+	_view = {}
+	_waited = false
 	guard_until = 0
 	_hold(false)
 	_set_state(State.IDLE)
@@ -178,6 +191,8 @@ func _start(count: int) -> void:
 	_begun = false
 	_left = maxi(count, 1)
 	_played = 0
+	_waited = false
+	_view = view_now.call() as Dictionary if view_now.is_valid() else {}
 	_set_state(State.RUNNING)
 	_hold(true)
 	if not is_inside_tree():  # no frames to wait for: run the season through at once (tests without a tree)
@@ -286,10 +301,12 @@ func _tick() -> void:
 	if not _armed:
 		_armed = true
 		return
+	if not _begun:
+		_begin_one()
+		return
+	_follow_setting()
 	if _stage == &"phases":
 		_finish_one()
-	elif not _begun:
-		_begin_one()
 	else:
 		_slice()
 
@@ -347,14 +364,28 @@ func _battle_hook() -> BattleHook:
 	if not battle_window_up.is_valid():
 		return null
 	var hook := BattleHook.new()
-	hook.automatic = _setting(AutoBattlesAsk.SETTING, AutoBattlesAsk.ASK) == AutoBattlesAsk.AUTO
+	_answer = _setting(AutoBattlesAsk.SETTING, AutoBattlesAsk.ASK)
+	hook.automatic = _answer == AutoBattlesAsk.AUTO
 	return hook
+
+
+## The setting changed while the season runs or waits (Options, from the menu): auto asks for no further stop, board and
+## ask for stops again. An unchanged setting leaves the question's Yes in force.
+func _follow_setting() -> void:
+	var now := _setting(AutoBattlesAsk.SETTING, AutoBattlesAsk.ASK)
+	if now == _answer:
+		return
+	_answer = now
+	Session.set_battles_automatic(now == AutoBattlesAsk.AUTO)
 
 
 ## The season stopped at a battle: BATTLE, and at the first stop of the season the question.
 func _stop_at_battle() -> void:
 	_question_due = not _asked
 	_asked = true
+	_waited = true
+	if close_old_window.is_valid():
+		close_old_window.call()
 	_set_state(State.BATTLE)
 	_wait_tick()
 
@@ -403,20 +434,31 @@ func _drop_ask() -> void:
 		up.finished.emit(AutoBattlesAsk.CANCEL)
 
 
-## One frame of BATTLE: the season goes on once the battle is fought and the window of it is closed.
+## One frame of BATTLE: the season goes on once the battle is fought and the window of it is closed. A setting changed to
+## auto fights a waiting battle that has no window yet; one changed to board takes the question away.
 func _wait_tick() -> void:
 	if Session.game == null:
 		abort()
 		return
+	_follow_setting()
 	if Session.battle_to_fight():
-		if _question_due and (not screen_free.is_valid() or screen_free.call() == true):
+		if _answer == AutoBattlesAsk.AUTO and not _window_shown():
+			_drop_ask()
+			Session.fight_season_battles()
+		elif _asking() and _answer != AutoBattlesAsk.ASK:
+			_drop_ask()
+		elif _question_due and (not screen_free.is_valid() or screen_free.call() == true):
 			_question_due = false
 			_put_question()
 		return
 	_drop_ask()  # the battle was decided without the question
-	if battle_window_up.is_valid() and battle_window_up.call() == true:
+	if _window_shown():
 		return  # the result card is up
 	_set_state(State.RUNNING)  # the next tick goes on with the season's end
+
+
+func _window_shown() -> bool:
+	return battle_window_up.is_valid() and battle_window_up.call() == true
 
 
 func _emit_progress() -> void:
@@ -429,6 +471,8 @@ func _ended() -> void:
 	_stage = &""
 	if Session.game == null:
 		return
+	if _waited and not _view.is_empty() and view_back.is_valid():
+		view_back.call(_view)  # before the replay, which is timed by what is in view
 	if _replay_begin(speed()):
 		_set_state(State.REPLAY)  # replay_done (the replay's finished) goes on to the decisions and the report
 		return

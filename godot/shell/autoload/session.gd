@@ -224,13 +224,19 @@ func battle_to_fight() -> bool:
 	return game != null and SeasonBattles.waiting(game) != null
 
 
+## Whether the season in hand asks for no further stop at a battle (its hook; nothing with none). The next season begins
+## with a new hook.
+func set_battles_automatic(on: bool) -> void:
+	if game != null and game.battle_hook != null:
+		game.battle_hook.automatic = on
+
+
 ## "Fight them automatically" (spec R47): the season asks for no further stop, and the battle it waits at is fought now
 ## (battle_auto). {ok, reason}; refused with nothing changed when no battle waits.
 func fight_season_battles() -> Dictionary:
 	if not battle_to_fight():
 		return {"ok": false, "reason": SeasonBattles.NO_BATTLE_WAITS}
-	if game.battle_hook != null:
-		game.battle_hook.automatic = true
+	set_battles_automatic(true)
 	return act(BattleLive.ACTION_AUTO, {"hex": SeasonBattles.waiting(game).hex})
 
 

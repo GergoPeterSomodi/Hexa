@@ -67,6 +67,9 @@ func connect_signals(link: Callable) -> void:
 	if _req.flow != null:  # the season stops at the player's battles while their window can be shown (BB7)
 		_req.flow.battle_window_up = func() -> bool: return window() != null
 		_req.flow.screen_free = _make_room
+		_req.flow.close_old_window = _close_old_window
+		_req.flow.view_now = _view_now
+		_req.flow.view_back = _view_back
 
 
 ## A request from a screen, the report, the log or the console that this class answers. False for any other.
@@ -296,6 +299,29 @@ func _make_room() -> bool:
 		return false
 	_req.works.close_study()
 	return true
+
+
+## A season stops at a battle: a window left on an older one (opened while the countries moved) goes, so neither the
+## question nor the season waits behind it.
+func _close_old_window() -> void:
+	var open := window()
+	if open != null and not open.is_live():
+		open.finished.emit(&"close")
+
+
+## The map's view now: {centre, zoom}, or {} with no map.
+func _view_now() -> Dictionary:
+	if _scene == null or not is_instance_valid(_scene) or _scene.camera() == null:
+		return {}
+	return {"centre": _scene.camera().position, "zoom": _scene.camera().zoom.x}
+
+
+## Puts a view of _view_now back at once.
+func _view_back(view: Dictionary) -> void:
+	if _scene == null or not is_instance_valid(_scene) or _scene.camera_rig() == null:
+		return
+	_scene.camera_rig().frame_at(view["centre"] as Vector2, float(view["zoom"]))
+	_sync_paused_view()
 
 
 ## The battle window on the stack, or null.

@@ -90,8 +90,9 @@ arrives later in it may add more). **Yes** fights all of them, the later ones to
 window on each in turn: fight it as above, close the result, and the season goes on to the next one and then to its end.
 "Don't ask again" keeps your answer, and the Options row **Game, Battles at End season** (Ask me, Fight automatically,
 Play them myself) changes it back. While the season waits, orders, End turn and Save wait; `M` opens the menu and `F9`
-loads, and a season left this way is gone (nothing of the wait is saved). The computer's moves, its attack included, are
-shown after the season, and so are the retreats.
+loads, and a season left this way is gone (nothing of the wait is saved). A change of that row while a season runs or
+waits holds at once. The computer's moves, its attack included, are shown after the season, from the view you had at
+`End season`, and so are the retreats.
 
 **Battles already fought.** A battle of last season has a badge on the map; a click, a report or log line, a notification's
 Go, the Military page's Battles table, the army panel's last battle, a tile window's battle row, the hex menu or **B** (the

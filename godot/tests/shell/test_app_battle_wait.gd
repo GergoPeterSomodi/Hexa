@@ -11,6 +11,9 @@ const APP_SCENE := preload("res://shell/app/app.tscn")
 const SAV := &"SAV"
 const MLO := &"MLO"
 const KEY := AutoBattlesAsk.SETTING
+## The shell's clock step per frame waited (SimClock.step_s): a round's effects, the guard and the walks take the same
+## number of frames on a fast machine as on a slow one.
+const FRAME_S := 1.0 / 60.0
 
 var _app: App = null
 var _old: Array = []
@@ -18,6 +21,8 @@ var _root_old: Array = []
 
 
 func before_each() -> void:
+	SimClock.reset()
+	SimClock.step_s = FRAME_S
 	var root := get_tree().root
 	_root_old = [root.theme, root.content_scale_factor, root.content_scale_size, root.size, Engine.max_fps,
 		get_tree().auto_accept_quit, Session.game]
@@ -29,6 +34,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	SimClock.step_s = -1.0
 	if _app != null:
 		_app.free()
 		_app = null
@@ -55,12 +61,14 @@ func after_each() -> void:
 
 func _frames(count: int = 3) -> void:
 	for _i: int in count:
+		SimClock.tick()
 		await get_tree().process_frame
 
 
 func _until(done: Callable, limit: int = 3000) -> bool:
 	var frames := 0
 	while not bool(done.call()) and frames < limit:
+		SimClock.tick()
 		await get_tree().process_frame
 		frames += 1
 	return bool(done.call())
@@ -383,6 +391,181 @@ func test_the_study_gives_way_to_the_question() -> void:
 	assert_false(_app.stack().has_screen(&"study"), "the study closed")
 	assert_eq(_app.stack().count(), 1)
 	assert_not_null(ask)
+
+
+## The window stops the map's clock, so a selected army lost in a battle fought there must be let go at once: no ring,
+## no panel and no token of it under the result card.
+func test_a_selected_army_lost_in_the_window_is_let_go_at_once() -> void:
+	if not await _up("board"):
+		return
+	var s := await _arm()
+	if s.is_empty():
+		return
+	var game := Session.game
+	var doomed := Armies.at(game, s["theirs_at"])[0]  # Savoy's army the computer attacks, down to one man
+	doomed.units.resize(1)
+	doomed.units[0].men = 1
+	game.version += 1
+	var armies := _app.map_scene().get_node("MapArmies") as MapArmies
+	armies.sync()
+	assert_true(armies.select_army(doomed.id), "precondition: selected")
+	var id := doomed.id
+	var hex := doomed.hex
+	await _end_season()
+	var window := await _live_window()
+	await _key(KEY_A, true)
+	if Armies.by_id(game, id) != null:  # the other battle came first
+		await _key(KEY_ESCAPE)
+		window = await _live_window()
+		await _key(KEY_A, true)
+	assert_null(Armies.by_id(game, id), "precondition: the selected army is lost")
+	assert_eq([_top(), get_tree().paused], [window, true], "precondition: its window is still up")
+	assert_eq([armies.selected_army(), _app.hud().army_panel().visible, armies.tokens().token_at(hex, SAV)],
+		[-1, false, null], "P: the lost army stays selected under the window")
+
+
+## The setting changed as Options writes it, from the menu.
+func _choose(value: String) -> void:
+	_app.settings().set_value(KEY, value)
+
+
+func test_auto_chosen_while_the_countries_move_holds_at_once() -> void:
+	if not await _up():
+		return
+	if (await _arm()).is_empty():
+		return
+	var game := Session.game
+	var records := game.battle_records.size()
+	var states: Array[int] = []
+	_flow().state_changed.connect(func(state: SeasonFlow.State) -> void: states.append(state))
+	await _end_season()
+	assert_eq(_flow().state(), SeasonFlow.State.RUNNING, "precondition: the countries move")
+	_choose("auto")
+	var rig := _app.map_scene().camera_rig()
+	rig.look_at(Vector2.ZERO, 1.0, true)
+	var panned := _app.map_scene().camera().position
+	await _season_over()
+	assert_eq([game.battle_records.size(), states.has(SeasonFlow.State.BATTLE)], [records + 2, false],
+		"P: a stop although the setting is auto")
+	assert_eq(_app.map_scene().camera().position, panned, "P: a view put back with no battle window to move it")
+
+
+func test_board_chosen_while_the_countries_move_stops_an_auto_season() -> void:
+	if not await _up("auto"):
+		return
+	if (await _arm()).is_empty():
+		return
+	await _end_season()
+	assert_eq(_flow().state(), SeasonFlow.State.RUNNING, "precondition: the countries move")
+	_choose("board")
+	await _live_window()
+	assert_eq(_app.stack().count(), 1, "P: a question with the setting board")
+
+
+## Under the menu, the question not yet up: auto fights without one. Under the question: board takes it away.
+func test_a_setting_chosen_while_the_question_waits_or_is_up_holds_at_once() -> void:
+	if not await _up():
+		return
+	if (await _arm()).is_empty():
+		return
+	var game := Session.game
+	var records := game.battle_records.size()
+	await _end_season()
+	await _press(&"app_menu")
+	assert_true(await _until(func() -> bool: return _flow().state() == SeasonFlow.State.BATTLE, 1500))
+	assert_true(_flow().question_pending(), "precondition: the question waits for the menu")
+	_choose("auto")
+	assert_true(await _until(func() -> bool: return game.battle_records.size() == records + 2, 1500),
+		"P: auto leaves the battle waiting: state %d" % _flow().state())
+	assert_eq([_top_id(), _app.stack().count(), _window()], [&"pause_menu", 1, null], "no question and no window")
+	await _key(KEY_ESCAPE)
+	await _season_over()
+
+	_choose("ask")
+	if (await _arm()).is_empty():
+		return
+	await _end_season()
+	var ask := await _question_up()
+	if ask == null:
+		return
+	_choose("board")
+	var window := await _live_window()
+	assert_eq([_app.stack().count(), window.shown_day()], [1, 0], "P: the question stays with the setting board")
+
+
+func test_auto_chosen_at_the_first_battle_asks_for_no_second_window() -> void:
+	if not await _up("board"):
+		return
+	if (await _arm()).is_empty():
+		return
+	var game := Session.game
+	var records := game.battle_records.size()
+	await _end_season()
+	var window := await _live_window()
+	_choose("auto")
+	await _frames(5)
+	assert_true(window.is_live(), "the open window is left to the player")
+	await _key(KEY_A, true)
+	var windows: Array[Screen] = []
+	_app.stack().changed.connect(func() -> void:
+		if _window() != null and _window().is_live():
+			windows.append(_window()))
+	window.done_button().pressed.emit()
+	await _season_over()
+	assert_eq([game.battle_records.size(), windows.size()], [records + 2, 0], "P: a second window with the setting auto")
+
+
+## A window on an old battle, opened while the countries move, goes when the season stops.
+func test_an_old_battles_window_goes_when_the_season_stops() -> void:
+	if not await _up("auto"):
+		return
+	if (await _arm()).is_empty():
+		return
+	await _end_season()
+	await _season_over()
+	_choose("ask")
+	if (await _arm()).is_empty():
+		return
+	var game := Session.game
+	var turn := game.turn
+	await _end_season()
+	_app.context().request(&"battle", {"record": game.battle_records[0].id})
+	await _frames()
+	assert_eq([_flow().state(), _window() != null and not _window().is_live()], [SeasonFlow.State.RUNNING, true],
+		"precondition: an old battle's window while the countries move")
+	var ask := await _question_up()
+	if ask == null:
+		return
+	assert_eq([_window(), _app.stack().count()], [null, 1], "P: the old window stays under the question")
+	ask.button_for(AutoBattlesAsk.YES).pressed.emit()
+	await _season_over()
+	assert_eq(game.turn, turn + 1, "P: the season waits behind the old window")
+
+
+## The battle windows move the camera; the replay, timed by what is in view, starts from the view at End season.
+func test_the_replay_starts_from_the_view_at_end_season() -> void:
+	if not await _up("board"):
+		return
+	if (await _arm()).is_empty():
+		return
+	var scene := _app.map_scene()
+	scene.camera_rig().look_at(scene.view().centre_of(Vector2i(6, 9)), 1.0, true)  # the marches are in view
+	await _frames()
+	var before := [scene.camera().position, scene.camera().zoom]
+	var at_replay: Array = []
+	_flow().state_changed.connect(func(state: SeasonFlow.State) -> void:
+		if state == SeasonFlow.State.REPLAY:
+			at_replay.append([scene.camera().position, scene.camera().zoom]))
+	await _end_season()
+	for i: int in 2:
+		var window := await _live_window()
+		assert_ne([scene.camera().position, scene.camera().zoom], before, "precondition: the window moved the camera")
+		await _key(KEY_A, true)
+		window.done_button().pressed.emit()
+		await _frames()
+	await _season_over()
+	assert_eq(at_replay, [before], "P: the replay starts beside the last battle")
+	assert_eq([scene.camera().position, scene.camera().zoom], before, "and the view stays there")
 
 
 ## The main menu from the question, from the live window and from the result card; then a new game ends its season.
