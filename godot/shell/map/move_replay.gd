@@ -9,6 +9,10 @@
 ## next frame on their own plan at the movement speed (instant plays nothing) and ended by their clock or skip_live(); an army
 ## order given from a panel while one plays (army_changed, army_disbanded) ends it too. The game already holds the end of a live
 ## walk; the player's live walks are never in the season replay.
+## A season stopped at a battle (battle-board-build-spec.md R44) is replayed in parts: start_stop() plays what has happened
+## so far, the waited battle's attacker last, and marks the walks it used as done, so a later part and the season replay show
+## only the rest. The walks into the player's later waiting battles (ReplayStop) are held back: their armies are drawn where
+## they set out, and those battles' sites wait, until a replay plays them or the season ends.
 class_name MoveReplay
 extends Node
 
@@ -24,6 +28,10 @@ const GROUP := &"move_replay"
 
 ## The walks of the season that is running (filled by unit_moved, moved to _pending at season_ended).
 var _records: Array[Dictionary] = []
+## The walks a season's stop holds back: their armies are drawn at their first hex until a replay plays them.
+var _held: Array[Dictionary] = []
+## The key the next record takes (a plan names the walks it used by it).
+var _next_key := 0
 ## The walks of the season that just ended: what start() plays.
 var _pending: Array[Dictionary] = []
 var _plan: ReplayPlan = null
@@ -102,7 +110,10 @@ func record(tag: StringName, army: int, path: Array[Vector2i], seen: PackedByteA
 		now: bool = false) -> void:
 	if path.size() < 2 or not seen.has(1):
 		return
-	_records.append(_walk(tag, army, path, seen, ticks, now))
+	var walk := _walk(tag, army, path, seen, ticks, now)
+	walk["key"] = _next_key
+	_next_key += 1
+	_records.append(walk)
 
 
 static func _walk(tag: StringName, army: int, path: Array[Vector2i], seen: PackedByteArray, ticks: PackedInt32Array,
@@ -124,12 +135,50 @@ func start(speed: StringName, focus: Rect2i = Rect2i()) -> bool:
 	var plan := _make_plan(walks, battles, speed, focus)
 	if plan == null:
 		return false
+	_run(plan)
+	return true
+
+
+## Starts the replay of a season stopped at a battle: the walks so far that no earlier part showed. `stop` is ReplayStop.of:
+## the attackers' walks onto its `hex` are played last, the walks of `held` are held back. False when nothing would show
+## (at the instant speed, which holds nothing back) or a replay runs; the walks then stay for a later replay.
+func start_stop(speed: StringName, focus: Rect2i, stop: Dictionary) -> bool:
+	if _plan != null:
+		return false
+	var held := stop.get("held", {}) as Dictionary
+	var attackers := stop.get("attackers", PackedInt32Array()) as PackedInt32Array
+	var walks: Array[Dictionary] = []
+	var back: Array[Dictionary] = []
+	if speed != INSTANT:
+		for r: Dictionary in _records:
+			var army := int(r["army"])
+			var end := (r["path"] as Array[Vector2i]).back() as Vector2i
+			if not bool(r.get("done", false)) and held.get(army) == end:
+				back.append(r)
+				continue
+			var walk := r.duplicate()
+			walk["closing"] = attackers.has(army) and end == stop.get("hex")
+			walks.append(walk)
+	_held = back
+	var plan := _make_plan(walks, _battle_events, speed, focus) if not walks.is_empty() else null
+	if plan == null:
+		_set_poses(_with_held([]))
+		return false
+	var used := plan.presented()
+	for r: Dictionary in _records:
+		if used.has(int(r["key"])):
+			r["done"] = true
+	_run(plan)
+	return true
+
+
+## Puts a season replay's plan on the clock.
+func _run(plan: ReplayPlan) -> void:
 	_plan = plan
 	_live_mode = false
 	_lead_from = Vector2i(-1, -1)
 	set_process(true)
 	_show()
-	return true
 
 
 ## The plan of some walks: chained (R50), the battle marks of the walks they end on, laid at `speed`. Null when it shows
@@ -140,8 +189,13 @@ func _make_plan(walks: Array[Dictionary], battles: Array[Dictionary], speed: Str
 	plan.set_focus(focus)
 	var hexes: Array[Vector2i] = []
 	for b: Dictionary in ReplayMarks.battles(chained, battles, Session.game, Session.player_tag()):
-		plan.record_battle(b["hex"] as Vector2i, int(b["tick"]), bool(b["shown"]))
-		hexes.append(b["hex"] as Vector2i)
+		var hex := b["hex"] as Vector2i
+		# A battle whose walks an earlier part showed has been seen: no badge of this replay, and its site does not wait.
+		var fresh := chained.any(func(r: Dictionary) -> bool:
+			return not bool(r.get("done", false)) and (r["path"] as Array).back() == hex)
+		plan.record_battle(hex, int(b["tick"]), bool(b["shown"]) and fresh)
+		if fresh:
+			hexes.append(hex)
 	plan.setup(chained, speed)
 	if plan.duration() <= 0.0:
 		return null
@@ -190,6 +244,18 @@ func battle_hexes() -> Array[Vector2i]:
 	return _battle_hexes.duplicate()
 
 
+## The hexes whose battle sites wait: the running season replay's, and those of the walks held back.
+func held_sites() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if active():
+		out.assign(battle_hexes())
+	for r: Dictionary in _held:
+		var end := (r["path"] as Array[Vector2i]).back() as Vector2i
+		if not out.has(end):
+			out.append(end)
+	return out
+
+
 ## The walkers of the running replay (ReplayPlan.poses); none with no replay.
 func poses() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
@@ -214,11 +280,14 @@ func cancel() -> void:
 	_battle_events = []
 	_pending_battles = []
 	_clear_live()
+	var drawn := _plan != null or not _held.is_empty()
+	_held = []
 	if _plan != null:
 		_plan = null
 		_live_mode = false
 		_live_run = -1
 		_battle_hexes = []
+	if drawn:
 		_set_poses([])
 	_idle()
 
@@ -265,6 +334,10 @@ func _on_season_ended(_turn: int) -> void:
 	_records = []
 	_pending_battles = _battle_events
 	_battle_events = []
+	if not _held.is_empty():  # the season replay, if one follows, draws them again in this frame
+		_held = []
+		if _plan == null:
+			_set_poses([])
 
 
 ## A battle began at `hex` (the attacker's walk ends there): its tick is found from the walks at start().
@@ -345,8 +418,8 @@ func _idle() -> void:
 ## Puts the walkers on the map and asks the camera to follow the first shown walker's step when it has changed.
 func _show() -> void:
 	var poses := _plan.poses()
-	_set_poses(poses)
-	var lead := _first_shown(poses)
+	_set_poses(_with_held(poses))
+	var lead := _lead(poses)
 	if lead.is_empty():
 		return
 	# A shown pose stands on its `to` hex, which the viewer sees (ReplayPlan's strict fog): only that hex is followed.
@@ -357,11 +430,41 @@ func _show() -> void:
 			_follow.call(at)
 
 
-static func _first_shown(poses: Array[Dictionary]) -> Dictionary:
+## The walker the camera follows, of the shown ones: a closing walk that has begun, else the first that is not waiting to
+## close, else the first.
+static func _lead(poses: Array[Dictionary]) -> Dictionary:
+	var first := {}
+	var other := {}
 	for pose: Dictionary in poses:
-		if bool(pose["shown"]):
+		if not bool(pose["shown"]):
+			continue
+		if pose.has("lead"):
 			return pose
-	return {}
+		if first.is_empty():
+			first = pose
+		if other.is_empty() and not pose.has("last"):
+			other = pose
+	return other if not other.is_empty() else first
+
+
+## `poses` and, for each army held back that has none of them, a walker standing where its walk begins.
+func _with_held(poses: Array[Dictionary]) -> Array[Dictionary]:
+	if _held.is_empty():
+		return poses
+	var out: Array[Dictionary] = []
+	out.assign(poses)
+	var posed := {}
+	for pose: Dictionary in poses:
+		posed[int(pose["army"])] = true
+	for r: Dictionary in _held:
+		var army := int(r["army"])
+		if posed.has(army):
+			continue
+		posed[army] = true
+		var start := (r["path"] as Array[Vector2i])[0]
+		out.append({"army": army, "tag": r["tag"], "from": start, "to": start, "t": 0.0,
+			"shown": (r["seen"] as PackedByteArray)[0] == 1})
+	return out
 
 
 func _end(emit: bool) -> void:
@@ -372,7 +475,7 @@ func _end(emit: bool) -> void:
 	_live_run = -1
 	_battle_hexes = []
 	_idle()
-	_set_poses([])
+	_set_poses(_with_held([]))
 	if emit:
 		if live:
 			live_finished.emit(record)

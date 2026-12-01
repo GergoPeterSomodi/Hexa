@@ -342,7 +342,7 @@ func _m8_assert_invariants(app: App, tag: String, prev_game: Game, from_len: int
 		return
 	_bump("m8_checks")
 	var state := app.requests().flow.state()
-	if state == SeasonFlow.State.BATTLE:  # the wait's steps are MonkeyLive's
+	if state == SeasonFlow.State.BATTLE or app.requests().flow.stop_replaying():  # the wait's steps are MonkeyLive's
 		assert_true(Session.battle_wait(), "%s: the flow waits only while the season waits at a battle" % tag)
 		return
 	assert_eq(state, SeasonFlow.State.RUNNING, "%s: the flow runs while the session's season runs" % tag)

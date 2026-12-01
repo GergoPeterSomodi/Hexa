@@ -84,15 +84,19 @@ rest automatically?", and End turn, orders and Save wait. `M` opens the menu ove
 loads the quicksave); a battle left this way is gone with its game.
 
 **Battles at the end of the season.** When the computer attacks you, or one of your marches reaches an enemy while the
-season is played, the season stops at that battle before anything is decided. At the season's first such stop the game
-asks "Fight your N battles automatically?" (N counts the battles waiting at that point of the season; a march that
+season is played, the season stops at that battle before anything is decided. At each stop the moves so far are shown
+first, with the attacker's walk onto the battle hex last and the camera following it (at the movement speed you chose;
+`Space`, `Enter`, `Esc` or the End season plate skip it; nothing is shown at the instant speed or with reduced motion).
+The attacker of a battle still to come waits where it set out until its own stop. Only then, at the season's first such
+stop, the game asks "Fight your N battles automatically?" (N counts the battles waiting at that point of the season; a march that
 arrives later in it may add more). **Yes** fights all of them, the later ones too. **No** (or `Esc`) opens the battle
 window on each in turn: fight it as above, close the result, and the season goes on to the next one and then to its end.
+A walk shown at a stop is not shown again; what is left (the retreats, the walks no stop showed) plays after the season.
 "Don't ask again" keeps your answer, and the Options row **Game, Battles at End season** (Ask me, Fight automatically,
 Play them myself) changes it back. While the season waits, orders, End turn and Save wait; `M` opens the menu and `F9`
 loads, and a season left this way is gone (nothing of the wait is saved). A change of that row while a season runs or
-waits holds at once. The computer's moves, its attack included, are shown after the season, from the view you had at
-`End season`, and so are the retreats.
+waits holds at once. With "Fight automatically" the season does not stop, and all its moves are shown after it. The moves
+no stop showed are shown after the season, from the view you had at `End season`.
 
 **Battles already fought.** A battle of last season has a badge on the map; a click, a report or log line, a notification's
 Go, the Military page's Battles table, the army panel's last battle, a tile window's battle row, the hex menu or **B** (the

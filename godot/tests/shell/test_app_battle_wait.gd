@@ -542,7 +542,8 @@ func test_an_old_battles_window_goes_when_the_season_stops() -> void:
 	assert_eq(game.turn, turn + 1, "P: the season waits behind the old window")
 
 
-## The battle windows move the camera; the replay, timed by what is in view, starts from the view at End season.
+## The battle windows move the camera; the season's replay (the stops' replays play where the camera stands), timed by what is
+## in view, starts from the view at End season.
 func test_the_replay_starts_from_the_view_at_end_season() -> void:
 	if not await _up("board"):
 		return
@@ -554,7 +555,7 @@ func test_the_replay_starts_from_the_view_at_end_season() -> void:
 	var before := [scene.camera().position, scene.camera().zoom]
 	var at_replay: Array = []
 	_flow().state_changed.connect(func(state: SeasonFlow.State) -> void:
-		if state == SeasonFlow.State.REPLAY:
+		if state == SeasonFlow.State.REPLAY and not Session.in_season():  # the season's own, not a stop's
 			at_replay.append([scene.camera().position, scene.camera().zoom]))
 	await _end_season()
 	for i: int in 2:

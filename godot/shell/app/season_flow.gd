@@ -3,20 +3,23 @@
 ## it and hands it callables for everything it does not know itself (the map, the report screen, the toasts, the
 ## autosave step), so it is tested with a fake clock and no scene.
 ## The player's battles (docs/architecture/battle-board-build-plan.md BB7; battle-board-build-spec.md R44, R47): where the
-## App can show the battle window, the season stops (BATTLE) before each of them is decided. At a season's first stop the
-## question "Fight your N battles automatically?" goes up once the screen is free (game/battles_at_end): Yes fights that
-## battle and the later ones, No leaves each to the window, which the App opens on the live battle. The season goes on once
-## the battle is fought and its window closed. With the setting auto it never stops, and the setting changed while a season
-## runs or waits holds at once. A stop closes the window of an old battle, and the replay starts from the view the player had
-## at End season, not from where the battle windows left the camera. Nothing of the wait is saved; a new or loaded game drops
-## it.
+## App can show the battle window, the season stops (BATTLE) before each of them is decided. At each stop, once the screen
+## is free, the moves so far are replayed first (REPLAY in the stopped season, the waited battle's attacker last; skipped as
+## the season's replay is; none at the instant speed). At a season's first stop the question "Fight your N battles
+## automatically?" follows (game/battles_at_end): Yes fights that battle and the later ones, No leaves each to the window,
+## which the App opens on the live battle. The season goes on once the battle is fought and its window closed. With the
+## setting auto it never stops, and the setting changed while a season runs or waits holds at once. A stop closes the window
+## of an old battle, and the season's replay (the moves no stop has shown) starts from the view the player had at End season,
+## not from where the stops left the camera. Nothing of the wait is saved; a new or loaded game drops it.
 class_name SeasonFlow
 extends Node
 
-## BATTLE: the season is stopped at one of the player's battles (the question, the live window or its result card).
+## BATTLE: the season is stopped at one of the player's battles (the question, the live window or its result card). REPLAY
+## is the season's replay, or, while the season is stopped (stop_replaying), the replay that comes before a battle.
 enum State { IDLE, RUNNING, REPLAY, DECISIONS, REPORT, BATTLE }
 
-## A second End season inside this many milliseconds of the report closing is refused (a double Space).
+## A second End season inside this many milliseconds of the report closing is refused (a double Space); a stop's question
+## and battle window wait as long after its replay is skipped, so a second press lands on neither.
 const GUARD_MS := 400
 const SWING_BRIEF_PERMILLE := 100
 const NO_SEASON_TEXT := "No season has ended yet."
@@ -51,6 +54,9 @@ var autosave: Callable = Callable()
 var replay_start: Callable = Callable()
 ## () -> void: skips the running replay (MoveReplay.skip; its finished signal then calls replay_done).
 var replay_skip: Callable = Callable()
+## (speed: StringName) -> bool: starts the replay that comes before the waited battle (MoveReplay.start_stop); false means
+## nothing to show. Set by the App (WarRequests). An invalid callable means no replay at a stop.
+var stop_replay_start: Callable = Callable()
 ## () -> bool: skips a running live walk (MoveReplay.skip_live; moves-build-spec.md R49): End season does it first.
 var live_skip: Callable = Callable()
 ## (on: bool) -> void: holds the map's new ribbons while the season and its replay run (Floaters.hold).
@@ -104,6 +110,9 @@ var _question_due := false  # the question waits for the screen to be free
 var _answer := AutoBattlesAsk.ASK  # the setting game/battles_at_end as the season in hand last read it
 var _view: Dictionary = {}  # the map's view at End season
 var _waited := false  # the run of seasons stopped at a battle: its window moved the camera
+var _replay_due := false  # a stop's replay waits for the screen to be free
+var _stop_replay := false  # REPLAY is a stop's: the season is not over
+var _held_until := 0  # the clock value before which a stop shows no question or window after a skipped replay
 
 
 func _init() -> void:
@@ -131,6 +140,7 @@ func reset() -> void:
 	_question_due = false
 	_view = {}
 	_waited = false
+	_drop_stop_replay()
 	guard_until = 0
 	_hold(false)
 	_set_state(State.IDLE)
@@ -211,10 +221,11 @@ func camera_moved() -> void:
 ## The game ends while the season runs or waits at a battle: the hook's turn and the question are dropped and the flow is
 ## IDLE again.
 func abort() -> void:
-	if _state != State.RUNNING and _state != State.BATTLE:
+	if _state != State.RUNNING and _state != State.BATTLE and not stop_replaying():
 		return
 	_stage = &""
 	_drop_ask()
+	_drop_stop_replay()
 	var hook := Session.ai()
 	if hook != null:
 		hook.clear()
@@ -239,6 +250,8 @@ func _process(_delta: float) -> void:
 func skip_replay() -> bool:
 	if _state != State.REPLAY:
 		return false
+	if _stop_replay:
+		_held_until = _now() + GUARD_MS
 	if replay_skip.is_valid():
 		replay_skip.call()
 	if _state == State.REPLAY:
@@ -246,11 +259,22 @@ func skip_replay() -> bool:
 	return true
 
 
-## The movement replay ended (its finished signal, or skip): the decisions, then the report as M3.
+## The movement replay ended (its finished signal, or skip): after a stop's, back to the battle the season waits at; after
+## the season's, the decisions, then the report as M3.
 func replay_done() -> void:
 	if _state != State.REPLAY:
 		return
+	if _stop_replay:
+		_stop_replay = false
+		_set_state(State.BATTLE)
+		_wait_tick()
+		return
 	_decisions()
+
+
+## True while the replay before a waited battle runs.
+func stop_replaying() -> bool:
+	return _state == State.REPLAY and _stop_replay
 
 
 ## The decision queue is empty (its emptied signal): the report follows. Only from DECISIONS.
@@ -379,20 +403,27 @@ func _follow_setting() -> void:
 	Session.set_battles_automatic(now == AutoBattlesAsk.AUTO)
 
 
-## The season stopped at a battle: BATTLE, and at the first stop of the season the question.
+## The season stopped at a battle: BATTLE, the replay of the moves so far, and at the first stop of the season the question.
 func _stop_at_battle() -> void:
 	_question_due = not _asked
 	_asked = true
 	_waited = true
+	_replay_due = stop_replay_start.is_valid()
 	if close_old_window.is_valid():
 		close_old_window.call()
 	_set_state(State.BATTLE)
 	_wait_tick()
 
 
-## True while the question is to come or is up: the App opens no battle window then.
+## True while the question is to come or is up.
 func question_pending() -> bool:
 	return _question_due or _asking()
+
+
+## True while the App must open no battle window: the stop's replay is to come, runs or was just skipped, or the question is
+## to come or is up.
+func window_held() -> bool:
+	return _replay_due or _stop_replay or _now() < _held_until or question_pending()
 
 
 ## Puts the battle question up when it is wanted (AutoBattlesAsk.wanted).
@@ -425,6 +456,23 @@ func _asking() -> bool:
 	return _ask != null and is_instance_valid(_ask) and not _ask.is_queued_for_deletion()
 
 
+## Forgets the replay of a stop, the one to come or the one running (the game cancels MoveReplay itself).
+func _drop_stop_replay() -> void:
+	_replay_due = false
+	_stop_replay = false
+	_held_until = 0
+
+
+## Starts the replay due at this stop; true when it runs (REPLAY, until replay_done).
+func _play_so_far() -> bool:
+	_replay_due = false
+	if stop_replay_start.call(speed()) != true:
+		return false
+	_stop_replay = true
+	_set_state(State.REPLAY)
+	return true
+
+
 ## Takes the question away, or the one to come, unanswered.
 func _drop_ask() -> void:
 	_question_due = false
@@ -434,8 +482,9 @@ func _drop_ask() -> void:
 		up.finished.emit(AutoBattlesAsk.CANCEL)
 
 
-## One frame of BATTLE: the season goes on once the battle is fought and the window of it is closed. A setting changed to
-## auto fights a waiting battle that has no window yet; one changed to board takes the question away.
+## One frame of BATTLE: the stop's replay first, once the screen is free; the season goes on once the battle is fought and
+## the window of it is closed. A setting changed to auto fights a waiting battle that has no window yet, with no replay of
+## the stop; one changed to board takes the question away.
 func _wait_tick() -> void:
 	if Session.game == null:
 		abort()
@@ -443,18 +492,27 @@ func _wait_tick() -> void:
 	_follow_setting()
 	if Session.battle_to_fight():
 		if _answer == AutoBattlesAsk.AUTO and not _window_shown():
+			_replay_due = false
 			_drop_ask()
 			Session.fight_season_battles()
 		elif _asking() and _answer != AutoBattlesAsk.ASK:
 			_drop_ask()
-		elif _question_due and (not screen_free.is_valid() or screen_free.call() == true):
+		elif _replay_due:
+			if _screen_free() and not _play_so_far():
+				_wait_tick()
+		elif _question_due and _now() >= _held_until and _screen_free():
 			_question_due = false
 			_put_question()
 		return
+	_replay_due = false
 	_drop_ask()  # the battle was decided without the question
 	if _window_shown():
 		return  # the result card is up
 	_set_state(State.RUNNING)  # the next tick goes on with the season's end
+
+
+func _screen_free() -> bool:
+	return not screen_free.is_valid() or screen_free.call() == true
 
 
 func _window_shown() -> bool:

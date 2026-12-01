@@ -272,14 +272,15 @@ func _on_war_event(_a: Variant = null, _b: Variant = null, _c: Variant = null, _
 	_sync_gate()
 
 
-## The battle and siege marks, held back (their battles' sites) while a movement replay runs (M7 B25: no spoiler).
+## The battle and siege marks, held back (their battles' sites) while a movement replay runs (M7 B25: no spoiler), and while
+## a season's stop holds a battle's walks back (MoveReplay.held_sites).
 func _refresh_marks() -> void:
 	_marks.refresh(Session.game, Session.player_tag(), _palette(), _held_hexes())
 
 
 func _held_hexes() -> Array:
 	var replay := _replay_node()
-	return replay.battle_hexes() if replay != null and replay.active() else []
+	return replay.held_sites() if replay != null else []
 
 
 func _replay_node() -> MoveReplay:

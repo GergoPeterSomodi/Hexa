@@ -52,14 +52,18 @@ func _m7_season_waits(app: App) -> bool:
 
 
 ## A season that waits is played to its end, for the parts that need it over: the question answered (Yes or No), each
-## battle fought by Auto and each result card closed. The replay is left to the caller.
+## battle fought by Auto and each result card closed; the replay before a stop is skipped. The season's own replay is left to
+## the caller.
 func _m6_through_waits(vp: SubViewport, app: App) -> void:
 	var frames := 0
 	while Session.game != null and frames < THROUGH_FRAMES:
 		var state := app.requests().flow.state()
-		if state != SeasonFlow.State.RUNNING and state != SeasonFlow.State.BATTLE:
+		var stop := app.requests().flow.stop_replaying()
+		if state != SeasonFlow.State.RUNNING and state != SeasonFlow.State.BATTLE and not stop:
 			return
-		if state == SeasonFlow.State.BATTLE:
+		if stop:
+			_send_chord(vp, KEY_SPACE)
+		elif state == SeasonFlow.State.BATTLE:
 			var top := app.stack().top()
 			if top is AutoBattlesAsk:
 				_m7_answered += 1
@@ -293,7 +297,8 @@ func _m7_assert_invariants(app: App, tag: String) -> void:
 		return
 	var battle := BattleLive.live(game)
 	var window := app.requests().war.window()
-	var waiting := app.requests().flow.state() == SeasonFlow.State.BATTLE  # its window comes the next frame
+	# Its window comes the next frame, and after the replay before the stop and the question.
+	var waiting := app.requests().flow.state() == SeasonFlow.State.BATTLE or app.requests().flow.window_held()
 	if battle != null and window == null and not waiting:  # only while the walk plays, or under a screen the window waits for
 		var top := app.stack().top()
 		var bare := top == null or WarRequests.GIVES_WAY.has(top.screen_id)

@@ -48,6 +48,39 @@ static func _make_tokens(game: Game, viewer: StringName) -> Array[Dictionary]:
 	return out
 
 
+## The token of one army by itself, for a walker of the replay: {} when it is gone or the viewer does not see it now.
+static func walker(game: Game, viewer: StringName, army_id: int) -> Dictionary:
+	var a := Armies.by_id(game, army_id) if game != null and game.has_countries() else null
+	return _token(game, viewer, [a]) if a != null and visible(game, viewer, a) else {}
+
+
+## The seen foreign tokens that hold an army of `walkers` (its keys are army ids): "x,y,tag" -> {walking (the ids of those,
+## to match walkers only, never shown to the player), rest (the token of the armies that stay, {} for none)}.
+static func foreign_walking(game: Game, viewer: StringName, walkers: Dictionary) -> Dictionary:
+	var out := {}
+	if game == null or viewer == &"" or walkers.is_empty() or not game.has_countries():
+		return out
+	var stay := {}
+	for army: Army in game.armies:
+		if army.tag == viewer or not visible(game, viewer, army):
+			continue
+		var k := "%d,%d,%s" % [army.hex.x, army.hex.y, String(army.tag)]
+		if not walkers.has(army.id):
+			if not stay.has(k):
+				stay[k] = []
+			(stay[k] as Array).append(army)
+			continue
+		if not out.has(k):
+			out[k] = {"walking": PackedInt32Array(), "rest": {}}
+		var ids: PackedInt32Array = out[k]["walking"]
+		ids.append(army.id)
+		out[k]["walking"] = ids
+	for k: Variant in out:
+		if stay.has(k):
+			out[k]["rest"] = _token(game, viewer, stay[k] as Array)
+	return out
+
+
 static func _token(game: Game, viewer: StringName, armies: Array) -> Dictionary:
 	var first := armies[0] as Army
 	var own := viewer == &"" or first.tag == viewer

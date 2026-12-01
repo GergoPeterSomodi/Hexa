@@ -81,6 +81,16 @@ func refresh() -> void:
 	_verdict.visible = not ok
 
 
+## The replay before a waited battle: the plate is on though the season cannot end, and a press skips the replay
+## (SeasonFlow.request_end). The next refresh puts the rules' verdict back.
+func offer_skip() -> void:
+	if not is_node_ready():
+		return
+	_end.set_verdict({"ok": true, "reason": ""})
+	_verdict.text = ""
+	_verdict.visible = false
+
+
 ## Shows the date (`season` 0 Spring to 3 Winter, then `year`); a year of 0 (no game) shows none.
 func set_date(year: int, season: int) -> void:
 	if not is_node_ready():

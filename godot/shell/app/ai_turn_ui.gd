@@ -1,7 +1,8 @@
 ## The computer's turn in the App (docs/architecture/m8-build-spec.md 6.1 to 6.3 and 6.6; M8 K28): the busy pill counts the seats
-## ("Countries are moving 3 / 12"), says the moves of the season that just ended during the replay, hides while the season
-## waits at a battle (BB7), and the map takes no orders while the turn, the wait or the replay runs (a click toasts;
-## panning stays free). The camera's moves shorten the AI's slices, the replay
+## ("Countries are moving 3 / 12"), says the moves of the season that just ended during the replay (of the season in hand
+## during the replay before a battle, whose End season plate stays live to skip it), hides while the season waits at a battle
+## (BB7), and the map takes no orders while the turn, the wait or the replay runs (a click toasts; panning stays free). The
+## camera's moves shorten the AI's slices, the replay
 ## focuses on the hexes in view grown by two, and the console's watch ends the country pick. GameRequests owns one and binds it to
 ## each map scene; it reads the App only through its accessors and changes the game only through Session.
 class_name AiTurnUI
@@ -90,6 +91,8 @@ func _on_phases() -> void:
 func _on_state(state: SeasonFlow.State) -> void:
 	if state == SeasonFlow.State.REPLAY:
 		_app.hud().busy_pill().show_text(_replay_words())
+		if _flow.stop_replaying():
+			_app.hud().date_end().offer_skip()
 	elif state != SeasonFlow.State.RUNNING:
 		_app.hud().busy_pill().hide_pill()
 	elif _flow.running_stage() == &"phases":  # back from a battle
@@ -97,10 +100,12 @@ func _on_state(state: SeasonFlow.State) -> void:
 	_sync_block()
 
 
-## "The moves of Summer 1480 · Space skips them": the season that just ended is the turn before the one now.
+## "The moves of Summer 1480 · Space skips them": the season that just ended is the turn before the one now; at a stop the
+## season is still the one now.
 func _replay_words() -> String:
 	var game := Session.game
-	var season := Calendar.date_text(game.turn - 1, game.start_year) if game != null else ""
+	var ago := 0 if _flow.stop_replaying() else 1
+	var season := Calendar.date_text(game.turn - ago, game.start_year) if game != null else ""
 	return "The moves of %s · Space skips them" % season
 
 

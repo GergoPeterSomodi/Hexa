@@ -95,9 +95,20 @@ the plan's section 0 does not say otherwise.
 - **A stop and the view.** A stop closes a window left on an older battle (opened while the countries moved). After a
   season that waited, the map goes back to the view of the `End season` press before the replay, which is timed by what
   is in view.
-- **No replay before a waited battle** (the cut of the plan's section 0). The map shows the armies where the season has
-  them; the walks play after the season. The retreat of an attack that waited for the battles phase is laid after the
-  movement's walks (`ReplayPlan`).
+- **The replay before a waited battle (R44's first REPLAY, built on 2026-12-01 after the owner's playtest: "show the movement
+  and then open up the battle window").** At each stop, once the screen is free (the menu, Help and the like are waited
+  for), `SeasonFlow` goes BATTLE, REPLAY, BATTLE: the walks so far that no earlier part showed play at the movement speed
+  (nothing at the instant speed or under reduced motion, nor with the setting `auto`, which does not stop), and only then
+  come the question (first stop) and the window (`SeasonFlow.window_held`). `MoveReplay.start_stop` lays the waited
+  battle's attacker walks last (`ReplayStop.of`: `closing`; timed whatever the focus says, the camera follows it, the plan
+  holds `ARRIVE_HOLD` after it) and holds back the walks of the player's other waiting battles: their armies are drawn where
+  they set out and their sites wait until their own stop. A walk a part showed is marked `done`: it keeps its place in the
+  chain (so retreats still come after their battle) but takes no time and has no pose. A walk that was instant only because
+  it lay out of the view is not used up. A replay skipped at a stop holds the question or window for `GUARD_MS`. Menu, Help,
+  load and quit work during it (`abort` and `reset` drop it); the End season plate stays on to skip it. The season's
+  replay after the last stop shows what is left, from the view of the `End season` press. A foreign army that walks is
+  drawn as its own walker and its token on its hex waits for it (`ArmyView.foreign_walking`, `walker`). Display only: the
+  core, its digests and the action log are unchanged.
 
 **What it is, in one paragraph.** A battle the player is a side of is no longer fought out of sight: it is shown on a
 **board**, one **round** (a day of the fight) at a time. **Version 1 is watch only.** The line-up, the refills, the stances

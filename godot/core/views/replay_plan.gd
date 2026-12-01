@@ -11,6 +11,10 @@
 ## The End-turn leg (moves-build-spec.md R22a, issue 474): its walks and the retreats of its battles have ticks past
 ## MovementPhase.NEXT_LEG_TICK; chain() marks them `late` and setup() lays them after the phase's walks and the retreats of the
 ## battles phase (each wave's retreats after its own last movement tick), keeping their own spacing.
+## A season stopped at a battle (battle-board-build-spec.md R44, ReplayStop) is replayed in parts. A `done` walk was shown in
+## an earlier part: it keeps its place (the chain, the battle ticks, the retreats) but takes no time and has no pose. A
+## `closing` walk is the waited battle's attacker walking onto its hex: it is laid after everything else, is timed whatever
+## the focus says, and the plan holds ARRIVE_HOLD seconds after it. presented() says which walks a running plan uses up.
 class_name ReplayPlan
 extends RefCounted
 
@@ -20,10 +24,13 @@ const STEP_SECONDS := {&"normal": 0.2, &"slow": 0.5}
 const MAX_SECONDS := 6.0
 ## The shortest a shown step gets, in seconds.
 const MIN_STEP := 0.04
+## The seconds the plan holds after a closing walk has arrived: the camera's glide ends and the arrival is seen.
+const ARRIVE_HOLD := 0.5
 ## No late wave (setup's bound for "every tick").
 const NO_LATE := 1 << 30
 
-## One walk per record: {army, tag, path, seen, ticks, fixed, starts, ends}; starts and ends are PackedFloat64Array, one a step.
+## One walk per record: {army, tag, path, seen, ticks, fixed, late, done, closing, key, timed, starts, ends}; starts and ends
+## are PackedFloat64Array, one a step.
 var _walks: Array[Dictionary] = []
 ## One battle per record_battle: {hex, tick, shown, start} (start: the clock second its tick begins, set by setup).
 var _battles: Array[Dictionary] = []
@@ -85,7 +92,8 @@ static func chain(records: Array[Dictionary]) -> Array[Dictionary]:
 
 ## Lays the records on the clock at `speed` (an unknown speed takes "normal"). A record whose path has under two hexes, or
 ## whose seen and ticks do not fit its path, is left out. A retreat walk is moved after the last movement tick of its wave; the
-## `late` wave (the End-turn leg) is moved after everything of the first wave, its retreats included.
+## `late` wave (the End-turn leg) is moved after everything of the first wave, its retreats included. The `closing` walks are
+## moved after all of those.
 func setup(records: Array[Dictionary], speed: StringName) -> void:
 	_walks = []
 	_duration = 0.0
@@ -98,8 +106,11 @@ func setup(records: Array[Dictionary], speed: StringName) -> void:
 		var ticks := r["ticks"] as PackedInt32Array
 		if path.size() < 2 or seen.size() != path.size() or ticks.size() != path.size() - 1:
 			continue
+		var done := bool(r.get("done", false))
+		var closing := bool(r.get("closing", false)) and not done
 		kept.append({"army": int(r["army"]), "tag": StringName(r["tag"]), "path": path, "seen": seen, "ticks": ticks,
-			"fixed": bool(r.get("fixed", false)), "late": bool(r.get("late", false)), "timed": _timed_flags(path, seen),
+			"fixed": bool(r.get("fixed", false)), "late": bool(r.get("late", false)), "done": done, "closing": closing,
+			"key": int(r.get("key", -1)), "timed": _timed_flags(path, seen, done, closing),
 			"starts": PackedFloat64Array(), "ends": PackedFloat64Array()})
 	var fixed_end := 0
 	var late_from := NO_LATE
@@ -119,6 +130,7 @@ func setup(records: Array[Dictionary], speed: StringName) -> void:
 			if int(b["tick"]) >= late_from:
 				b["tick"] = int(b["tick"]) + shift
 		move_last = _lay_wave(kept, true, fixed_end, move_last + 1, NO_LATE)
+	_lay_closing(kept)
 	_walks.assign(kept)
 	var last_tick := move_last
 	for w: Dictionary in _walks:
@@ -141,6 +153,8 @@ func setup(records: Array[Dictionary], speed: StringName) -> void:
 	for b: Dictionary in _battles:
 		b["start"] = tick_start[int(b["tick"])]
 	_duration = maxf(0.0, tick_start[last_tick + 1]) if last_tick > 0 else 0.0
+	if _walks.any(func(w: Dictionary) -> bool: return bool(w["closing"]) and (w["timed"] as PackedByteArray).has(1)):
+		_duration += ARRIVE_HOLD
 
 
 ## The seconds the whole replay takes (0 for nothing to show).
@@ -169,13 +183,39 @@ func skip() -> void:
 
 ## Where each walk is now, one Dictionary a walk not yet finished, in record order: {army, tag, from, to, t, shown}. A walk
 ## that waits (before its first step, or between two steps) is at `from` with `to` the same hex and t 0. `shown` is false
-## for a step the viewer did not see. A finished walk is left out: its army is then drawn where the core put it.
+## for a step the viewer did not see. A finished walk is left out: its army is then drawn where the core put it. A done walk
+## has no pose, and an army with several walks has the pose of its first unfinished one. A closing walk's pose also carries
+## `last` before its first step begins and `lead` from then on (the camera follows it).
 func poses() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	var posed := {}
 	for w: Dictionary in _walks:
+		if bool(w["done"]) or posed.has(w["army"]):
+			continue
 		var pose := _pose(w)
-		if not pose.is_empty():
-			out.append(pose)
+		if pose.is_empty():
+			continue
+		posed[w["army"]] = true
+		if bool(w["closing"]):
+			pose["lead" if _time >= (w["starts"] as PackedFloat64Array)[0] else "last"] = true
+		out.append(pose)
+	return out
+
+
+## The keys of the walks this plan uses up, once it runs: those it animates, the earlier walks of an army it animates, and
+## those with no step the viewer sees. A seen walk that was instant only because it is out of the focus is left for a later
+## replay. Done walks are not listed.
+func presented() -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var animated := {}
+	for i: int in range(_walks.size() - 1, -1, -1):
+		var w := _walks[i]
+		if bool(w["done"]):
+			continue
+		if (w["timed"] as PackedByteArray).has(1):
+			animated[w["army"]] = true
+		if animated.has(w["army"]) or (w["seen"] as PackedByteArray).find(1, 1) < 0:
+			out.append(int(w["key"]))
 	return out
 
 
@@ -219,6 +259,30 @@ func _lay_wave(kept: Array[Dictionary], late: bool, fixed_end: int, lo: int, hi:
 			kept[i]["ticks"] = _after(kept[i]["ticks"] as PackedInt32Array, move_last)
 			end = maxi(end, _last_tick(kept[i]["ticks"] as PackedInt32Array))
 	return end
+
+
+## The closing walks move to the tick after every other walk's last, keeping their spacing, and the marks of the battles
+## they walk into move with them.
+func _lay_closing(kept: Array[Dictionary]) -> void:
+	var first := NO_LATE
+	var other := 0
+	var ends := {}
+	for w: Dictionary in kept:
+		var ticks := w["ticks"] as PackedInt32Array
+		if bool(w["closing"]):
+			first = mini(first, ticks[0])
+			ends[(w["path"] as Array[Vector2i]).back()] = true
+		else:
+			other = maxi(other, _last_tick(ticks))
+	var shift := other + 1 - first
+	if first == NO_LATE or shift <= 0:
+		return
+	for w: Dictionary in kept:
+		if bool(w["closing"]):
+			w["ticks"] = _shifted(w["ticks"] as PackedInt32Array, shift)
+	for b: Dictionary in _battles:
+		if ends.has(b["hex"]) and int(b["tick"]) >= first:
+			b["tick"] = int(b["tick"]) + shift
 
 
 ## A walk that starts on a battle hex after that battle's tick is a retreat (no army walks out of a battle in the movement).
@@ -281,12 +345,13 @@ static func _shown_step(seen: PackedByteArray, i: int) -> bool:
 
 
 ## The timed flag of each step of one walk: 1 for a step the viewer sees at its end and, with a focus, that has one of its
-## two hexes in it (D37); 0 for the rest, which are instant.
-func _timed_flags(path: Array[Vector2i], seen: PackedByteArray) -> PackedByteArray:
+## two hexes in it (D37; a closing walk needs no focus); 0 for the rest, which are instant, and for every step of a done
+## walk.
+func _timed_flags(path: Array[Vector2i], seen: PackedByteArray, done: bool, closing: bool) -> PackedByteArray:
 	var out := PackedByteArray()
 	for i: int in path.size() - 1:
-		var in_view := not _focus.has_area() or _focus.has_point(path[i]) or _focus.has_point(path[i + 1])
-		out.append(1 if _shown_step(seen, i) and in_view else 0)
+		var in_view := closing or not _focus.has_area() or _focus.has_point(path[i]) or _focus.has_point(path[i + 1])
+		out.append(1 if not done and _shown_step(seen, i) and in_view else 0)
 	return out
 
 

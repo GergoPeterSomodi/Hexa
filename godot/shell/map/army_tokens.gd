@@ -3,7 +3,8 @@
 ## adds, updates and frees the tokens to match; `set_selected` rings the token that holds the selected army. Reads the game
 ## through ArmyView and MapModes (the country's colour) only.
 ## The replay (L15) draws walking armies with show_poses: each walking army gets its own walker token that moves between two
-## hexes, and the token that stands for it on the map is hidden while it walks. Walkers are drawn from the replay's poses only.
+## hexes, and the token that stands for it on the map is hidden while it walks (a foreign token, which carries no army ids,
+## is drawn without it: ArmyView.foreign_walking). Walkers are drawn from the replay's poses only.
 class_name ArmyTokens
 extends Node2D
 
@@ -183,9 +184,12 @@ static func _colour_of(colours: PackedColorArray, game: Game, tag: StringName) -
 	return colours[c.id]
 
 
-## A walker for army `id`: the token ArmyView lists for it (one army of it), else a plain one with no figure or badge.
+## A walker for army `id`: the token ArmyView lists for it (one army of it) or a seen foreign army's own, else a plain one
+## with no figure or badge.
 func _make_walker(id: int, tag: StringName) -> ArmyToken:
 	var dict := _token_dict_of(id)
+	if dict.is_empty() and _game != null:
+		dict = ArmyView.walker(_game, _viewer, id)
 	if dict.is_empty():
 		dict = {"hex": Vector2i.ZERO, "tag": tag, "figure": &"", "text": ""}
 	dict["armies"] = PackedInt32Array([id])
@@ -227,6 +231,9 @@ func _free_walkers() -> void:
 ## A token whose armies all walk is hidden (their walkers stand for them). One with some walking armies is drawn again
 ## with the standing ones only, so no army shows twice. It is redrawn only when the walking set changes.
 func _apply_visibility() -> void:
+	var foreign := {}
+	if _poses_up and _game != null:
+		foreign = ArmyView.foreign_walking(_game, _viewer, _walkers)
 	for key: String in _tokens.keys():
 		var node := _tokens[key] as ArmyToken
 		var source := _sources.get(key, {}) as Dictionary
@@ -234,9 +241,11 @@ func _apply_visibility() -> void:
 			node.visible = true
 			continue
 		var all_armies := (source["token"] as Dictionary)["armies"] as PackedInt32Array
+		if all_armies.is_empty():  # a foreign token carries no army ids (ArmyView, fog D7)
+			_apply_foreign(node, source, foreign.get(key, {}) as Dictionary)
+			continue
 		var walking := _walking_in(all_armies)
-		# A foreign token carries no army ids (ArmyView, fog D7), so none of its armies can be matched to a walker: it is shown.
-		node.visible = all_armies.is_empty() or walking.size() < all_armies.size()
+		node.visible = walking.size() < all_armies.size()
 		if walking == (source["walking"] as PackedInt32Array):
 			continue
 		source["walking"] = walking
@@ -248,6 +257,19 @@ func _apply_visibility() -> void:
 		dict["armies"] = rest
 		node.show_token(dict, source["colour"] as Color)
 		node.set_ring(_selected >= 0 and node.armies.has(_selected))  # the ring goes with the army that stays here
+
+
+## A foreign token with armies that walk now (`part` of ArmyView.foreign_walking; {} for none) is drawn with the standing
+## ones only, or hidden when all of them walk.
+func _apply_foreign(node: ArmyToken, source: Dictionary, part: Dictionary) -> void:
+	var walking: PackedInt32Array = part.get("walking", PackedInt32Array())
+	var rest: Dictionary = part.get("rest", {})
+	node.visible = walking.is_empty() or not rest.is_empty()
+	if walking == (source["walking"] as PackedInt32Array):
+		return
+	source["walking"] = walking
+	if node.visible:
+		node.show_token(source["token"] as Dictionary if walking.is_empty() else rest, source["colour"] as Color)
 
 
 ## The armies of `armies` that have a walker now (none outside a replay).

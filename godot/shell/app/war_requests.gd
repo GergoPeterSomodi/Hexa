@@ -10,7 +10,8 @@
 ## R48, R53). The battle window (battle board build plan 0, BB24) replaced M7's battle dock as every opener's screen.
 ## A battle fought round by round (BB9) has its window opened here: whenever one is live and its walk has been shown, the
 ## window is put up over the map, and while one is live no other battle is opened. The battles an End season waits at (BB7)
-## are such live battles; SeasonFlow asks `window` whether theirs is up.
+## are such live battles; SeasonFlow asks `window` whether theirs is up. Before each it replays the moves so far
+## (stop_replay_start, wired here), and no window opens until that has played.
 class_name WarRequests
 extends RefCounted
 
@@ -70,6 +71,9 @@ func connect_signals(link: Callable) -> void:
 		_req.flow.close_old_window = _close_old_window
 		_req.flow.view_now = _view_now
 		_req.flow.view_back = _view_back
+		if _req.replay != null:
+			_req.flow.stop_replay_start = func(speed: StringName) -> bool:
+				return _req.replay.start_stop(speed, _req.ai_turn.replay_focus(), ReplayStop.of(Session.game))
 
 
 ## A request from a screen, the report, the log or the console that this class answers. False for any other.
@@ -271,7 +275,7 @@ func _window_up() -> BattleWindow:
 
 ## Every frame: a live battle always has its window. It opens once the walk that led to the battle has been shown (at once
 ## when none plays), over the map, the study or a works card; while another screen is up (the menu, a question, a load,
-## Help, Find place) it waits, and so while the End season's battle question is to come.
+## Help, Find place) it waits, and so while the End season's replay or battle question is to come (SeasonFlow.window_held).
 func _watch_live() -> void:
 	var game := Session.game
 	if game == null or _scene == null or BattleLive.live(game) == null:
@@ -279,7 +283,7 @@ func _watch_live() -> void:
 	var open := window()
 	if open != null and open.is_live():
 		return
-	if (_req.replay != null and _req.replay.live_active()) or (_req.flow != null and _req.flow.question_pending()):
+	if (_req.replay != null and _req.replay.live_active()) or (_req.flow != null and _req.flow.window_held()):
 		return
 	if _screen_free(open):
 		open_live()

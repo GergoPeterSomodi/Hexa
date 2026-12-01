@@ -398,3 +398,154 @@ func test_the_options_row_shows_and_its_words_turn_the_setting_back_to_ask() -> 
 	opt.select(2)
 	opt.item_selected.emit(2)
 	assert_eq(_harness.settings.get_value(KEY), "board")
+
+
+# ----- the replay before each stop (docs/architecture/battle-board-build-spec.md R44) -----------------------------------------
+
+
+## The replay of a stop, as the App wires it, with a fake in place of MoveReplay: it starts when asked and ends when the test
+## says (or when the flow skips it).
+func _fake_stop_replay(starts: bool = true) -> Array[StringName]:
+	var speeds: Array[StringName] = []
+	_harness.settings.set_value("accessibility/reduce_motion", false)
+	_flow.stop_replay_start = func(speed: StringName) -> bool:
+		speeds.append(speed)
+		return starts
+	_flow.replay_skip = func() -> void: _flow.replay_done()
+	return speeds
+
+
+func test_a_stop_plays_its_replay_before_the_question() -> void:
+	var speeds := _fake_stop_replay()
+	var states: Array[int] = []
+	_flow.state_changed.connect(func(state: SeasonFlow.State) -> void: states.append(state))
+	var g := _battles(2)
+	await _end()
+	assert_eq([_flow.state(), _flow.stop_replaying(), _asked.size(), speeds], [SeasonFlow.State.REPLAY, true, 0, [&"normal"]],
+		"P: a question before the moves")
+	assert_true(_flow.window_held(), "no battle window while it plays")
+	assert_eq([g.battle_records.size(), Session.in_season()], [0, true], "the season is stopped, nothing is decided")
+	_flow.replay_done()
+	assert_eq([_flow.state(), _flow.stop_replaying()], [SeasonFlow.State.BATTLE, false])
+	await _frames(2)
+	assert_eq([_asked.size(), _flow.question_pending()], [1, true], "then the question")
+	assert_eq(states, [SeasonFlow.State.RUNNING, SeasonFlow.State.BATTLE, SeasonFlow.State.REPLAY, SeasonFlow.State.BATTLE])
+
+
+func test_the_next_stop_replays_again_and_asks_nothing() -> void:
+	var speeds := _fake_stop_replay()
+	var g := _battles(2)
+	await _end()
+	_flow.replay_done()
+	await _frames(2)
+	_window_up = true
+	_asked[0].button_for(AutoBattlesAsk.NO).pressed.emit()
+	await _frames(3)
+	assert_false(_flow.window_held(), "the window may open once the question is answered")
+	_fight()
+	_window_up = false
+	await _frames(3)
+	assert_eq([_flow.state(), _flow.stop_replaying(), speeds.size()], [SeasonFlow.State.REPLAY, true, 2], "the second stop's replay")
+	assert_true(_flow.window_held())
+	_flow.replay_done()
+	await _frames(3)
+	assert_eq([_flow.state(), _asked.size(), g.battle_records.size()], [SeasonFlow.State.BATTLE, 1, 1], "P: a second question")
+	assert_false(_flow.window_held(), "the window may open")
+
+
+func test_nothing_to_show_goes_straight_to_the_question() -> void:
+	var speeds := _fake_stop_replay(false)
+	_battles(1)
+	await _end()
+	await _frames(2)
+	assert_eq([_flow.state(), _asked.size(), speeds.size()], [SeasonFlow.State.BATTLE, 1, 1])
+
+
+func test_a_flow_with_no_stop_replay_asks_at_once() -> void:
+	_battles(1)
+	await _end()
+	assert_eq([_flow.state(), _flow.window_held()], [SeasonFlow.State.BATTLE, true], "the question is to come")
+	await _frames(2)
+	assert_eq(_asked.size(), 1)
+
+
+func test_the_replay_waits_for_a_free_screen() -> void:
+	var speeds := _fake_stop_replay()
+	_free = false
+	_battles(1)
+	await _end()
+	await _frames(5)
+	assert_eq([_flow.state(), speeds.size(), _flow.window_held()], [SeasonFlow.State.BATTLE, 0, true], "P: a replay under a screen")
+	_free = true
+	await _frames(3)
+	assert_eq([_flow.state(), speeds.size()], [SeasonFlow.State.REPLAY, 1])
+
+
+func test_the_setting_auto_plays_no_replay_at_a_stop() -> void:
+	var speeds := _fake_stop_replay()
+	assert_true(_harness.settings.set_value(KEY, "auto"))
+	var g := _battles(2)
+	await _end()
+	assert_eq([speeds.size(), g.battle_records.size(), _flow.state()], [0, 2, SeasonFlow.State.IDLE])
+	# Chosen while the replay is due (the menu is up): fought at once, no replay.
+	assert_true(_harness.settings.set_value(KEY, "ask"))
+	_free = false
+	g = _battles(2)
+	await _end()
+	await _frames(3)
+	assert_true(_harness.settings.set_value(KEY, "auto"))
+	await _frames(3)
+	await _settle()
+	assert_eq([speeds.size(), _flow.state(), g.battle_records.size()], [0, SeasonFlow.State.IDLE, 2], "P: a replay of a stop auto passed")
+
+
+func test_a_skipped_replay_holds_the_question_for_a_moment() -> void:
+	_fake_stop_replay()
+	_battles(1)
+	await _end()
+	assert_true(_flow.skip_replay())
+	await _frames(3)
+	assert_eq([_flow.state(), _asked.size(), _flow.window_held()], [SeasonFlow.State.BATTLE, 0, true],
+		"P: a second press lands on the question")
+	_now += SeasonFlow.GUARD_MS + 1
+	await _frames(3)
+	assert_eq([_asked.size(), _flow.question_pending()], [1, true])
+	_asked[0].button_for(AutoBattlesAsk.NO).pressed.emit()
+	assert_false(_flow.window_held(), "the window is not held after the question")
+
+
+func test_a_replay_that_ends_by_itself_holds_nothing() -> void:
+	_fake_stop_replay()
+	_battles(1)
+	await _end()
+	_flow.replay_done()
+	await _frames(2)
+	assert_eq(_asked.size(), 1, "P: a guard after a replay nobody skipped")
+
+
+func test_abort_and_reset_end_the_replay_of_a_stop_clean() -> void:
+	_fake_stop_replay()
+	for how: String in ["abort", "reset"]:
+		var g := _battles(1)
+		await _end()
+		assert_true(_flow.stop_replaying())
+		if how == "abort":
+			_flow.abort()
+		else:
+			_flow.reset()
+		await _frames(3)
+		assert_eq([_flow.state(), _flow.stop_replaying(), _flow.window_held(), _asked.size(), g.battle_records.size()],
+			[SeasonFlow.State.IDLE, false, false, 0, 0], "P: %s leaves a replay or a question" % how)
+		_flow.replay_done()  # a late finish is ignored
+		assert_eq(_flow.state(), SeasonFlow.State.IDLE)
+
+
+func test_the_replay_of_the_season_is_not_a_stops() -> void:
+	_flow.replay_start = func(_speed: StringName) -> bool: return true
+	_fake_stop_replay(false)
+	var g := _battles(1)
+	await _end()
+	_asked[0].button_for(AutoBattlesAsk.YES).pressed.emit()
+	await _frames(2)
+	await _settle()
+	assert_eq([_flow.state(), _flow.stop_replaying(), g.turn >= 2], [SeasonFlow.State.REPLAY, false, true])
