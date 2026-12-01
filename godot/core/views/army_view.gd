@@ -14,12 +14,16 @@ const K_UNIT := 1000
 const STEADY_MORALE := 750
 ## The hex card names own armies one by one up to one fewer than this; from this many on it sums them (hex_text).
 const LISTED_ARMIES := 3
+## The most other kinds a token lists beside its main one (the four kinds leave three).
+const MAX_EXTRA := 3
 
 
 ## One token per (hex, country) the viewer sees, in the order of the first army of each (id order). A token is
-## {hex, tag, armies: PackedInt32Array, men, text, figure, marching, waiting, hungry, besieging, shaken, mine,
-## points_left, points_full}. A foreign token carries its men exact but no army ids, no flags and no points (points_left and
-## points_full are -1: the orders are not the viewer's to know; moves-build-spec.md R51). Cached in
+## {hex, tag, armies: PackedInt32Array, men, text, figure, extra, marching, waiting, hungry, besieging, shaken, mine,
+## points_left, points_full}. `figure` is the main kind's figure (the kind with the most men); `extra` the figures of the
+## other kinds, the larger first, up to MAX_EXTRA (UR2, recruitment-queue.md decision 23). A foreign token carries its men
+## exact and its main figure, but no army ids, no other kinds, no flags and no points (points_left and
+## points_full are -1: the orders are not the viewer's to know; moves-build-spec.md R51; decision 24). Cached in
 ## the view cache by [&"tokens", version, viewer].
 static func tokens(game: Game, viewer: StringName) -> Array[Dictionary]:
 	var empty: Array[Dictionary] = []
@@ -124,6 +128,7 @@ static func _token(game: Game, viewer: StringName, armies: Array) -> Dictionary:
 		"men": men,
 		"text": token_text(men),
 		"figure": _figure(game, by_kind),
+		"extra": _extra(game, by_kind) if own else [],
 		"marching": marching and own,
 		"waiting": waiting and own,
 		"hungry": hungry and own,
@@ -155,6 +160,21 @@ static func _figure(game: Game, by_kind: Dictionary) -> StringName:
 			best = int(k)
 	var ud := Military.unit_def(game, best)
 	return ud.figure if ud != null else &""
+
+
+## The figures of the kinds on a token besides the main one (the kind with the most men), the larger first (ties: the
+## lower kind id), at most MAX_EXTRA.
+static func _extra(game: Game, by_kind: Dictionary) -> Array:
+	var kinds: Array = by_kind.keys()
+	kinds.sort_custom(func(a: Variant, b: Variant) -> bool:
+		return int(by_kind[a]) > int(by_kind[b]) or (int(by_kind[a]) == int(by_kind[b]) and int(a) < int(b)))
+	var main := _figure(game, by_kind)
+	var out: Array = []
+	for k: Variant in kinds:
+		var ud := Military.unit_def(game, int(k))
+		if ud != null and ud.figure != main and not out.has(ud.figure) and out.size() < MAX_EXTRA:
+			out.append(ud.figure)
+	return out
 
 
 ## True when the viewer may see `army` (R23): its own (or the viewer ""), or a foreign one on a hex it sees whose country it knows.

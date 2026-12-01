@@ -153,13 +153,88 @@ func test_the_token_is_readable_at_zoom_one() -> void:
 	_armies().sync()
 	var token := _armies().tokens().token_at(hex, ArmyFixture.TAG)
 	_armies().tokens().set_zoom(1.0)
-	assert_eq(token.plate_size(), ArmyToken.PLATE_SIZE, "the plate is 40 by 34 px on the map at zoom 1")
+	assert_eq(token.form(), ArmyToken.FORM_SIMPLE, "the simple figure at normal zoom")
+	assert_eq(token.plate_size(), ArmyToken.BASE_RADII * 2.0, "the disc is 50 by 16 px on the map at zoom 1")
 	assert_gte(token.plate_size().x, 34.0, "at least 34 px wide")
-	assert_lt(token.plate_size().x, 104.0 * 0.5, "and well under a hex (104 px)")
+	assert_lt(token.plate_size().x, 104.0 * 0.5, "and half a hex (104 px) at most")
 	assert_eq(token.badge_font_size(), ArmyToken.FONT_SIZE, "the strength is 14 px")
 	assert_gte(token.badge_font_size(), 13, "the strength reads at 13 px or more")
-	assert_gt(ArmyToken.RING_GAP, 0.0, "the selection ring stands off the token, so it frames it")
-	assert_lt(ArmyToken.LIFT, -ArmyToken.PLATE_SIZE.y * 0.5, "the plate stands above the hex centre, clear of the town icon")
+	assert_gt(ArmyToken.HALO_RADII.x, ArmyToken.BASE_RADII.x, "the selection halo stands off the disc, so it frames it")
+	assert_lt(ArmyToken.BASE_CENTRE.y + ArmyToken.BASE_RADII.y + ArmyToken.BASE_LIP, 0.0, "the disc stands above the hex centre, clear of the town icon")
+
+
+## UR2: the three forms follow the zoom, switch only across a limit, and every form keeps the strength badge.
+func test_the_form_follows_the_zoom() -> void:
+	var hex := ArmyFixture.find_town(_game)
+	var army := _army(hex, 100)
+	_armies().sync()
+	var token := _armies().tokens().token_at(hex, ArmyFixture.TAG)
+	for case: Array in [[2.0, &"full"], [ArmyToken.FULL_FROM, &"full"], [1.0, &"simple"], [0.6, &"simple"],
+			[ArmyToken.FAR_BELOW, &"simple"], [0.39, &"far"], [0.2, &"far"]]:
+		_armies().tokens().set_zoom(float(case[0]))
+		assert_eq(token.form(), case[1], "form at zoom %s" % case[0])
+		assert_eq(token.badge_text(), ArmyView.token_text(army.men()), "the men show in every form")
+		assert_not_null(token.figure_texture(), "a figure or sign texture in every form")
+	_armies().tokens().set_zoom(2.0)
+	var full := token.figure_texture()
+	_armies().tokens().set_zoom(1.0)
+	assert_ne(token.figure_texture(), full, "the simple figure is another cell than the full one")
+
+
+## The four kinds are told apart by their drawing, not colour: each kind has its own figure and its own sign.
+func test_the_four_kinds_have_four_figures_and_signs() -> void:
+	var seen: Array[Texture2D] = []
+	for kind: String in ["infantry", "missile", "cavalry", "artillery"]:
+		for name: String in ["fig_%s_full", "fig_%s_simple", "sign_%s"]:
+			var tex := ArmyToken.kit_icon(StringName(name % kind))
+			assert_not_null(tex, name % kind)
+			assert_false(seen.has(tex), "no two pieces share a texture: " + name % kind)
+			seen.append(tex)
+
+
+## Option D: a mixed army shows the figure of its largest kind and the others as small discs; a foreign one only its main.
+func test_a_mixed_army_shows_its_other_kinds_as_small_discs() -> void:
+	var hex := ArmyFixture.find_town(_game)
+	var army := _army(hex, 3)
+	var kinds := army.units.map(func(u: Unit) -> int: return u.kind)
+	assert_gte(_game.defs.units.size(), 2, "the scenario has more than one kind")
+	var other_kind := 1 if int(kinds[0]) != 1 else 0
+	army.units[0].kind = other_kind
+	_game.version += 1
+	_armies().sync()
+	var token := _armies().tokens().token_at(hex, ArmyFixture.TAG)
+	assert_eq(token.extra_kinds().size(), 1, "one other kind is a small disc")
+	assert_eq(token.hit_rects().size(), 2, "and the disc is part of the click area")
+	_armies().tokens().set_zoom(0.3)
+	assert_eq(token.hit_rects().size(), 1, "the far token has no small discs")
+	var other := ArmyFixture.other_tag(_game)
+	var foreign := ArmyFixture.army(_game, other, hex, 0, 2)
+	foreign.units[0].kind = other_kind
+	_game.version += 1
+	_armies().sync()
+	var theirs := _armies().tokens().token_at(hex, other)
+	if theirs != null:
+		assert_eq(theirs.extra_kinds(), [], "P: a foreign army shows its other kinds")
+		assert_eq(theirs.stack_text(), "", "nor its army count")
+		assert_false(theirs.is_own())
+
+
+## A stack of armies is a "x N" mark and the click area holds it; the badge fits a big army (12 companies).
+func test_a_stack_shows_its_count_and_a_big_army_fits_the_badge() -> void:
+	var hex := ArmyFixture.find_town(_game)
+	_army(hex, 1)
+	_army(hex, 1)
+	_army(hex, 1)
+	_armies().sync()
+	var token := _armies().tokens().token_at(hex, ArmyFixture.TAG)
+	assert_eq(token.stack_text(), "×3", "three armies on the hex")
+	var on_mark := token.get_global_transform_with_canvas() * ArmyToken.STACK_FRAME.get_center()
+	assert_true(token.hit_screen(on_mark), "the stack mark is part of the click area")
+	assert_false(token.hit_screen(token.get_global_transform_with_canvas() * Vector2(80.0, -25.0)), "and nothing beyond it")
+	for men: int in [999, 6000, 12000]:
+		token._text.text = ArmyView.token_text(men)
+		assert_lte(token.badge_text_width(), ArmyToken.BADGE_SIZE.x - 8.0, "%s fits the badge" % ArmyView.token_text(men))
+	assert_lte(ArmyToken.STACK_FRAME.size.x, 30.0, "the mark stays small")
 
 
 func test_the_badge_reads_the_men_in_light_ink_on_the_dark_badge() -> void:

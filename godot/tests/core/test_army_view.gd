@@ -182,6 +182,27 @@ func test_three_or_more_own_armies_are_one_summed_figure() -> void:
 		Countries.def_of(_g, SAV).name, Words.men(foe.men())], "P: another country's men in the own sum")
 
 
+## UR2 (decisions 23 and 24): a mixed own army lists the figures of its other kinds (the main kind is `figure`); a foreign
+## army in sight lists none, and so does an army of one kind. Planted fault: another country's makeup in `extra`.
+func test_a_token_lists_the_other_kinds_of_a_mixed_own_army_only() -> void:
+	var hex := _gen_hex()
+	var a := ArmyFixture.army(_g, ArmyFixture.TAG, hex, 0, 3)
+	var t := _token_at(ArmyView.tokens(_g, ArmyFixture.TAG), hex, ArmyFixture.TAG)
+	assert_eq((t.extra as Array).size(), 0, "one kind: no small discs")
+	a.units[0].kind = 1
+	_g.version += 1
+	t = _token_at(ArmyView.tokens(_g, ArmyFixture.TAG), hex, ArmyFixture.TAG)
+	assert_eq(t.figure, Military.unit_def(_g, 0).figure, "the kind with most men stays the figure")
+	assert_eq(t.extra, [Military.unit_def(_g, 1).figure], "the other kind is a small disc")
+	var viewer_all := _token_at(ArmyView.tokens(_g, &""), hex, ArmyFixture.TAG)
+	assert_eq(viewer_all.extra, t.extra, "the viewer with no country sees the same")
+	var foreign := ArmyFixture.army(_g, SAV, hex, 0, 2)
+	foreign.units[0].kind = 1
+	_g.version += 1
+	var theirs := _token_at(ArmyView.tokens(_g, ArmyFixture.TAG), hex, SAV)
+	assert_true(theirs.is_empty() or (theirs.extra as Array).is_empty(), "P: a foreign army's other kinds leak")
+
+
 func test_foreign_armies_of_one_country_are_one_summed_figure() -> void:
 	var hex := _gen_hex()
 	var known := ""
