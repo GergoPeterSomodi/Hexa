@@ -86,6 +86,7 @@ static func _open_or_fight(game: Game, army: Army, battle: Battle, out: Dictiona
 	if BattleLive.hosts(game, army.tag) and BattleLive.open(game, battle):
 		out["live"] = true
 	elif SeasonBattles.defers(game, battle):
+		SeasonBattles.defer(game, battle)
 		out["waits"] = true
 	else:
 		out["battle"] = Battles.fight_now(game, battle)

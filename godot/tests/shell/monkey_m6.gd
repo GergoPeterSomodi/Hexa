@@ -570,6 +570,7 @@ func _m6_end_once(rng: Rng, vp: SubViewport, app: App) -> bool:
 	while app.requests().flow.state() == SeasonFlow.State.RUNNING and waited < 120:  # the sliced season takes a few frames (M8)
 		await _wait_frames(1)
 		waited += 1
+	await _m6_through_waits(vp, app)
 	var replayed := _m6_replaying(app)
 	if replayed:
 		_bump("m6_replays")
@@ -596,6 +597,11 @@ func _m6_end_once(rng: Rng, vp: SubViewport, app: App) -> bool:
 		guard += 1
 	await _m6_close_screens(vp, app)
 	return replayed
+
+
+## A season stopped at one of the player's battles is played through (BB7; MonkeyLive has the war to do it).
+func _m6_through_waits(_vp: SubViewport, _app: App) -> void:
+	pass
 
 
 # ----- files --------------------------------------------------------------------------------------------------------------------------

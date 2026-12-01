@@ -93,6 +93,9 @@ func _m8_settle(rng: Rng, vp: SubViewport, app: App) -> bool:
 		var state := app.requests().flow.state()
 		if state == SeasonFlow.State.RUNNING or state == SeasonFlow.State.REPLAY:
 			return true
+		if state == SeasonFlow.State.BATTLE:
+			await _m6_through_waits(vp, app)
+			continue
 		if app.stack().top() is Confirm:
 			await _m7_answer(rng, vp, app, false)
 		elif app.stack().count() > 0:
@@ -124,6 +127,7 @@ func _m8_force_season(vp: SubViewport, app: App) -> void:
 		if int(_n["m8_pans"]) == 0:
 			await _m8_force_pan(vp, app)
 	await _m8_wait_until(func() -> bool: return app.requests().flow.state() != SeasonFlow.State.RUNNING, M8_SEASON_WAIT)
+	await _m6_through_waits(vp, app)
 	if app.requests().flow.state() != SeasonFlow.State.REPLAY:
 		return
 	_send_chord(vp, KEY_SPACE)
@@ -337,7 +341,13 @@ func _m8_assert_invariants(app: App, tag: String, prev_game: Game, from_len: int
 	if not Session.in_season() or int(_n.get("seasons", 0)) != _m8_seasons0:
 		return
 	_bump("m8_checks")
-	assert_eq(app.requests().flow.state(), SeasonFlow.State.RUNNING, "%s: the flow runs while the session's season runs" % tag)
+	var state := app.requests().flow.state()
+	if state == SeasonFlow.State.BATTLE:  # the wait's steps are MonkeyLive's
+		assert_true(Session.battle_wait(), "%s: the flow waits only while the season waits at a battle" % tag)
+		return
+	assert_eq(state, SeasonFlow.State.RUNNING, "%s: the flow runs while the session's season runs" % tag)
+	if _m7_battle_acted(game, from_len):
+		return  # the player fought a battle the season waited at, and the season went on
 	assert_eq(Session.unsaved_actions, prev_unsaved, "%s: no player act is accepted while the season runs" % tag)
 	if app.requests().flow.running_stage() == &"phases":
 		# The season's end runs one phase a frame (issue 441): the calendar moves the turn inside it, and the phases write the

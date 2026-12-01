@@ -1,6 +1,7 @@
 ## The computer's turn in the App (docs/architecture/m8-build-spec.md 6.1 to 6.3 and 6.6; M8 K28): the busy pill counts the seats
-## ("Countries are moving 3 / 12"), says the moves of the season that just ended during the replay, and the map takes no orders
-## while the turn or the replay runs (a click toasts; panning stays free). The camera's moves shorten the AI's slices, the replay
+## ("Countries are moving 3 / 12"), says the moves of the season that just ended during the replay, hides while the season
+## waits at a battle (BB7), and the map takes no orders while the turn, the wait or the replay runs (a click toasts;
+## panning stays free). The camera's moves shorten the AI's slices, the replay
 ## focuses on the hexes in view grown by two, and the console's watch ends the country pick. GameRequests owns one and binds it to
 ## each map scene; it reads the App only through its accessors and changes the game only through Session.
 class_name AiTurnUI
@@ -91,6 +92,8 @@ func _on_state(state: SeasonFlow.State) -> void:
 		_app.hud().busy_pill().show_text(_replay_words())
 	elif state != SeasonFlow.State.RUNNING:
 		_app.hud().busy_pill().hide_pill()
+	elif _flow.running_stage() == &"phases":  # back from a battle
+		_app.hud().busy_pill().show_text(BusyPill.SEASON_ENDS_TEXT)
 	_sync_block()
 
 
@@ -111,6 +114,9 @@ func _sync_block() -> void:
 			reason = BLOCK_ORDERS
 		SeasonFlow.State.REPLAY:
 			reason = BLOCK_REPLAY
+		SeasonFlow.State.BATTLE:
+			var held := BattleLive.blocked(Session.game)
+			reason = held + "." if held != "" else BLOCK_ORDERS
 	_scene.map_input().block_orders(reason)
 
 

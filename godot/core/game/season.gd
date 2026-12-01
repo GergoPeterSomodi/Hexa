@@ -122,10 +122,14 @@ static func run_phase(game: Game, phase: StringName) -> bool:
 	return done
 
 
-## After the last phase (never while the season is stopped).
-static func finish(game: Game) -> void:
+## After the last phase. False, with nothing done, while the season is stopped at a battle: that must be fought and the
+## season gone on with first.
+static func finish(game: Game) -> bool:
+	if bool(SeasonBattles.paused.call(game)):
+		return false
 	SeasonBattles.close.call(game)
 	game.version += 1
+	return true
 
 
 ## Checks, then ends the season: every phase in order. No drain (tools, tests and replay; Session drains). A hosted season

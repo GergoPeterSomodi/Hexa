@@ -331,11 +331,13 @@ static func _events(game: Game, battle: Battle, rec: BattleRecord, retreat: Vect
 
 
 ## A battle ended by a peace (Battles.end_all): no day, no pursuit, no xp. Its armies keep their hexes, with orders none, and
-## battle_ended is queued as a draw (how peace, winner and loser empty, record -1, nothing killed or wounded).
-static func peace(game: Game, battle: Battle) -> void:
+## battle_ended is queued as a draw (how peace, winner and loser empty, record -1, nothing killed or wounded). With `halt`
+## false the armies keep their orders (a battle left for the battles phase that a peace of others emptied, Battles.end_dead).
+static func peace(game: Game, battle: Battle, halt: bool = true) -> void:
 	for side: int in 2:
 		for army: Army in _side_armies(game, battle, side):
-			Armies.set_order(game, army, Army.ORDER_NONE, army.goal, army.route, army.via)
+			if halt:
+				Armies.set_order(game, army, Army.ORDER_NONE, army.goal, army.route, army.via)
 	var seen_by := witnesses(game, battle.hex, battle.attacker, battle.defender)
 	var none := {String(battle.attacker): 0, String(battle.defender): 0}
 	game.emit({"kind": "battle_ended", "tag": battle.attacker, "hex": battle.hex, "others": [battle.defender],

@@ -1,8 +1,9 @@
-## The End season battle prompt (docs/architecture/moves-build-spec.md R74, D40): a Confirm that asks "Fight your N battles
-## automatically?" before the season runs, with Yes, No and the box "Don't ask again". The box ticked keeps the answer as the
-## setting game/battles_at_end (auto for Yes, board for No). Esc backs out: no season runs and nothing is kept. SeasonFlow
-## pushes it only when wanted() says so, which needs a battle to ask about (BattlesAtEnd.count, 0 until the battle board).
-## The prompt writes a setting and nothing else: no game state, no action log, no luck.
+## The End season battle prompt (docs/architecture/moves-build-spec.md R74, D40; battle-board-build-spec.md R47): a Confirm
+## that asks "Fight your N battles automatically?" at the season's first stop at a battle of the player's, with Yes, No and
+## the box "Don't ask again". The box ticked keeps the answer as the setting game/battles_at_end (auto for Yes, board for
+## No: the battle window). Esc answers CANCEL, which keeps nothing and fights nothing: the window opens as for No. The menu
+## may open over it. SeasonFlow pushes it only when wanted() says so. The prompt writes a setting and nothing else: no game
+## state, no action log, no luck.
 class_name AutoBattlesAsk
 extends Confirm
 
@@ -29,10 +30,10 @@ func _init() -> void:
 	chose.connect(_on_chose)
 
 
-## Whether the prompt is shown: there is a battle to ask about, the board's own "Your battles" is not Auto, and the setting
-## still says ask. With no settings there is nothing that answered before, so it asks.
-static func wanted(settings: Settings, battles: int, board_on_auto: bool = false) -> bool:
-	if battles <= 0 or board_on_auto:
+## Whether the prompt is shown: there is a battle to ask about and the setting still says ask. With no settings there is
+## nothing that answered before, so it asks.
+static func wanted(settings: Settings, battles: int) -> bool:
+	if battles <= 0:
 		return false
 	return settings == null or str(settings.get_value(SETTING)) == ASK
 
@@ -54,6 +55,7 @@ static func make_for(battles: int, settings: Settings) -> AutoBattlesAsk:
 ## Sets the title, the two answers and the box. No has the focus: a repeated key press never fights battles by itself.
 func set_question(battles: int, settings: Settings) -> void:
 	_kept_in = settings
+	menu_over = true  # the season waits under it: the menu opens, to load or to leave
 	configure({
 		"title": question(battles),
 		"choices": [

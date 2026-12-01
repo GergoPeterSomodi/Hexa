@@ -71,3 +71,61 @@ func test_the_rounds_are_heard_and_the_save_waits() -> void:
 	assert_true(bool(Session.act("battle_auto", {"hex": s["hex"]})["ok"]))
 	assert_eq(_heard.size(), 1 + g.battle_records[0].frames.size())
 	assert_eq(Session.save_game("1"), "")
+
+
+## A season begun with a hook waits at the player's battle: only that battle's actions pass, the rest and the save are
+## refused in the rules' words, and finish_season goes on once it is fought. P: finish_season looping on a waiting
+## battle; a phase passed over; another action let through the wait; a season without a hook that stops.
+func test_a_season_begun_with_a_hook_waits_at_the_battle() -> void:
+	Session.ai_enabled = false
+	var g := SeasonWaitFixture.field([&"SAV"])["game"] as Game
+	Session.start_game(g)
+	var turn := g.turn
+	assert_true(bool(Session.begin_season(BattleHook.new())["ok"]))
+	Session.step_orders(INF)
+	assert_false(Session.battle_wait(), "not before the battles phase")
+	Session.finish_season()
+	assert_eq([Session.battle_wait(), Session.battle_to_fight(), Session.in_season(), g.turn], [true, true, true, turn])
+	var words := BattleLive.blocked(g)
+	assert_string_starts_with(words, "Finish the ")
+	var hex := BattleLive.live(g).hex
+	var logged := g.action_log.size()
+	assert_false(Session.finish_step(), "the step waits")
+	assert_eq(g.action_log.size(), logged, "P: a step that does something while the battle waits")
+	assert_eq(Session.check("set_tax", {"level": 1}), {"ok": false, "reason": words})
+	assert_eq(Session.act("set_tax", {"level": 1}), {"ok": false, "reason": words})
+	assert_eq(Session.save_game("1"), words)
+	assert_eq(Session.begin_season(), {"ok": false, "reason": words})
+	assert_true(bool(Session.check("battle_day", {"hex": hex})["ok"]))
+	assert_true(bool(Session.act("battle_day", {"hex": hex})["ok"]))
+	if Session.battle_to_fight():
+		assert_true(bool(Session.act("battle_auto", {"hex": hex})["ok"]))
+	assert_eq([Session.battle_wait(), Session.battle_to_fight()], [true, false], "fought, and not gone on")
+	assert_eq(Session.act("battle_auto", {"hex": hex}), {"ok": false, "reason": SeasonBattles.WAIT_WORDS})
+	assert_eq(Session.fight_season_battles(), {"ok": false, "reason": SeasonBattles.NO_BATTLE_WAITS})
+	assert_eq(Session.save_game("1"), SeasonBattles.WAIT_WORDS)
+	Session.finish_season()
+	assert_eq([Session.battle_wait(), Session.in_season(), g.turn], [false, false, turn + 1])
+	assert_eq(Session.save_game("1"), "")
+	Session.ai_enabled = true
+
+
+func test_a_season_without_a_hook_never_stops_and_a_new_game_drops_a_wait() -> void:
+	Session.ai_enabled = false
+	var g := SeasonWaitFixture.field([&"SAV"])["game"] as Game
+	Session.start_game(g)
+	assert_true(bool(Session.end_season()["ok"]))
+	assert_eq([Session.in_season(), g.battle_records.size()], [false, 1])
+	var waiting := SeasonWaitFixture.field([&"SAV"])["game"] as Game
+	Session.start_game(waiting)
+	Session.begin_season(BattleHook.new())
+	Session.step_orders(INF)
+	Session.finish_season()
+	assert_true(Session.battle_to_fight(), "precondition")
+	assert_eq(Session.new_scenario("north_italy_1480", 5, &"GEN"), "")
+	assert_eq([Session.in_season(), Session.battle_wait()], [false, false])
+	var turn := Session.game.turn
+	assert_true(bool(Session.end_season()["ok"]))
+	assert_eq(Session.game.turn, turn + 1, "the new game's season starts at its first step")
+	Session.ai_enabled = true
+

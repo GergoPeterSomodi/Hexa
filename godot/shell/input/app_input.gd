@@ -13,7 +13,8 @@ signal screenshot_requested
 signal quicksave_requested
 signal quickload_requested
 signal console_requested
-## F5 or F9 while the season runs (Session.in_season): nothing is saved or loaded; the App toasts the reason (M8 6.2).
+## F5 or F9 while the season runs (Session.in_season, no battle waited for): nothing is saved or loaded; the App toasts the
+## reason (M8 6.2).
 signal season_blocked(reason: String)
 
 const SEASON_TEXT := "Wait for the season to end"
@@ -82,13 +83,13 @@ func handle_key_event(key: InputEventKey) -> bool:
 		screenshot_requested.emit()
 		return true
 	if _is_action_pressed_exact(key, &"game_quicksave"):
-		if Session.in_season():
+		if _season_runs():
 			season_blocked.emit(SEASON_TEXT)
 		else:
-			quicksave_requested.emit()
+			quicksave_requested.emit()  # in a season that waits at a battle the save says the rules' words
 		return true
 	if _is_action_pressed_exact(key, &"game_quickload"):
-		if Session.in_season():
+		if _season_runs():
 			season_blocked.emit(SEASON_TEXT)
 		else:
 			quickload_requested.emit()
@@ -97,6 +98,11 @@ func handle_key_event(key: InputEventKey) -> bool:
 		console_requested.emit()
 		return true
 	return false
+
+
+## True while the season runs: not while it waits at one of the player's battles, where a load may leave it.
+static func _season_runs() -> bool:
+	return Session.in_season() and not Session.battle_wait()
 
 
 func _on_setting_changed(key: String, value: Variant) -> void:

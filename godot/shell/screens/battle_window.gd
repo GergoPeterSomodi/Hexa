@@ -456,8 +456,8 @@ func _show_round(view: Dictionary, from: Dictionary) -> void:
 ## Shows `view` at rest: the title, the field or the totals, the card and the footer.
 func _apply(view: Dictionary) -> void:
 	_stop_effects()
-	# The pause menu opens over a live battle, which Esc does not leave.
-	menu_over = _play.on
+	# The pause menu opens over a live battle, which Esc does not leave, and over its result while the season waits.
+	menu_over = _play.on or Session.battle_wait()
 	_view = view
 	_version = Session.game.version if Session.game != null else -1
 	var high := _setting_on("accessibility/high_contrast")

@@ -16,6 +16,10 @@ extends RefCounted
 const OWNS: Array[String] = ["season_wait"]
 ## The words that refuse whatever must wait while the stopped season's battle is over and it has not gone on.
 const WAIT_WORDS := "wait for the season to end"
+## The words that refuse a fight of the waited battle when none waits.
+const NO_BATTLE_WAITS := "no battle waits"
+## The status of a storm's walk that stops before a battle left for the phase (holds_off): not a halt, its order stands.
+const HELD := &"held"
 
 
 # --- the season's beginning and end (Season) -------------------------------------------------------------------------
@@ -28,8 +32,10 @@ static func open(game: Game) -> bool:
 	return hosted_now
 
 
-## The season is over.
+## The season is over. "Fight all automatically" was this season's: the hook asks again in the next.
 static func close(game: Game) -> void:
+	if hosted(game) and game.battle_hook != null:
+		game.battle_hook.automatic = false
 	game.season_wait = null
 
 
@@ -78,14 +84,67 @@ static func blocked(game: Game) -> String:
 	return WAIT_WORDS if paused(game) else ""
 
 
-## Whether a battle of a hosted season still stands as it was opened: its armies on its hex and, for an assault, the
-## fortress still the defender's. A peace of others made between the computer's attack and the battles phase can send an
-## army home or hand the land over; such a battle is not fought.
+## Whether a battle of a hosted season still stands as it was opened: its armies on its hex, an attacker among them, a
+## defending army or, for an assault, a garrison, and an assault's fortress still the defender's. A peace of others made
+## between the computer's attack and the battles phase can send an army home, disband it or hand the land over; such a
+## battle is not fought.
 static func stands(game: Game, battle: Battle) -> bool:
+	var attackers := 0
+	var defenders := 0
 	for a: Army in Battles.armies_of(game, battle):
 		if a.hex != battle.hex:
 			return false
+		if a.tag == battle.attacker:
+			attackers += 1
+		else:
+			defenders += 1
+	if attackers == 0 or (defenders == 0 and not (battle.assault and Occupation.garrison_of(game, battle.hex) > 0)):
+		return false
 	return not battle.assault or Occupation.controller_tag(game, battle.hex) == battle.defender
+
+
+# --- the battles left for the battles phase (BB18) -------------------------------------------------------------------
+
+
+## Notes a battle a walk has just opened or joined that is left for the battles phase (defers).
+static func defer(game: Game, battle: Battle) -> void:
+	if not game.season_wait.deferred.has(battle):
+		game.season_wait.deferred.append(battle)
+
+
+## The battles left for the phase that are still to be fought and no longer stand (Battles.end_dead).
+static func dead(game: Game) -> Array[Battle]:
+	var out: Array[Battle] = []
+	if not hosted(game):
+		return out
+	for b: Battle in game.season_wait.deferred:
+		if game.battles.has(b) and game.season_wait.battle != b and not stands(game, b):
+			out.append(b)
+	return out
+
+
+## True for a storm of the defender's that walks to a battle left for the phase: it does not join the defence, which would
+## end its order. The walk stops before the hex, and the storm starts when the battle is over (storm_after) or later.
+static func holds_off(game: Game, battle: Battle, army: Army) -> bool:
+	return hosted(game) and army.order == Army.ORDER_STORM and army.goal == battle.hex and army.tag == battle.defender \
+		and game.season_wait.deferred.has(battle)
+
+
+## Once a battle left for the phase is over (fought, or ended unfought), a storm order still standing on its hex starts, as
+## the phase's beginning starts one where no battle is: had the attack been fought at once, it would have. The battle it
+## opens, or null.
+static func storm_after(game: Game) -> Battle:
+	if not hosted(game):
+		return null
+	for old: Battle in game.season_wait.deferred.duplicate():
+		if game.battles.has(old):
+			continue
+		game.season_wait.deferred.erase(old)
+		for a: Army in game.armies.duplicate():
+			if a.order == Army.ORDER_STORM and a.hex == old.hex and a.goal == old.hex and Battles.at(game, old.hex) == null \
+					and Battles.engage(game, a, a.hex, 0, -1):
+				return Battles.at(game, old.hex)
+	return null
 
 
 # --- the stop and the way on (Battles.fight_all, Battles.end_live, Season.run_phase) ---------------------------------

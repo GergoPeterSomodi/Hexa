@@ -360,6 +360,7 @@ static func end_war(game: Game, war: War, terms: StringName, actor: StringName) 
 	Capitals.follow.call(game)  # after the release and the transfer: a capital freed or ceded moves once (4.4)
 	send_armies_home(game)
 	Occupation.flush(game)
+	Battles.end_dead.call(game)  # a battle of others left for the battles phase that this peace emptied (BB18)
 	Sight.refresh(game)
 
 

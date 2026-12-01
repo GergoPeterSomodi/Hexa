@@ -222,7 +222,9 @@ func _lay_wave(kept: Array[Dictionary], late: bool, fixed_end: int, lo: int, hi:
 
 
 ## A walk that starts on a battle hex after that battle's tick is a retreat (no army walks out of a battle in the movement).
-## A chained (fixed) walk is never laid again, and a battle of the chained walks (tick up to `fixed_end`) has its retreats there.
+## A chained (fixed) walk is never laid again, and a battle of the chained walks (tick up to `fixed_end`) has its retreats there:
+## a phase walk from its hex is a retreat only when it starts later than the phase's first tick (`fixed_end` + 1, where every
+## march starts). That is the retreat of an attack at once that a season left for its battles phase (BB18).
 ## Only the battles with a tick from `lo` to before `hi` (the walk's wave) count.
 func _is_retreat(w: Dictionary, fixed_end: int = 0, lo: int = 0, hi: int = NO_LATE) -> bool:
 	if bool(w["fixed"]):
@@ -231,7 +233,7 @@ func _is_retreat(w: Dictionary, fixed_end: int = 0, lo: int = 0, hi: int = NO_LA
 	var ticks := w["ticks"] as PackedInt32Array
 	for b: Dictionary in _battles:
 		var t := int(b["tick"])
-		if t >= lo and t < hi and t > fixed_end and b["hex"] == path[0] and t < ticks[0]:
+		if t >= lo and t < hi and (t > fixed_end or ticks[0] > fixed_end + 1) and b["hex"] == path[0] and t < ticks[0]:
 			return true
 	return false
 

@@ -46,7 +46,8 @@ var _maps: Dictionary[String, MapData] = {}
 var _defs: GameDefs = null
 ## What the current game was made from, for reseed: {map_id, scenario_id, player}; empty for a game put in place.
 var _origin: Dictionary = {}
-## Between begin_season and finish_season: check and act are refused (M8 D40).
+## Between begin_season and finish_season: check and act are refused (M8 D40), but for the two battle actions while the
+## season waits at a battle of the player's.
 var _in_season := false
 var _finish_next := 0  # the next step of finish_step (0 is the orders' end)
 var _ended_turn := 0  # the turn the season that finish_step ends was played in
@@ -131,6 +132,7 @@ func _process(delta: float) -> void:
 func start_game(new_game_value: Game, slot: String = "", seconds: float = 0.0, ui: Dictionary = {}) -> void:
 	game = new_game_value
 	_in_season = false
+	_finish_next = 0
 	game.hosts_battles = true  # the shell shows the player's own battle round by round (BattleWindow); not saved
 	if game.has_countries() and game.orders == null:
 		AiPlayers.attach(game, _passive).enabled = ai_enabled
@@ -147,6 +149,7 @@ func start_game(new_game_value: Game, slot: String = "", seconds: float = 0.0, u
 func end_game() -> void:
 	game = null
 	_in_season = false
+	_finish_next = 0
 	_origin = {}
 	unsaved_actions = 0
 	play_seconds = 0.0
@@ -174,8 +177,9 @@ func map_of(map_id: String) -> MapData:
 func check(action: String, args: Dictionary) -> Dictionary:
 	if game == null:
 		return {"ok": false, "reason": "no game"}
-	if _in_season:
-		return {"ok": false, "reason": WAIT_TEXT}
+	var held := _season_refusal(action)
+	if held != "":
+		return {"ok": false, "reason": held}
 	return game.check(action, _for_player(args))
 
 
@@ -183,8 +187,9 @@ func check(action: String, args: Dictionary) -> Dictionary:
 func act(action: String, args: Dictionary) -> Dictionary:
 	if game == null:
 		return {"ok": false, "reason": "no game"}
-	if _in_season:
-		return {"ok": false, "reason": WAIT_TEXT}
+	var held := _season_refusal(action)
+	if held != "":
+		return {"ok": false, "reason": held}
 	var verdict := game.act(action, _for_player(args))
 	if bool(verdict.get("ok", false)):
 		unsaved_actions += 1
@@ -209,13 +214,36 @@ func in_season() -> bool:
 	return _in_season
 
 
+## True while the season is stopped at a battle of the player's: from the stop until the season goes on.
+func battle_wait() -> bool:
+	return game != null and SeasonBattles.paused(game)
+
+
+## True while the battle the season waits at is still to be fought (battle_day and battle_auto fight it).
+func battle_to_fight() -> bool:
+	return game != null and SeasonBattles.waiting(game) != null
+
+
+## "Fight them automatically" (spec R47): the season asks for no further stop, and the battle it waits at is fought now
+## (battle_auto). {ok, reason}; refused with nothing changed when no battle waits.
+func fight_season_battles() -> Dictionary:
+	if not battle_to_fight():
+		return {"ok": false, "reason": SeasonBattles.NO_BATTLE_WAITS}
+	if game.battle_hook != null:
+		game.battle_hook.automatic = true
+	return act(BattleLive.ACTION_AUTO, {"hex": SeasonBattles.waiting(game).hex})
+
+
 ## Begins the season: checks, logs it, begins the computer's turn and drains. {ok, reason}; refused with nothing changed.
-func begin_season() -> Dictionary:
+## With a `hook` the season stops at the player's battles it wants (finish_step); with none every battle is fought in it.
+func begin_season(hook: BattleHook = null) -> Dictionary:
 	if _in_season:
-		return {"ok": false, "reason": "the season is running"}
+		var held := BattleLive.blocked(game)
+		return {"ok": false, "reason": held if held != "" else "the season is running"}
 	var verdict := end_season_check()
 	if not bool(verdict.get("ok", false)):
 		return verdict
+	game.battle_hook = hook
 	last_phase_ms = {"ai_orders": 0.0}
 	ai_worst_step_ms = 0.0
 	_finish_next = 0  # a game that ended in the middle of its season's end leaves its count behind
@@ -254,16 +282,18 @@ func orders_progress() -> Vector2i:
 
 
 ## Ends the orders and runs each phase from movement on (draining after each), then emits season_ended once. A played
-## season counts as an unsaved action.
+## season counts as an unsaved action. A season that waits at a battle (one begun with a hook) is left waiting there.
 func finish_season() -> void:
 	while not finish_step():
-		pass
+		if battle_to_fight():
+			return
 
 
 ## One step of the season's end (issue 441, the flow runs one a frame): step 0 is the orders' end, then each phase from
 ## movement on (draining after each), then the finish, whose step emits season_ended once. The same calls in the same
 ## order as finish_season, which runs them all. Returns true when the season is over (or was not running). Nothing else
-## can act between the steps: act and check are refused while in season.
+## can act between the steps: act and check are refused while in season. A phase that stops at a battle of the player's
+## (battle_wait) is not passed: while that battle is to be fought the step changes nothing, then it goes on in the phase.
 func finish_step() -> bool:
 	if not _in_season:
 		_finish_next = 0
@@ -280,12 +310,16 @@ func finish_step() -> bool:
 		last_phase_ms["ai_orders"] = float(last_phase_ms.get("ai_orders", 0.0)) + float(SimClock.usec() - started) / 1000.0
 	elif _finish_next <= phases.size():
 		var phase: StringName = phases[_finish_next - 1]
+		var before := float(last_phase_ms.get(String(phase), 0.0)) if battle_wait() else 0.0  # a phase gone on with
 		var started := SimClock.usec()
-		Season.run_phase(game, phase)
-		last_phase_ms[String(phase)] = float(SimClock.usec() - started) / 1000.0
+		var done := Season.run_phase(game, phase)
+		last_phase_ms[String(phase)] = before + float(SimClock.usec() - started) / 1000.0
 		drain()
+		if not done:
+			return false
 	else:
-		Season.finish(game)
+		if not Season.finish(game):
+			return false
 		unsaved_actions += 1
 		_in_season = false
 		_finish_next = 0
@@ -617,6 +651,15 @@ func drain() -> void:
 				Events.controllers_changed.emit(changed)
 		if Chronicle.NOTABLE.has(str(event.get("kind", ""))):
 			Events.chronicled.emit(Chronicle.plain(event))
+
+
+## Why an action must wait for the season ("" when it need not): the season runs, or it waits at a battle, where only
+## that battle's actions pass (the rules' words name it).
+func _season_refusal(action: String) -> String:
+	if not _in_season or (battle_to_fight() and BattleLive.ACTIONS.has(action)):
+		return ""
+	var held := BattleLive.blocked(game)
+	return held if held != "" else WAIT_TEXT
 
 
 ## In a game with countries, args without a `tag` speak for the player: a copy gets tag = game.player.

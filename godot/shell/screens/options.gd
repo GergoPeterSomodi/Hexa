@@ -26,7 +26,7 @@ const PAGES: Array[Dictionary] = [
 const BATTLES_WORDS: Dictionary[String, String] = {
 	AutoBattlesAsk.ASK: "Ask me",
 	AutoBattlesAsk.AUTO: "Fight automatically",
-	AutoBattlesAsk.BOARD: "Play on the board",
+	AutoBattlesAsk.BOARD: "Play them myself",
 }
 
 const DISPLAY_CONFIRM_KEYS: Array[String] = [
@@ -531,9 +531,8 @@ func _post_configure_row(key: String, row: OptionRow) -> void:
 			opt.set_item_text(i, "Screen %d" % i)
 
 
-## "Battles at End season" (moves-build-spec.md R74): hidden until there is a battle board, with the words of BATTLES_WORDS.
+## "Battles at End season" (moves-build-spec.md R74), with the words of BATTLES_WORDS.
 func _configure_battles_row(row: OptionRow) -> void:
-	row.visible = BattlesAtEnd.available()
 	var opt := row.control() as OptionButton
 	if opt == null:
 		return

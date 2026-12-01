@@ -64,7 +64,7 @@ const COUNTER_KEYS: Array[String] = [
 	"m6_military_pages",
 	"m6_replays", "m6_replay_blocked", "m6_file_keys", "m6_checks",
 	"m7_storms", "m7_b_keys", "m7_badges", "m7_windows", "m7_hex_menus", "m7_console", "m7_declares", "m7_peaces", "m7_castle",
-	"m7_standing", "m7_checks", "m7_live_steps", "m7_live_rounds", "m7_live_ends", "m7_live_asks", "m7_live_checks",
+	"m7_standing", "m7_checks", "m7_live_steps", "m7_live_rounds", "m7_live_ends", "m7_live_asks", "m7_live_checks", "m7_wait_steps", "m7_questions",
 ]
 const EVENTS_PER_SEED := 600
 ## The shell's clock step per frame in the monkey (seconds, SimClock.step_s): 1/60, so every timer takes the same frames on every machine.
@@ -92,6 +92,7 @@ var _m3_app: App = null
 var _step_turn: int = -1
 var _step_seasons: int = 0
 var _step_slot: String = ""
+var _step_log: int = 0
 var _last_season_msec: int = -1
 
 
@@ -357,6 +358,8 @@ func test_a_mouse_click_on_a_row_keeps_its_card_and_leaves_no_marks_without_it()
 ## writes it, the calendar phase moves the turn on).
 func _on_hex_changed(hex: Vector2i) -> void:
 	var game := Session.game
+	if Session.in_season():  # the season's own, its waits at the player's battles included (BB7)
+		return
 	if game != null and not game.action_log.is_empty():
 		var last: Dictionary = game.action_log.back()
 		# The season's own record is the log's last for the season's phases; since M8 the ai_orders phase follows it with its mark
@@ -415,13 +418,17 @@ func _run_monkey_seed(seed_value: int, new_game: bool = false, m3: bool = false,
 		var prev_unsaved := Session.unsaved_actions
 		var prev_player := Session.player_tag()
 		var m8_len := _m8_mark(prev_game)
+		_step_log = prev_game.action_log.size() if prev_game != null else 0
 		_changed_hexes.clear()
 		_tag = "seed %d step %d" % [seed_value, step]
 		_step_turn = prev_game.turn if prev_game != null else -1
 		_step_seasons = int(_n.get("seasons", 0))
 		_step_slot = Session.current_slot
-		if m7 and _m7_live_up():  # a battle is fought round by round: the step is the battle's (monkey_live.gd)
+		var waits := _m7_season_waits(app)  # End season stopped at a battle (BB7)
+		if _m7_live_up() and (m7 or waits):  # a battle is fought round by round: the step is the battle's (monkey_live.gd)
 			await _m7_live_step(rng, vp, app)
+		elif waits:
+			await _m7_wait_step(rng, vp, app)
 		elif m8 and (app.stack().top() is Confirm or rng.randi_range(0, 99) < M8_STEP_PERCENT):
 			await _m8_step(rng, vp, app)
 		elif m3 and rng.randi_range(0, 99) < (70 if m4 else 45):
@@ -681,7 +688,7 @@ func _assert_invariants(
 			# A season still running after the step (its countries' turn, or its end, which runs one phase a frame: issue 441)
 			# moves the digest with no accepted action; the M8 invariants judge it (monkey_m8.gd), not this check.
 			var season_running := Session.in_season()
-			if season_running and not seasons_ended:
+			if season_running and not seasons_ended and not _m7_battle_acted(prev_game, _step_log):
 				assert_eq(Session.unsaved_actions, prev_unsaved, "%s: a running season accepts no player act (unsaved moves at its finish only)" % tag)
 			if not picked and not autosaved and not seasons_ended and not season_running and not _dev_changed:
 				if Session.unsaved_actions <= prev_unsaved:

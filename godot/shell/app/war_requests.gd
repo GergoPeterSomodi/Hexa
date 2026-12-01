@@ -9,7 +9,8 @@
 ## live walk's skip, and opens the window on the battle an order fought once its live walk has played (moves-build-spec.md
 ## R48, R53). The battle window (battle board build plan 0, BB24) replaced M7's battle dock as every opener's screen.
 ## A battle fought round by round (BB9) has its window opened here: whenever one is live and its walk has been shown, the
-## window is put up over the map, and while one is live no other battle is opened.
+## window is put up over the map, and while one is live no other battle is opened. The battles an End season waits at (BB7)
+## are such live battles; SeasonFlow asks `window` whether theirs is up.
 class_name WarRequests
 extends RefCounted
 
@@ -63,6 +64,9 @@ func connect_signals(link: Callable) -> void:
 	link.call(_app.get_tree(), &"process_frame", _watch_live)
 	if _req.replay != null:
 		link.call(_req.replay, &"live_finished", _on_live_finished)
+	if _req.flow != null:  # the season stops at the player's battles while their window can be shown (BB7)
+		_req.flow.battle_window_up = func() -> bool: return window() != null
+		_req.flow.screen_free = _make_room
 
 
 ## A request from a screen, the report, the log or the console that this class answers. False for any other.
@@ -240,6 +244,9 @@ func open_battle(record: int) -> bool:
 func open_live() -> bool:
 	if Session.game == null or BattleLive.live(Session.game) == null:
 		return false
+	var armies := _armies()
+	if armies != null:
+		armies.sync()  # the window stops the map's clock: the tokens show the armies as they stand now
 	var open := _window_up()
 	if open == null or not open.show_live():
 		return false
@@ -261,7 +268,7 @@ func _window_up() -> BattleWindow:
 
 ## Every frame: a live battle always has its window. It opens once the walk that led to the battle has been shown (at once
 ## when none plays), over the map, the study or a works card; while another screen is up (the menu, a question, a load,
-## Help, Find place) it waits.
+## Help, Find place) it waits, and so while the End season's battle question is to come.
 func _watch_live() -> void:
 	var game := Session.game
 	if game == null or _scene == null or BattleLive.live(game) == null:
@@ -269,12 +276,26 @@ func _watch_live() -> void:
 	var open := window()
 	if open != null and open.is_live():
 		return
-	if _app.is_starting() or (_req.replay != null and _req.replay.live_active()):
+	if (_req.replay != null and _req.replay.live_active()) or (_req.flow != null and _req.flow.question_pending()):
 		return
+	if _screen_free(open):
+		open_live()
+
+
+## No game is starting, and the top screen is none, the battle window `open` or one that gives way.
+func _screen_free(open: BattleWindow) -> bool:
+	if _app.is_starting():
+		return false
 	var top := _app.stack().top()
-	if top != null and top != open and not GIVES_WAY.has(top.screen_id):
-		return
-	open_live()
+	return top == null or top == open or GIVES_WAY.has(top.screen_id)
+
+
+## Room for the End season's battle question: as for the window, and the study closes.
+func _make_room() -> bool:
+	if not _screen_free(window()):
+		return false
+	_req.works.close_study()
+	return true
 
 
 ## The battle window on the stack, or null.

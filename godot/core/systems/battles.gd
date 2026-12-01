@@ -105,13 +105,13 @@ static func engage_check(game: Game, args: Dictionary) -> Dictionary:
 static func _hostile_reason(game: Game, army: Army, hex: Vector2i) -> String:
 	# R32: a place, a battle or a country is named only on a hex the actor has discovered.
 	var seen := Sight.explored(game, army.tag, hex) or Sight.sees(game, army.tag, hex)
-	var foreign := _foreign_at(game, army.tag, hex)
+	var foreign := BattleContact.foreign_at(game, army.tag, hex)
 	if foreign != null:
 		return "another country's army stands at %s" % _place_text(game, hex, seen)
-	if _enemy_tags_at(game, army.tag, hex).size() > 1:
+	if BattleContact.enemy_tags_at(game, army.tag, hex).size() > 1:
 		return "more than one enemy country stands at %s: one battle at a time" % _place_text(game, hex, seen)
 	var b := at(game, hex)
-	if b != null and _side(b, army.tag) < 0:
+	if b != null and (_side(b, army.tag) < 0 or SeasonBattles.holds_off(game, b, army)):
 		return "the %s is fought there: you cannot join it" % (b.name if seen else "battle")
 	var war := _war(game)
 	var morale := Armies.morale_of(army)
@@ -144,9 +144,9 @@ static func engage(game: Game, army: Army, hex: Vector2i, tick: int, last_edge: 
 	if b != null:
 		_join(game, b, army)
 		return true
-	var enemies := _enemies_at(game, army.tag, hex)
+	var enemies := BattleContact.enemies_at(game, army.tag, hex)
 	if enemies.is_empty():
-		if army.order == Army.ORDER_STORM and _storm_target(game, army.tag, hex):
+		if army.order == Army.ORDER_STORM and BattleContact.storm_target(game, army.tag, hex):
 			return _storm(game, army, hex, tick)
 		return false
 	return _attack(game, army, enemies, hex, tick, last_edge)
@@ -287,40 +287,6 @@ static func name_for(game: Game, hex: Vector2i) -> String:
 	return "%s at %s, %d" % [head, _coords(hex), year]
 
 
-## The enemy armies standing on hex (at war with tag), in id order.
-static func _enemies_at(game: Game, tag: StringName, hex: Vector2i) -> Array[Army]:
-	var out: Array[Army] = []
-	for a: Army in Armies.at(game, hex):
-		if a.tag != tag and Wars.at_war(game, tag, a.tag):
-			out.append(a)
-	return out
-
-
-## The distinct countries of the enemy armies on hex, in the order they appear.
-static func _enemy_tags_at(game: Game, tag: StringName, hex: Vector2i) -> Array[StringName]:
-	var out: Array[StringName] = []
-	for a: Army in _enemies_at(game, tag, hex):
-		if not out.has(a.tag):
-			out.append(a.tag)
-	return out
-
-
-## The first army on hex of a country that is neither tag nor at war with it, or null.
-static func _foreign_at(game: Game, tag: StringName, hex: Vector2i) -> Army:
-	for a: Army in Armies.at(game, hex):
-		if a.tag != tag and not Wars.at_war(game, tag, a.tag):
-			return a
-	return null
-
-
-## A hostile garrisoned fortress: held by a country at war with tag, with a garrison and a fortress level.
-static func _storm_target(game: Game, tag: StringName, hex: Vector2i) -> bool:
-	if Occupation.fortress_level(game, hex) <= 0 or Occupation.garrison_of(game, hex) <= 0:
-		return false
-	var holder := Occupation.controller_tag(game, hex)
-	return holder != tag and holder != &"" and Wars.at_war(game, tag, holder)
-
-
 ## An assault: a garrisoned fortress the defender holds.
 static func assault_at(game: Game, hex: Vector2i, defender: StringName) -> bool:
 	return Occupation.fortress_level(game, hex) > 0 and Occupation.controller_tag(game, hex) == defender \
@@ -410,30 +376,46 @@ static func season(game: Game) -> bool:
 ## retreats as phase walks), then flushes the occupation and refreshes the sight. game.battles is empty after it. The battles
 ## phase calls it after the storms' assaults; the End-turn leg (MovementPhase.next_leg, moves-build-spec.md R22a) for the
 ## battles its walks opened. A hosted season (SeasonBattles) stops at a battle its hook wants: false, with that battle live
-## and it and the later ones still in game.battles; called again once it is fought, it goes on. True when none is left.
+## and it and the later ones still in game.battles; called again once it is fought, it goes on. A storm left standing by a
+## battle it left for the phase starts when that one is over and is fought in its place (storm_after). True when none is left.
 static func fight_all(game: Game) -> bool:
 	if game.map == null or game.defs == null or game.defs.war == null:
 		game.battles.clear()
 		return true
 	if SeasonBattles.waiting(game) != null:
 		return false
+	SeasonBattles.storm_after(game)  # after the battle the season waited at
 	var list: Array[Battle] = []
 	list.assign(game.battles)
 	list.sort_custom(func(x: Battle, y: Battle) -> bool: return game.map.index_of(x.hex) < game.map.index_of(y.hex))
-	for b: Battle in list:
+	var k := 0
+	while k < list.size():
+		var b := list[k]
+		k += 1
 		if SeasonBattles.hosted(game) and not SeasonBattles.stands(game, b):
-			game.battles.erase(b)
-			BattleEnd.peace(game, b)  # its army was sent away, or the fortress changed hands, before the phase (BB18)
-			continue
-		if SeasonBattles.stop_at(game, b):
+			game.battles.erase(b)  # its army was sent away, or the fortress changed hands, before the phase (BB18)
+			BattleEnd.peace(game, b, false)
+		elif SeasonBattles.stop_at(game, b):
 			return false
-		game.battles.erase(b)
-		_fight(game, b)
+		else:
+			game.battles.erase(b)
+			_fight(game, b)
+		var storm := SeasonBattles.storm_after(game)
+		if storm != null:
+			list.insert(k, storm)
 	if not list.is_empty() or SeasonBattles.owes_flush(game):
 		Occupation.flush(game)
 		Sight.refresh(game)
 		SeasonBattles.flushed(game)
 	return true
+
+
+## Ends unfought each battle left for the battles phase that no longer stands (SeasonBattles.dead), once a peace has sent
+## its armies home (Wars.end_war): no later army joins a dead battle and loses its march. Those on it keep their orders.
+static func end_dead(game: Game) -> void:
+	for b: Battle in SeasonBattles.dead(game):
+		game.battles.erase(b)
+		BattleEnd.peace(game, b, false)
 
 
 ## Fights one battle at once (moves-build-spec.md R26, D10), as a march or a storm does in the act: the battle leaves

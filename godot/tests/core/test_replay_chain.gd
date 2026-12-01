@@ -150,3 +150,44 @@ func test_a_phase_battle_after_at_once_walks_still_has_its_retreat_after_the_mov
 	var poses := plan.poses()
 	assert_eq(_pose_of(poses, 5)["from"], C, "army 5 still stands on the battle hex while the movement goes on")
 	assert_eq(_pose_of(poses, 5)["to"], C)
+
+
+## An attack at once that a season leaves for its battles phase (BB18): its walk is chained, its retreat is a walk of the
+## phase, and the retreat plays after the movement's walks, not beside them. A phase march out of a battle hex of the
+## chained walks still starts with the movement. P: a retreat that walks off while the marches are still under way.
+func test_the_retreat_of_an_attack_left_for_the_battles_phase_comes_after_the_movement() -> void:
+	# Army 1 attacks at once: A to B (tick 1). The movement: army 2 walks D, E, F (ticks 1, 2). Army 1 retreats B, C
+	# (the battle's tick and one).
+	var records: Array[Dictionary] = [
+		_rec(1, _p([A, B]), [1], true),
+		_rec(2, _p([D, E, F]), [1, 2]),
+		_rec(1, _p([B, C]), [2])]
+	var plan := ReplayPlan.new()
+	plan.record_battle(B, 1)
+	plan.setup(ReplayPlan.chain(records), &"normal")
+	plan.advance(0.1)
+	var poses := plan.poses()
+	assert_eq([_pose_of(poses, 1)["from"], _pose_of(poses, 1)["to"]], [A, B], "the attack first")
+	assert_eq(_pose_of(poses, 2)["from"], _pose_of(poses, 2)["to"], "the movement waits for it")
+	plan.advance(0.4)  # in the movement's second step
+	var back: Array[Dictionary] = plan.poses().filter(func(x: Dictionary) -> bool:
+		return int(x["army"]) == 1 and x["to"] == C)
+	assert_eq(back.size(), 0, "P: the retreat beside the marches")
+	assert_almost_eq(plan.duration(), 0.8, 0.0001, "the attack, two steps of movement, the retreat")
+	plan.advance(0.2)  # 0.7: the retreat
+	assert_eq([_pose_of(plan.poses(), 1)["from"], _pose_of(plan.poses(), 1)["to"]], [B, C])
+
+
+func test_a_march_out_of_an_at_once_battle_hex_still_starts_with_the_movement() -> void:
+	# Army 1 fought at once at B (tick 1); army 3 then marches out of B in the movement (tick 1).
+	var records: Array[Dictionary] = [
+		_rec(1, _p([A, B]), [1], true),
+		_rec(2, _p([D, E, F]), [1, 2]),
+		_rec(3, _p([B, G]), [1])]
+	var plan := ReplayPlan.new()
+	plan.record_battle(B, 1)
+	plan.setup(ReplayPlan.chain(records), &"normal")
+	plan.advance(0.3)
+	assert_eq([_pose_of(plan.poses(), 3)["from"], _pose_of(plan.poses(), 3)["to"]], [B, G])
+	assert_almost_eq(plan.duration(), 0.6, 0.0001)
+

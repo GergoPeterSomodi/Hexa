@@ -81,8 +81,17 @@ leaves, at the price its hover names; when it is greyed it says why. **Auto** (S
 pulls your army out. The result card names how it ended, and **Close** takes you back to the map, where a beaten or
 withdrawn army walks away. Until the battle is decided nothing else can be done: `Esc` and the close button ask "Fight the
 rest automatically?", and End turn, orders and Save wait. `M` opens the menu over the battle, to load or to leave (`F9`
-loads the quicksave); a battle left this way is gone with its game. For now, a march of yours that reaches an enemy during
-End turn is still fought automatically, as are the battles the computer starts then.
+loads the quicksave); a battle left this way is gone with its game.
+
+**Battles at the end of the season.** When the computer attacks you, or one of your marches reaches an enemy while the
+season is played, the season stops at that battle before anything is decided. At the season's first such stop the game
+asks "Fight your N battles automatically?" (N counts the battles waiting at that point of the season; a march that
+arrives later in it may add more). **Yes** fights all of them, the later ones too. **No** (or `Esc`) opens the battle
+window on each in turn: fight it as above, close the result, and the season goes on to the next one and then to its end.
+"Don't ask again" keeps your answer, and the Options row **Game, Battles at End season** (Ask me, Fight automatically,
+Play them myself) changes it back. While the season waits, orders, End turn and Save wait; `M` opens the menu and `F9`
+loads, and a season left this way is gone (nothing of the wait is saved). The computer's moves, its attack included, are
+shown after the season, and so are the retreats.
 
 **Battles already fought.** A battle of last season has a badge on the map; a click, a report or log line, a notification's
 Go, the Military page's Battles table, the army panel's last battle, a tile window's battle row, the hex menu or **B** (the

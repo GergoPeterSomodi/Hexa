@@ -10,3 +10,5 @@ var phase: StringName = &""
 var battle: Battle = null
 ## True from a stop until the stopped phase has flushed the occupation and refreshed the sight after its last battle.
 var unflushed := false
+## The battles walks left for the battles phase (BB18), until one is over and its hex has been looked at for a storm.
+var deferred: Array[Battle] = []

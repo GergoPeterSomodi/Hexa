@@ -64,10 +64,34 @@ the plan's section 0 does not say otherwise.
 - **BB18, in a hosted season only** (with no hook the season is bit for bit as before): the computer's march or storm
   at once into a battle with the player leaves it to the battles phase, where it is fought in hex order. Armies of the
   same side may join it until then. A peace of others that sends one of its armies away, or hands the fortress over,
-  ends it unfought (how `peace`).
+  ends it unfought (how `peace`) at the peace itself, and the armies still on it keep their orders; so does a battle
+  found without its attacker, or without a defender where it is no assault on a garrison. A storm order left standing on
+  the hex starts when the battle is over and is fought in its place in the phase, as it would after an attack fought at
+  once; a storm of the defender's walking to that hex stops before it with its order (it does not join the defence).
+- **A stopped season** cannot be finished (`Season.finish` answers false and does nothing). The hook's `automatic` is
+  put back to false when a season finishes.
 - **The log** says `hosted` on `end_season` and records `battle_wait {hex, name}` at each stop and `battle_go_on` at
   each way on. `Replay` stops where the log did (`LogBattleHook`); a log that ends inside a stopped season gives the
   game stopped there, not a season played to its end with defaults.
+
+**R44 and R47 as built (BB7).**
+
+- **The flow.** `SeasonFlow` gains `BATTLE`. It gives each season a new `BattleHook` through `Session.begin_season(hook)`
+  only where the App can show the battle window (a season ended without one, `Session.end_season` included, never
+  stops). `Session.finish_step` does not pass a phase that stops; `Session.check` and `act` let `battle_day` and
+  `battle_auto` through while a battle is waited for and refuse everything else in the rules' words. The season goes on
+  once the battle is fought and the battle window, its result card included, is closed. `F9` and the menu work during the
+  wait; the result card lets the menu open over it. A new or loaded game, or the main menu, drops the wait.
+- **The question** is put at a season's first stop, once the screen is free (the menu, Help and the like are waited for;
+  the study closes). N is `SeasonBattles.count` at that stop, so it leaves out battles of a later phase. **Yes** sends
+  `battle_auto` for the waited battle only and sets the hook's `automatic`: the later ones are fought by the season (no
+  `battle_auto` record of their own, and no report line "You fought N battles automatically"). **No** and `Esc` leave the
+  battle to the window; `Esc` keeps nothing. With the setting `auto` no season stops; the computer's attacks still wait
+  for the battles phase. The Options row reads Ask me, Fight automatically, Play them myself; `BattlesAtEnd.available`
+  is gone.
+- **No replay before a waited battle** (the cut of the plan's section 0). The map shows the armies where the season has
+  them; the walks play after the season. The retreat of an attack that waited for the battles phase is laid after the
+  movement's walks (`ReplayPlan`).
 
 **What it is, in one paragraph.** A battle the player is a side of is no longer fought out of sight: it is shown on a
 **board**, one **round** (a day of the fight) at a time. **Version 1 is watch only.** The line-up, the refills, the stances

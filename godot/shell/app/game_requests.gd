@@ -477,7 +477,7 @@ func _season_busy() -> bool:
 
 func _on_flow_state(state: SeasonFlow.State) -> void:
 	var date := _app.hud().date_end()
-	date.set_busy(state == SeasonFlow.State.RUNNING)
+	date.set_busy(state == SeasonFlow.State.RUNNING or state == SeasonFlow.State.BATTLE)
 	date.refresh()
 
 

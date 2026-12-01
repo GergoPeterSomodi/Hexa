@@ -1,12 +1,18 @@
-## The season flow (docs/architecture/m3-build-spec.md 6.3): End season pressed -> (the battle question of
-## moves-build-spec.md R74, when there is a battle to ask about) -> busy ring -> the season runs -> the
+## The season flow (docs/architecture/m3-build-spec.md 6.3): End season pressed -> busy ring -> the season runs -> the
 ## report (Full), a toast (Brief, Off) -> back to the map with the guard, the season swap and the autosave. The App owns
 ## it and hands it callables for everything it does not know itself (the map, the report screen, the toasts, the
 ## autosave step), so it is tested with a fake clock and no scene.
+## The player's battles (docs/architecture/battle-board-build-plan.md BB7; battle-board-build-spec.md R44, R47): where the
+## App can show the battle window, the season stops (BATTLE) before each of them is decided. At a season's first stop the
+## question "Fight your N battles automatically?" goes up once the screen is free (game/battles_at_end): Yes fights that
+## battle and the later ones, No leaves each to the window, which the App opens on the live battle. The season goes on once
+## the battle is fought and its window closed. With the setting auto it never stops. Nothing of the wait is saved; a new or
+## loaded game drops it.
 class_name SeasonFlow
 extends Node
 
-enum State { IDLE, RUNNING, REPLAY, DECISIONS, REPORT }
+## BATTLE: the season is stopped at one of the player's battles (the question, the live window or its result card).
+enum State { IDLE, RUNNING, REPLAY, DECISIONS, REPORT, BATTLE }
 
 ## A second End season inside this many milliseconds of the report closing is refused (a double Space).
 const GUARD_MS := 400
@@ -63,11 +69,13 @@ var finish_season: Callable = Callable()
 var finish_step: Callable = Callable()
 ## () -> Vector2i: (seats done, seats) (Session.orders_progress).
 var orders_progress: Callable = Callable()
-## () -> int: the player's battles this End season would ask about; the default is BattlesAtEnd.count (0 until the battle
-## board). Tests give a stub.
+## () -> bool: the battle window is on the screen (a live battle, or its result card). Set by the App (WarRequests), which
+## opens the window on a live battle by itself. Invalid means no window can be shown: no season stops at a battle.
+var battle_window_up: Callable = Callable()
+## () -> bool: no screen is in the way of the battle question (a screen that gives way is closed). Invalid: none is.
+var screen_free: Callable = Callable()
+## () -> int: the N of the question; the default is BattlesAtEnd.count. Tests give a stub.
 var battle_count: Callable = Callable()
-## () -> bool: the battle board's own "Your battles" is Auto, so nothing is asked (R74). Invalid (no board yet): it is not.
-var battles_on_auto: Callable = Callable()
 ## (screen: Screen) -> void: puts the battle question on the App's screen stack. Invalid means nothing is asked.
 var push_ask: Callable = Callable()
 ## The clock value before which End season is refused.
@@ -83,6 +91,8 @@ var _left := 0  # seasons still to play (count)
 var _played := 0
 var _camera_at := -CAMERA_QUIET_MS * 100
 var _ask: AutoBattlesAsk = null  # the battle question that is up; the season waits for its answer
+var _asked := false  # the season in hand has had its first stop: the question is not put again
+var _question_due := false  # the question waits for the screen to be free
 
 
 func _init() -> void:
@@ -106,6 +116,8 @@ func reset() -> void:
 	_stage = &""
 	_reopened = false
 	_ask = null
+	_asked = false
+	_question_due = false
 	guard_until = 0
 	_hold(false)
 	_set_state(State.IDLE)
@@ -128,11 +140,10 @@ static func autosave_due(turn: int, start_year: int, every: String) -> bool:
 	return false
 
 
-## Starts the season; true when it began. Refused on an echo (a held key), outside IDLE, inside the guard, while the
-## battle question is up, or when the rules refuse (the reason is toasted, tone bad). The season itself runs after one
-## drawn frame (the busy ring). During the movement replay the same request skips it instead and starts no season
-## (M6 6.4); it returns false. When there is a battle to ask about (R74) the question goes up, it returns false, and the
-## answer starts the season.
+## Starts the season; true when it began. Refused on an echo (a held key), outside IDLE, inside the guard, or when the
+## rules refuse (the reason is toasted, tone bad; so too while the season waits at a battle). The season itself runs after
+## one drawn frame (the busy ring). During the movement replay the same request skips it instead and starts no season
+## (M6 6.4); it returns false.
 func request_end(echo: bool = false, count: int = 1) -> bool:
 	if echo:
 		return false
@@ -141,9 +152,10 @@ func request_end(echo: bool = false, count: int = 1) -> bool:
 		return false
 	if live_skip.is_valid():
 		live_skip.call()  # the player's own walk lands first (R49); the season goes on
-	if _state != State.IDLE or _now() < guard_until or _asking():
+	if _state == State.BATTLE:
+		_season_allowed()  # says which battle it waits for
 		return false
-	if not _season_allowed() or _ask_first(count):
+	if _state != State.IDLE or _now() < guard_until or not _season_allowed():
 		return false
 	_start(count)
 	return true
@@ -154,40 +166,9 @@ func _season_allowed() -> bool:
 	var verdict := Session.end_season_check()
 	if bool(verdict.get("ok", false)):
 		return true
-	_toast(String(verdict.get("reason", "")), &"bad", &"")
+	var reason := String(verdict.get("reason", ""))
+	_toast(reason + "." if _state == State.BATTLE else reason, &"bad", &"")
 	return false
-
-
-func _asking() -> bool:
-	return _ask != null and is_instance_valid(_ask) and not _ask.is_queued_for_deletion()
-
-
-## Puts the battle question up when it is wanted (AutoBattlesAsk.wanted); true when it is up and the season must wait.
-func _ask_first(count: int) -> bool:
-	if not push_ask.is_valid():
-		return false
-	var battles: int = int(battle_count.call()) if battle_count.is_valid() else BattlesAtEnd.count(Session.game, Session.player_tag())
-	var on_auto: bool = battles_on_auto.is_valid() and battles_on_auto.call() == true
-	if not AutoBattlesAsk.wanted(settings, battles, on_auto):
-		return false
-	var ask := AutoBattlesAsk.make_for(battles, settings)
-	if ask == null:
-		return false
-	_ask = ask
-	ask.answered.connect(_on_battles_answered.bind(ask, count))
-	push_ask.call(ask)
-	return true
-
-
-## The question's answer. Yes and No both run the season: until the battle board every battle is fought automatically, and
-## the board build gives No its effect. Esc runs nothing. An answer of a question the flow has dropped (reset) is ignored.
-func _on_battles_answered(choice: StringName, ask: AutoBattlesAsk, count: int) -> void:
-	if ask != _ask:
-		return
-	_ask = null
-	if choice == AutoBattlesAsk.CANCEL or _state != State.IDLE or not _season_allowed():
-		return
-	_start(count)
 
 
 ## The season (or `count` seasons) begins: RUNNING.
@@ -212,11 +193,13 @@ func camera_moved() -> void:
 	_camera_at = _now()
 
 
-## The game ended while RUNNING: the hook's turn is dropped and the flow is IDLE again.
+## The game ends while the season runs or waits at a battle: the hook's turn and the question are dropped and the flow is
+## IDLE again.
 func abort() -> void:
-	if _state != State.RUNNING:
+	if _state != State.RUNNING and _state != State.BATTLE:
 		return
 	_stage = &""
+	_drop_ask()
 	var hook := Session.ai()
 	if hook != null:
 		hook.clear()
@@ -232,6 +215,8 @@ func running_stage() -> StringName:
 func _process(_delta: float) -> void:
 	if _state == State.RUNNING:
 		_tick()
+	elif _state == State.BATTLE:
+		_wait_tick()
 
 
 ## Skips the running movement replay (Space, Enter, Esc, a click on the map, the End season plate): true when one was.
@@ -310,7 +295,8 @@ func _tick() -> void:
 
 
 func _begin_one() -> void:
-	var verdict := (begin_season.call() if begin_season.is_valid() else Session.begin_season()) as Dictionary
+	_asked = false
+	var verdict := (begin_season.call() if begin_season.is_valid() else Session.begin_season(_battle_hook())) as Dictionary
 	if not bool(verdict.get("ok", false)):
 		if _played == 0:
 			_toast(String(verdict.get("reason", "")), &"bad", &"")
@@ -334,6 +320,8 @@ func _finish_one() -> void:
 	if finish_season.is_valid():
 		finish_season.call()
 	elif not _finish_step():
+		if Session.battle_wait():
+			_stop_at_battle()
 		return  # the next step of the season's end runs next frame
 	_played += 1
 	_left -= 1
@@ -349,6 +337,86 @@ func _finish_step() -> bool:
 	if finish_step.is_valid():
 		return finish_step.call() == true
 	return Session.finish_step()
+
+
+# ----- the player's battles ----------------------------------------------------------------------------------------------
+
+
+## The new season's battle hook: null with no window to show a battle in; with the setting auto it asks for no stop.
+func _battle_hook() -> BattleHook:
+	if not battle_window_up.is_valid():
+		return null
+	var hook := BattleHook.new()
+	hook.automatic = _setting(AutoBattlesAsk.SETTING, AutoBattlesAsk.ASK) == AutoBattlesAsk.AUTO
+	return hook
+
+
+## The season stopped at a battle: BATTLE, and at the first stop of the season the question.
+func _stop_at_battle() -> void:
+	_question_due = not _asked
+	_asked = true
+	_set_state(State.BATTLE)
+	_wait_tick()
+
+
+## True while the question is to come or is up: the App opens no battle window then.
+func question_pending() -> bool:
+	return _question_due or _asking()
+
+
+## Puts the battle question up when it is wanted (AutoBattlesAsk.wanted).
+func _put_question() -> void:
+	if not push_ask.is_valid():
+		return
+	var battles: int = int(battle_count.call()) if battle_count.is_valid() \
+		else BattlesAtEnd.count(Session.game, Session.player_tag())
+	if not AutoBattlesAsk.wanted(settings, battles):
+		return
+	var ask := AutoBattlesAsk.make_for(battles, settings)
+	if ask == null:
+		return
+	_ask = ask
+	ask.answered.connect(_on_battles_answered.bind(ask))
+	push_ask.call(ask)
+
+
+## The question's answer. Yes fights the waited battle now and asks for no further stop; No, and Esc, leave it to the
+## window. An answer of a question the flow has dropped is ignored.
+func _on_battles_answered(choice: StringName, ask: AutoBattlesAsk) -> void:
+	if ask != _ask:
+		return
+	_ask = null
+	if choice == AutoBattlesAsk.YES and _state == State.BATTLE:
+		Session.fight_season_battles()
+
+
+func _asking() -> bool:
+	return _ask != null and is_instance_valid(_ask) and not _ask.is_queued_for_deletion()
+
+
+## Takes the question away, or the one to come, unanswered.
+func _drop_ask() -> void:
+	_question_due = false
+	var up := _ask if _asking() else null
+	_ask = null
+	if up != null:
+		up.finished.emit(AutoBattlesAsk.CANCEL)
+
+
+## One frame of BATTLE: the season goes on once the battle is fought and the window of it is closed.
+func _wait_tick() -> void:
+	if Session.game == null:
+		abort()
+		return
+	if Session.battle_to_fight():
+		if _question_due and (not screen_free.is_valid() or screen_free.call() == true):
+			_question_due = false
+			_put_question()
+		return
+	_drop_ask()  # the battle was decided without the question
+	if battle_window_up.is_valid() and battle_window_up.call() == true:
+		return  # the result card is up
+	_set_state(State.RUNNING)  # the next tick goes on with the season's end
 
 
 func _emit_progress() -> void:

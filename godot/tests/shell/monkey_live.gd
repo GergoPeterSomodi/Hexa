@@ -5,14 +5,26 @@
 ## that leads to it, or a screen over the map), the window shows it with Withdraw open exactly when the rules allow it, no
 ## input fights more than one round, and it never stays live through LIVE_STUCK_STEPS steps. The forced steps of the other
 ## parts fight a live battle to its end before they need the map.
+## BB7: End season stops at the player's battles. While it waits (SeasonFlow BATTLE) the step is the wait's: the question,
+## the live window, its result card or a screen over them (the menu may leave or load from there). It never stays through
+## WAIT_STUCK_STEPS steps, and the parts that end a season go through its waits.
 class_name MonkeyLive
 extends MonkeyM7
 
 ## A battle still live after this many steps in a row is a window the player cannot leave.
 const LIVE_STUCK_STEPS := 60
 
+## A season still waiting after this many steps in a row (its battles and their result cards) is stuck.
+const WAIT_STUCK_STEPS := 150
+## The most frames the parts spend going through a season's waits.
+const THROUGH_FRAMES := 900
+
 ## Steps in a row with a live battle.
 var _m7_live_run: int = 0
+## Steps in a row with a season waiting at a battle.
+var _m7_wait_run: int = 0
+## Questions answered on the way through a season (every other one Yes).
+var _m7_answered: int = 0
 
 
 # ----- the battle fought round by round (BB9) -----------------------------------------------------------------------------------
@@ -29,6 +41,109 @@ func _click_visible_control(_rng: Rng, _vp: SubViewport, _app: App) -> void:
 
 func _m7_live_up() -> bool:
 	return Session.game != null and BattleLive.live(Session.game) != null
+
+
+## True while a season is stopped at one of the player's battles (the flow's BATTLE).
+func _m7_season_waits(app: App) -> bool:
+	var waits := Session.game != null and app.requests().flow.state() == SeasonFlow.State.BATTLE
+	if not waits:
+		_m7_wait_run = 0
+	return waits
+
+
+## A season that waits is played to its end, for the parts that need it over: the question answered (Yes or No), each
+## battle fought by Auto and each result card closed. The replay is left to the caller.
+func _m6_through_waits(vp: SubViewport, app: App) -> void:
+	var frames := 0
+	while Session.game != null and frames < THROUGH_FRAMES:
+		var state := app.requests().flow.state()
+		if state != SeasonFlow.State.RUNNING and state != SeasonFlow.State.BATTLE:
+			return
+		if state == SeasonFlow.State.BATTLE:
+			var top := app.stack().top()
+			if top is AutoBattlesAsk:
+				_m7_answered += 1
+				var choice := AutoBattlesAsk.YES if _m7_answered % 2 == 0 else AutoBattlesAsk.NO
+				(top as AutoBattlesAsk).button_for(choice).pressed.emit()
+			elif _m7_live_up():
+				await _m7_finish_live(app)
+			elif top != null:
+				_send_chord(vp, KEY_ESCAPE)
+		await _wait_frames(2)
+		frames += 2
+	if Session.game != null:
+		assert_ne(app.requests().flow.state(), SeasonFlow.State.BATTLE,
+			"%s: the season stays at its battle: top %s" % [_tag, str(app.stack().top())])
+
+
+## One step while the season waits with no battle live: the result card, or a screen over it.
+func _m7_wait_step(rng: Rng, vp: SubViewport, app: App) -> void:
+	_m4_note("season wait")
+	_bump("m7_wait_steps")
+	var top := app.stack().top()
+	var window := app.requests().war.window()
+	var game := Session.game
+	var turn := game.turn
+	_m7_wait_run += 1
+	if _m7_wait_run >= WAIT_STUCK_STEPS:
+		assert_lt(_m7_wait_run, WAIT_STUCK_STEPS, "%s: a season stays waiting: top %s" % [_tag, str(top)])
+		await _m6_through_waits(vp, app)
+	elif window != null and top == window:
+		match rng.randi_range(0, 7):
+			0, 1:
+				_send_chord(vp, KEY_ESCAPE)
+			2:
+				_send_click(vp, window.done_button().get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
+			3:
+				_send_click(vp, window.close_button().get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
+			4:
+				_send_chord(vp, KEY_M)
+			5:
+				assert_false(app.requests().flow.request_end(false), "%s: End season waits" % _tag)
+				_send_chord(vp, KEY_F5)
+				await _wait_frames(1)
+				if Session.game == game and _m7_season_waits(app):
+					assert_eq(game.turn, turn, "%s: the season stands still under the result" % _tag)
+			6:
+				_click_visible_control(rng, vp, app)
+			_:
+				_send_random_key(rng, vp)
+	elif top != null:
+		if rng.randi_range(0, 2) == 0:
+			_click_visible_control(rng, vp, app)
+		else:
+			_send_chord(vp, KEY_ESCAPE)
+	await _wait_frames(rng.randi_range(1, 4))
+	_changed_hexes.clear()
+
+
+## The End season question (BB7): Yes, No (now and then with the box), Esc, the menu over it, or a key.
+func _m7_question(rng: Rng, vp: SubViewport, ask: AutoBattlesAsk) -> void:
+	_bump("m7_questions")
+	match rng.randi_range(0, 7):
+		0, 1:
+			_m4_press(vp, ask.button_for(AutoBattlesAsk.YES))
+		2, 3:
+			ask.box().button_pressed = rng.randi_range(0, 7) == 0
+			_m4_press(vp, ask.button_for(AutoBattlesAsk.NO))
+		4:
+			_send_chord(vp, KEY_ESCAPE)
+		5:
+			_send_chord(vp, KEY_M)
+		6:
+			_send_chord(vp, KEY_SPACE)
+		_:
+			_send_random_key(rng, vp)
+
+
+## True when the log from `from` holds a battle action of the player's (they are accepted while a season waits).
+func _m7_battle_acted(game: Game, from: int) -> bool:
+	if game == null:
+		return false
+	for idx: int in range(maxi(from, 0), game.action_log.size()):
+		if BattleLive.ACTIONS.has(str((game.action_log[idx] as Dictionary).get("action", ""))):
+			return true
+	return false
 
 
 ## The map is not ready for the other parts' actions while a battle is live (its walk can still play with no screen up).
@@ -101,6 +216,9 @@ func _m7_live_step(rng: Rng, vp: SubViewport, app: App) -> void:
 ## The window is not on top: the walk plays, or the menu or a question is up.
 func _m7_live_around(rng: Rng, vp: SubViewport, app: App) -> void:
 	var top := app.stack().top()
+	if top is AutoBattlesAsk:
+		_m7_question(rng, vp, top as AutoBattlesAsk)
+		return
 	if top is Confirm:
 		var pick: StringName = &"confirm" if rng.randi_range(0, 2) == 0 else &"cancel"
 		var button := (top as Confirm).button_for(pick)
@@ -175,7 +293,8 @@ func _m7_assert_invariants(app: App, tag: String) -> void:
 		return
 	var battle := BattleLive.live(game)
 	var window := app.requests().war.window()
-	if battle != null and window == null:  # only while the walk plays, or under a screen the window waits for
+	var waiting := app.requests().flow.state() == SeasonFlow.State.BATTLE  # its window comes the next frame
+	if battle != null and window == null and not waiting:  # only while the walk plays, or under a screen the window waits for
 		var top := app.stack().top()
 		var bare := top == null or WarRequests.GIVES_WAY.has(top.screen_id)
 		assert_false(bare and not app.requests().replay.live_active(), "%s: a live battle with no window" % tag)

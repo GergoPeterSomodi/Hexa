@@ -290,13 +290,15 @@ func _loaded(app: App, before: Game) -> bool:
 	return app.map_scene() != null and not app.map_scene().is_loading()
 
 
-## Space, the season (a war's alert answered on the way), the report.
+## Space, the season (the battle question answered Yes and a war's alert on the way), the report.
 func _end_season(vp: SubViewport, app: App) -> void:
 	await _wait_until(func() -> bool: return Time.get_ticks_msec() > app.requests().flow.guard_until, 600)
 	_key(vp, KEY_SPACE)
 	var frames := 0
 	while not (app.stack().top() is SeasonReport) and frames < 6000:
-		if app.stack().top() is Confirm:
+		if app.stack().top() is AutoBattlesAsk:
+			(app.stack().top() as AutoBattlesAsk).button_for(AutoBattlesAsk.YES).pressed.emit()
+		elif app.stack().top() is Confirm:
 			var alert := app.stack().top() as Confirm
 			var button := alert.button_for(&"report")
 			if button != null:

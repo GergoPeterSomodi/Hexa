@@ -342,6 +342,10 @@ static func _engage(game: Game, w: MarchLeg, k: int, prev: Vector2i, hex: Vector
 ## battle (a battle of the other side is fought there), shaken (too shaken to attack, 4.7 row 3) or enemy (the enemy holds the
 ## hex and the attack is refused: room, more than one enemy), with the check's words.
 static func _refuse(game: Game, w: MarchLeg, k: int, hex: Vector2i, full: String = "") -> void:
+	var waiting := Battles.at(game, hex)
+	if waiting != null and SeasonBattles.holds_off(game, waiting, w.army):
+		_stop(game, w, k, SeasonBattles.HELD, "")  # no halt: the storm's order stands (BB18)
+		return
 	var check := Battles.engage_check(game, {"army": w.army.id, "hex": hex, "tag": w.tag})
 	var text := full if full != "" else str(check.reason)
 	if text == "":
