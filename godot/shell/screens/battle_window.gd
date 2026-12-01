@@ -374,6 +374,8 @@ func _after_act(verdict: Dictionary) -> Dictionary:
 	if view.is_empty():
 		_gone()
 		return view
+	if not _play.on:
+		_play.drop_question(ctx)
 	_version = Session.game.version
 	return view
 
@@ -587,12 +589,21 @@ func _focus_default() -> void:
 		return
 	_set_default_focus()
 	var target := get_node_or_null(default_focus) as Control
-	if target != null and target.is_visible_in_tree():
+	if target != null and target.is_visible_in_tree() and _in_front():
 		target.grab_focus()
 
 
+## The window's keys are its own while it is in front and no text field (the developer console's) has the cursor.
 func _owns_keys() -> bool:
-	if not is_visible_in_tree() or not _showing():
+	if not _showing() or not _in_front():
+		return false
+	var focused := get_viewport().gui_get_focus_owner()
+	return not (focused is LineEdit or focused is TextEdit)
+
+
+## No screen is over the window: under one, neither its keys nor its buttons do anything.
+func _in_front() -> bool:
+	if not is_visible_in_tree():
 		return false
 	if ctx != null and ctx.stack != null and ctx.stack.has_method(&"top"):
 		return ctx.stack.call(&"top") == self
@@ -723,6 +734,8 @@ func _ensure_ui() -> void:
 
 
 func _on_close_pressed() -> void:
+	if not _in_front():
+		return
 	if _play.on:
 		_ask_rest()
 		return
@@ -733,6 +746,8 @@ func _on_close_pressed() -> void:
 ## second click of a double click on Auto lands on Close), and in a live battle it fights no second round.
 func _on_footer_chosen(id: StringName) -> void:
 	var doubled := _foot.take_double()
+	if not _in_front():
+		return
 	if doubled and (id == &"close" or (_play.on and id != &"field")):
 		_finish_effects()
 		return

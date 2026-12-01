@@ -4,6 +4,9 @@
 ## A saved focus comes back as it was: one a mouse click left unseen stays unseen (a shown one would take Space and Enter
 ## from the map, task RQ11). Where the saved control was rebuilt while the screen was up and its focus was a keyboard's, the
 ## window that held it is asked for the focus (`take_back_focus(key)`, the tile window).
+## Only the top screen takes the focus (_sync_reach): a screen beneath it, under a modal and under an overlay alike, can
+## be given none and no key walks into it, so Space and Enter never press its buttons. The mouse still does, and the focus
+## comes back as above when the screen is on top again.
 class_name ScreenStack
 extends Control
 
@@ -92,6 +95,7 @@ func replace(screen: Screen) -> void:
 		old_screen.on_exit()
 		if old_screen.get_parent() == self:
 			remove_child(old_screen)
+		_free_reach(old_screen)
 		old_screen.queue_free()
 
 	_screens.append(screen)
@@ -114,6 +118,7 @@ func clear() -> void:
 			s.on_exit()
 			if s.get_parent() == self:
 				remove_child(s)
+			_free_reach(s)
 			s.queue_free()
 	_screens.clear()
 	_focus_owners.clear()
@@ -189,6 +194,7 @@ func _mount_screen(screen: Screen) -> void:
 	_connect_finished(screen)
 	screen.setup(ctx)
 	add_child(screen)
+	_sync_reach()
 	_sync_shade()
 	screen.on_enter()
 	if not is_instance_valid(screen) or not _screens.has(screen):
@@ -249,6 +255,8 @@ func _detach_at(idx: int, restore_focus: bool) -> void:
 		screen.on_exit()
 		if screen.get_parent() == self:
 			remove_child(screen)
+		_free_reach(screen)
+	_sync_reach()
 	_sync_shade()
 	if restore_focus:
 		_restore_focus(saved_focus, note)
@@ -257,6 +265,20 @@ func _detach_at(idx: int, restore_focus: bool) -> void:
 	# The HUD an opaque screen hid shows again only now (the App answers `changed`): its control takes the focus after all.
 	if restore_focus and _screens.size() == left and is_inside_tree() and get_viewport().gui_get_focus_owner() == null:
 		_restore_focus(saved_raw, note)
+
+
+## The top screen can take the focus; no screen beneath it can (a control of it that holds the focus lets it go).
+func _sync_reach() -> void:
+	for i: int in _screens.size():
+		var screen := _screens[i]
+		if is_instance_valid(screen):
+			screen.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED if i == _screens.size() - 1 \
+				else Control.FOCUS_BEHAVIOR_DISABLED
+
+
+## A screen that left the stack is as it came (the study is kept and pushed again).
+func _free_reach(screen: Screen) -> void:
+	screen.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
 
 
 func _connect_finished(screen: Screen) -> void:
@@ -304,12 +326,18 @@ func _current_focus_owner() -> Control:
 	return owner
 
 
+## Nothing for a screen that pushed another over itself as it entered: that one has the focus.
 func _grab_default_focus(screen: Screen) -> void:
-	if screen.default_focus.is_empty():
+	if screen.default_focus.is_empty() or screen != top():
 		return
 	var target := screen.get_node_or_null(screen.default_focus) as Control
-	if target != null and target.is_inside_tree() and target.is_visible_in_tree() and target.focus_mode != Control.FOCUS_NONE:
+	if target != null and _takes_focus(target):
 		target.grab_focus()
+
+
+static func _takes_focus(control: Control) -> bool:
+	return control.is_inside_tree() and control.is_visible_in_tree() \
+		and control.get_focus_mode_with_override() != Control.FOCUS_NONE
 
 
 ## The note kept beside a saved focus owner: whether its focus shows now (a keyboard's), the nearest ancestor that can take
@@ -329,7 +357,7 @@ func _note_of(control: Control) -> Array:
 ## the validity check can run.
 func _restore_focus(target: Variant, note: Array) -> void:
 	var ctrl := target as Control if is_instance_valid(target) else null
-	if ctrl != null and ctrl.is_inside_tree() and ctrl.is_visible_in_tree() and ctrl.focus_mode != Control.FOCUS_NONE:
+	if ctrl != null and _takes_focus(ctrl):
 		ctrl.grab_focus(not bool(note[0]))
 		return
 	if bool(note[0]) and is_instance_valid(note[1]) and (note[1] as Node).is_inside_tree():

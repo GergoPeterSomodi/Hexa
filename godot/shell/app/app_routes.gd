@@ -119,7 +119,7 @@ func on_map_country_requested() -> void:
 	var pick := pick_screen()
 	if pick != null:
 		var tags := pick.row_tags()
-		if not tags.is_empty() and pick.row_button(tags[0]) != null:
+		if _app.stack().top() == pick and not tags.is_empty() and pick.row_button(tags[0]) != null:
 			pick.row_button(tags[0]).grab_focus()
 		return
 	if Session.player_tag() != &"":

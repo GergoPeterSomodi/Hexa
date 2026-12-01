@@ -391,6 +391,7 @@ func _wiring() -> Array:
 		[Events.district_declined, _on_district_declined],
 		[Events.war_declared, _on_war_declared],
 		[Events.peace_made, _on_peace_made],
+		[Events.battle_ended, _on_battle_ended],
 		[Events.district_captured, _on_district_captured],
 		[Events.controllers_changed, _on_controllers_changed],
 		[Events.country_chosen, _on_country_chosen],
@@ -447,6 +448,11 @@ func _on_war_declared(_who: StringName, _target: StringName) -> void:
 
 
 func _on_peace_made(_who: StringName, _target: StringName, _terms: StringName) -> void:
+	_refresh_if_shown()
+
+
+## The war section's buttons were shut while the battle was live, and the war score moved.
+func _on_battle_ended(_hex: Vector2i, _record: int, _winner: StringName) -> void:
 	_refresh_if_shown()
 
 

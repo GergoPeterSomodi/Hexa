@@ -289,7 +289,4 @@ func _entry_for_action(action: StringName) -> Dictionary:
 
 
 func _label_for_action(action: StringName) -> String:
-	var entry := _entry_for_action(action)
-	if entry.is_empty():
-		return String(action)
-	return str(entry.get("label", String(action)))
+	return Bindings.label_of(action)

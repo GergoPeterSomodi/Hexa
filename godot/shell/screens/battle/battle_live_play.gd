@@ -93,4 +93,6 @@ func ask(ctx: ShellContext, yes: Callable) -> void:
 			if accepted:
 				yes.call()})
 	if _ask != null:
+		# The pause menu (M) and the question about quitting (the window's close) may come over it.
+		_ask.menu_over = true
 		ctx.stack.call(&"push", _ask)

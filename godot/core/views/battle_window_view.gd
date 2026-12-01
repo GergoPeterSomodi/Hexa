@@ -16,6 +16,8 @@ class_name BattleWindowView
 extends RefCounted
 
 const ROLES: Array[StringName] = [&"attacker", &"defender"]
+## The card's line for a battle that ended because it had no round left: how many it ran, and who left.
+const CAPPED_WORDS := "The battle ran %s; %s left the field"
 
 
 ## The window's model of a kept battle at a round: `day` 1 to the battle's rounds, 0 the line-up before round 1 (round 1
@@ -24,6 +26,7 @@ const ROLES: Array[StringName] = [&"attacker", &"defender"]
 ## {kept, access, id, name, year, hex, place, ground, viewer_side, note, result, log,
 ##  day, days, line_up, has_line_up, replayed, detail, width, centre, flee_morale,
 ##  sides: {attacker: side, defender: side}, signs, strikes, dawn, card}
+## `stance` and `stance_text` are empty for a witness, and for the viewer's enemy before the first round is fought.
 ## A side: {side, role, ref, name, tag, arms, role_text, is_viewer, general, stance, stance_text, pulled_out, men, start,
 ##  companies, ran_count (the routed among them, the garrison not counted), families, front, front_before, round, total,
 ##  die, front_row, back_row, reserve, ran, gone}; `round` and `total` are {killed, wounded, captured, lost (all
@@ -301,14 +304,16 @@ static func _side(ctx: Dictionary, side: int) -> Dictionary:
 		for losses: Dictionary in [round_lost, total_lost]:
 			losses["captured"] = captured
 			losses["lost"] = int(losses["lost"]) + captured
+	# The enemy's standing order is not told before the first round is fought.
+	var untold: bool = seen or (r.frames.is_empty() and base["viewer_side"] != &"" and base["viewer_side"] != ROLES[side])
 	return {
 		"side": side, "role": ROLES[side], "ref": (base["sides"] as Dictionary)[String(ROLES[side])][0],
 		"name": shown["name"], "tag": shown["tag"], "arms": shown["arms"], "role_text": shown["role_text"],
 		"is_viewer": base["viewer_side"] == ROLES[side],
 		# The place for the side's general: none exists yet.
 		"general": {},
-		"stance": &"" if seen else _stance(r, side, day),
-		"stance_text": "" if seen else BattleView.stance_text(r, side, day),
+		"stance": &"" if untold else _stance(r, side, day),
+		"stance_text": "" if untold else BattleView.stance_text(r, side, day),
 		"pulled_out": not line_up and BattleView.int_of(now["withdrew"]) == side + 1,
 		"men": men, "start": shown["start"], "companies": -1 if seen else standing, "ran_count": -1 if seen else ran,
 		"families": [] if seen else _families(known, keys, held),
@@ -424,11 +429,14 @@ static func _card(ctx: Dictionary, viewer: StringName) -> Dictionary:
 	var rounds := BattleView.int_of(r.end.get("days", 0))
 	var how := "Neither army holds the field"
 	var loser := ""
+	var ran_out := false
 	if winner >= 0:
 		loser = BattleView.sentence(_name(ctx, 1 - winner))
 		var cause := str(r.end.get("cause", ""))
 		match str(r.end.get("how", "")):
 			"withdrew", "withdraw":
+				# At the last round the weaker front leaves by the rules, not by anyone's order.
+				ran_out = cause == "cap" or cause == "timer"
 				how = "%s pulled out" % loser
 			"broke":
 				how = "%s fled" % loser if cause == "morale" else "%s's line broke" % loser
@@ -455,7 +463,9 @@ static func _card(ctx: Dictionary, viewer: StringName) -> Dictionary:
 	var wounded: PackedInt32Array = r.end["wounded_total"]
 	return {
 		"title": title, "outcome": outcome, "tone": BattleView.tone_for(viewer_side, winner),
-		"winner": ROLES[winner] if winner >= 0 else &"", "round": rounds, "how": "%s · round %d" % [how, rounds],
+		"winner": ROLES[winner] if winner >= 0 else &"", "round": rounds,
+		"how": CAPPED_WORDS % [Words.plural(rounds, "round", "rounds"), _name(ctx, 1 - winner)] if ran_out \
+			else "%s · round %d" % [how, rounds],
 		"lost": PackedInt32Array([killed[0] + wounded[0], killed[1] + wounded[1]]),
 		"left": PackedInt32Array([men[0] - captured[0], men[1] - captured[1]]),
 		"returned": PackedInt32Array([-1, -1]) if bool(ctx["seen"]) else r.returned_by_side(),

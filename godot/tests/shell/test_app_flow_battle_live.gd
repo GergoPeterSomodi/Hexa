@@ -9,9 +9,7 @@ extends GutTest
 
 const APP_SCENE := preload("res://shell/app/app.tscn")
 const SAV := &"SAV"
-const MLO := &"MLO"
 const VERCELLI := Vector2i(6, 9)
-const CHIVASSO := Vector2i(5, 10)
 
 var _prev_game: Game = null
 var _old_save_dir: String = ""
@@ -111,36 +109,9 @@ func _live_window_up(app: App) -> bool:
 		return _window(app) != null and _window(app).is_live() and app.stack().top() == _window(app), 900)
 
 
-## A war begun a season ago, and two Savoyard armies, each beside a Milanese one: [[army, hex of its enemy], ...].
 func _two_fronts() -> Array:
-	var g := Session.game
-	g.turn += 2
-	WarFixture.at_war(g, SAV, MLO)
-	var out: Array = []
-	for home: Vector2i in [VERCELLI, CHIVASSO]:
-		var army := ArmyFixture.army(g, SAV, home, 0, 6, 0)
-		army.points = Allowance.full(g, army)
-		army.name = "Army of front %d" % out.size()
-		var enemy: Army = null
-		for d: int in 6:
-			var n := g.map.neighbour(home, d)
-			if g.map.index_of(n) < 0 or not g.map.is_land(n) or not Armies.at(g, n).is_empty():
-				continue
-			enemy = ArmyFixture.army(g, MLO, n, 0, 3, 0)
-			g.version += 1
-			Sight.refresh(g)
-			if bool(g.check("march", {"army": army.id, "goal": n, "tag": SAV})["ok"]) \
-					and int(MovePreview.leg_of(g, SAV, army.id, n).get("points_after", -1)) >= 0 \
-					and not (MovePreview.leg_of(g, SAV, army.id, n)["hexes"] as Array).is_empty() \
-					and MovePreview.leg_of(g, SAV, army.id, n)["end"] == n:
-				break
-			Armies.remove(g, enemy)
-			enemy = null
-		assert_not_null(enemy, "precondition: an enemy one walk from %s" % home)
-		if enemy != null:
-			out.append([army.id, enemy.hex])
-	g.version += 1
-	Sight.refresh(g)
+	var out := AppFlowHelpers.two_fronts()
+	assert_eq(out.size(), 2, "precondition: an enemy one walk from each army")
 	return out
 
 

@@ -81,6 +81,13 @@ func test_every_round_reads_as_the_kept_battle_reads_it_afterwards() -> void:
 	assert_gt(seen.size(), 3, "precondition: the battle lasted some rounds")
 	for day: int in seen.size():
 		var kept := _kept_parts(BattleWindowView.of(g, SAV, record, day))
+		if day == 0:
+			# The enemy's standing order is told only once a round has been fought: the kept line-up has it.
+			var live: Dictionary = seen[0]["sides"][&"defender"]
+			var enemy: Dictionary = kept["sides"][&"defender"]
+			assert_eq([live["stance_text"], enemy["stance_text"]], ["", "Fought on: Hold"])
+			for field: String in ["stance", "stance_text"]:
+				enemy[field] = live[field]
 		for key: String in SAME:
 			assert_eq(seen[day][key], kept[key], "round %d: %s" % [day, key])
 	assert_eq(BattleWindowView.of_live(g, SAV), {}, "no battle is live any more")
@@ -106,6 +113,48 @@ func test_with_no_live_battle_there_is_nothing() -> void:
 	assert_eq(BattleWindowView.of_live(g, SAV), {})
 	assert_eq(BattleView.of_live(g, SAV, s["hex"] as Vector2i), {})
 	assert_eq(BattleWindowView.of_live(null, SAV), {})
+
+
+## P: the enemy's standing order told before a blow is struck.
+func test_the_enemys_standing_order_is_told_from_the_first_round_on() -> void:
+	var s := BoardFixture.scene(true, 2)
+	(s["defender"] as Army).standing = Army.STANDING_WITHDRAW
+	var g := BoardFixture.opened(s)
+	var told := func(viewer: StringName, day: int) -> Array:
+		var sides: Dictionary = BattleWindowView.of_live(g, viewer, day)["sides"]
+		return [sides[&"attacker"]["stance"], sides[&"attacker"]["stance_text"], sides[&"defender"]["stance"],
+			sides[&"defender"]["stance_text"]]
+	assert_eq(told.call(SAV, -1), [&"attack", "Fought on: Attack", &"", ""], "the attacker before round 1")
+	assert_eq(told.call(MLO, -1), [&"", "", &"withdraw", "Fought on: Withdraw"], "the defender before round 1")
+	assert_eq(told.call(&"", -1), [&"attack", "Fought on: Attack", &"withdraw", "Fought on: Withdraw"])
+	assert_false(" | ".join(_card_lines(g)).contains("Fought on"), "nor in the enemy's hover card")
+	_round(g, s["hex"])
+	assert_eq(told.call(SAV, -1), [&"attack", "Fought on: Attack", &"withdraw", "Fought on: Withdraw"])
+
+
+## The lines of the defender's hover card as Savoy reads it.
+func _card_lines(g: Game) -> PackedStringArray:
+	var card := BattleWords.of_side(BattleWindowView.of_live(g, SAV)["sides"][&"defender"])
+	var out := PackedStringArray()
+	for line: Array in card["lines"]:
+		out.append(str(line[0]))
+	return out
+
+
+## P: a battle that ran out of rounds told as one side pulling out.
+func test_a_battle_at_its_last_round_says_who_left_the_field() -> void:
+	var s := BoardFixture.scene(true, 2)
+	BoardFixture.slow(s["game"] as Game)
+	var g := BoardFixture.opened(s)
+	var record := -1
+	while record < 0:
+		record = int(_round(g, s["hex"])["record"])
+	var end := Battles.record(g, record).end
+	assert_eq([end["cause"], end["days"]], ["cap", g.defs.war.battle_days], "precondition: no round was left")
+	var card: Dictionary = BattleWindowView.of(g, SAV, record)["card"]
+	var loser: Dictionary = BattleWindowView.of(g, SAV, record)["sides"][
+		BattleWindowView.ROLES[1 - int(end["winner"])]]
+	assert_eq(card["how"], "The battle ran %d rounds; %s left the field" % [end["days"], loser["name"]])
 
 
 ## P: a price typed into the words instead of read from the war.

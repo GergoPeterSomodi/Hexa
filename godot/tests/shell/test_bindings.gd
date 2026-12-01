@@ -156,6 +156,26 @@ func test_apply_overrides_rejects_a_clash_across_groups() -> void:
 		assert_eq((res["conflicts"] as Dictionary).get(StringName(run[0])), run[2], "%s to %s" % [run[0], run[1]])
 
 
+## Enter and Space are Fight round's in the battle window, which hears its two actions first: neither may take one, or a
+## press of the accept key would withdraw or fight everything.
+func test_the_battle_actions_take_no_accept_key() -> void:
+	Bindings.ensure()
+	for action: StringName in Bindings.BATTLE_ONLY:
+		for key: String in ["Enter", "Space", OS.get_keycode_string(KEY_KP_ENTER)]:
+			Bindings.reset_defaults()
+			assert_not_null(Bindings.parse_event(key), "precondition: %s is a key" % key)
+			var before := Bindings.key_caps_for(action, "Windows")
+			var res := Bindings.apply_overrides({String(action): key})
+			assert_eq(res["conflicts"], {action: Bindings.ACCEPT}, "%s to %s" % [action, key])
+			assert_eq(Bindings.key_caps_for(action, "Windows"), before, "it keeps its keys")
+		Bindings.reset_defaults()
+		assert_eq(Bindings.apply_overrides({String(action): "Shift+Enter"})["conflicts"], {}, "no accept key: the window's own")
+	assert_eq(Bindings.label_of(Bindings.ACCEPT), "Fight round")
+	Bindings.reset_defaults()
+	assert_eq((Bindings.apply_overrides({"view_grid": "Space"})["conflicts"] as Dictionary).get(&"view_grid"), &"game_end_season",
+		"another action's clash is its own")
+
+
 ## CameraRig takes a zoom key with Shift held too: moved onto O, it would take the storm key.
 func test_a_zoom_key_takes_its_shifted_chord() -> void:
 	var res := Bindings.apply_overrides({"map_command_key": "Shift+F10", "cam_zoom_in": "O"})

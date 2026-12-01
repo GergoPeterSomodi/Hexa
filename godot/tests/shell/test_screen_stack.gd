@@ -262,6 +262,76 @@ func test_default_focus_and_focus_restoration() -> void:
 	assert_eq(vp.gui_get_focus_owner(), outside_btn, "focus restored to outside button after popping replaced screen")
 
 
+## A screen that pushes another over itself as it enters.
+class PushingScreen:
+	extends SpyScreen
+
+	var over: Screen = null
+
+	func on_enter() -> void:
+		super.on_enter()
+		ctx.stack.call(&"push", over)
+
+
+func _can_focus(control: Control) -> bool:
+	return control.get_focus_mode_with_override() != Control.FOCUS_NONE
+
+
+## P: a key that walks from a screen into one beneath it, whose button Space then presses.
+func test_only_the_top_screen_takes_the_focus() -> void:
+	for kind: Screen.Kind in [Screen.Kind.MODAL, Screen.Kind.OVERLAY]:
+		var h := UIHarness.new()
+		var vp := h.mount(self)
+		var under := SpyScreen.new(&"under", Screen.Kind.MODAL)
+		h.stack.push(under)
+		var over := SpyScreen.new(&"over", kind)
+		h.stack.push(over)
+		over.primary_button.position = Vector2(400.0, 300.0)
+		assert_false(_can_focus(under.primary_button), "the screen beneath takes none")
+		assert_true(_can_focus(over.primary_button))
+		for code: Key in [KEY_TAB, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]:
+			h.send_key(code)
+			h.send_key(code, false)
+			assert_eq(vp.gui_get_focus_owner(), over.primary_button, "%s stays on top" % OS.get_keycode_string(code))
+		var popped := h.stack.pop()
+		assert_true(_can_focus(popped.get_node("Frame/Primary") as Control), "a screen that left is as it came")
+		popped.queue_free()
+		assert_true(_can_focus(under.primary_button))
+		assert_eq(vp.gui_get_focus_owner(), under.primary_button, "and the focus comes back")
+		h.stack.clear()
+
+
+func test_reach_follows_remove_replace_and_clear() -> void:
+	var h := UIHarness.new()
+	var vp := h.mount(self)
+	var a := SpyScreen.new(&"a")
+	var b := SpyScreen.new(&"b")
+	var c := SpyScreen.new(&"c")
+	for screen: SpyScreen in [a, b, c]:
+		h.stack.push(screen)
+	h.stack.remove(b)
+	assert_eq([_can_focus(b.primary_button), _can_focus(a.primary_button), vp.gui_get_focus_owner()],
+		[true, false, c.primary_button], "a middle screen leaves: the top keeps the focus")
+	b.queue_free()
+	var d := SpyScreen.new(&"d")
+	h.stack.replace(d)
+	assert_eq([_can_focus(a.primary_button), vp.gui_get_focus_owner()], [false, d.primary_button])
+	h.stack.remove(a)
+	assert_true(_can_focus(a.primary_button))
+	h.stack.push(a)
+	h.stack.clear()
+	var outer := PushingScreen.new(&"outer")
+	outer.over = SpyScreen.new(&"inner")
+	h.stack.push(outer)
+	assert_eq(vp.gui_get_focus_owner(), (outer.over as SpyScreen).primary_button,
+		"a screen that pushed another as it entered takes no focus from it")
+	var kept: Screen = outer.over
+	h.stack.remove(kept)
+	assert_eq(vp.gui_get_focus_owner(), null, "nothing was saved for the screen beneath")
+	assert_true(_can_focus(outer.primary_button))
+	kept.queue_free()
+
+
 func test_back_calls_screen_back_then_pops_and_frees() -> void:
 	var h := UIHarness.new()
 	h.mount(self)

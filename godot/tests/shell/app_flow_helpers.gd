@@ -86,6 +86,35 @@ static func fight_out() -> void:
 		Session.act("battle_auto", {"hex": battle.hex})
 
 
+## A war begun a season ago in the running game, and Savoyard armies of six companies beside Vercelli and Chivasso, each
+## with a Milanese army of three one walk away: [[army, hex of its enemy], ...], fewer when no enemy fits.
+static func two_fronts() -> Array:
+	var g := Session.game
+	g.turn += 2
+	WarFixture.at_war(g, &"SAV", &"MLO")
+	var out: Array = []
+	for home: Vector2i in [Vector2i(6, 9), Vector2i(5, 10)]:
+		var army := ArmyFixture.army(g, &"SAV", home, 0, 6, 0)
+		army.points = Allowance.full(g, army)
+		army.name = "Army of front %d" % out.size()
+		for d: int in 6:
+			var n := g.map.neighbour(home, d)
+			if g.map.index_of(n) < 0 or not g.map.is_land(n) or not Armies.at(g, n).is_empty():
+				continue
+			var enemy := ArmyFixture.army(g, &"MLO", n, 0, 3, 0)
+			g.version += 1
+			Sight.refresh(g)
+			var leg := MovePreview.leg_of(g, &"SAV", army.id, n)
+			if bool(g.check("march", {"army": army.id, "goal": n, "tag": &"SAV"})["ok"]) \
+					and int(leg.get("points_after", -1)) >= 0 and not (leg["hexes"] as Array).is_empty() and leg["end"] == n:
+				out.append([army.id, n])
+				break
+			Armies.remove(g, enemy)
+	g.version += 1
+	Sight.refresh(g)
+	return out
+
+
 ## The Ducats chip's value as the bar shows it ("610").
 static func ducats_shown(app: App) -> String:
 	return app.hud().chips().ducats_chip().value_label().text

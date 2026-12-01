@@ -81,8 +81,8 @@ leaves, at the price its hover names; when it is greyed it says why. **Auto** (S
 pulls your army out. The result card names how it ended, and **Close** takes you back to the map, where a beaten or
 withdrawn army walks away. Until the battle is decided nothing else can be done: `Esc` and the close button ask "Fight the
 rest automatically?", and End turn, orders and Save wait. `M` opens the menu over the battle, to load or to leave (`F9`
-loads the quicksave); a battle left this way is gone with its game. The battles the computer starts at End turn are still
-fought at once.
+loads the quicksave); a battle left this way is gone with its game. For now, a march of yours that reaches an enemy during
+End turn is still fought automatically, as are the battles the computer starts then.
 
 **Battles already fought.** A battle of last season has a badge on the map; a click, a report or log line, a notification's
 Go, the Military page's Battles table, the army panel's last battle, a tile window's battle row, the hex menu or **B** (the

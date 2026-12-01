@@ -177,7 +177,7 @@ func _m7_assert_invariants(app: App, tag: String) -> void:
 	var window := app.requests().war.window()
 	if battle != null and window == null:  # only while the walk plays, or under a screen the window waits for
 		var top := app.stack().top()
-		var bare := top == null or top.kind == Screen.Kind.OVERLAY
+		var bare := top == null or WarRequests.GIVES_WAY.has(top.screen_id)
 		assert_false(bare and not app.requests().replay.live_active(), "%s: a live battle with no window" % tag)
 	if window == null or not window.is_live():
 		return

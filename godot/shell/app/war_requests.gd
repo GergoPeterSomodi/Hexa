@@ -21,6 +21,8 @@ const NO_ARMY := "Select an army first."
 const GLIDE_MIN_ZOOM := 0.6
 ## The requests this class answers (ShellContext.request): the battle window, and a declaration or a peace for a country.
 const REQUESTS: Array[StringName] = [&"battle", &"declare_war", &"peace"]
+## The screens a live battle's window opens over (it closes them, or they close themselves).
+const GIVES_WAY: Array[StringName] = [&"study", &"works_preview"]
 
 ## The milestone the war UI is built at: before 7 the keys, the window, the alert and the switch stay out (a test sets it).
 var milestone: String = Bindings.SHELL_MILESTONE
@@ -258,7 +260,8 @@ func _window_up() -> BattleWindow:
 
 
 ## Every frame: a live battle always has its window. It opens once the walk that led to the battle has been shown (at once
-## when none plays), over the map or the study; while another screen is up (the menu, a question, a load) it waits.
+## when none plays), over the map, the study or a works card; while another screen is up (the menu, a question, a load,
+## Help, Find place) it waits.
 func _watch_live() -> void:
 	var game := Session.game
 	if game == null or _scene == null or BattleLive.live(game) == null:
@@ -269,7 +272,7 @@ func _watch_live() -> void:
 	if _app.is_starting() or (_req.replay != null and _req.replay.live_active()):
 		return
 	var top := _app.stack().top()
-	if top != null and top != open and top.kind != Screen.Kind.OVERLAY and top.screen_id != &"study":
+	if top != null and top != open and not GIVES_WAY.has(top.screen_id):
 		return
 	open_live()
 

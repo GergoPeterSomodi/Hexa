@@ -438,6 +438,10 @@ func _halt(game: Game, hex: Vector2i) -> void:
 ## Orders the selected army's march to `hex` through the path points `via` (none: a plain march), asked first when risky (the
 ## question names the whole path).
 func _order_march(game: Game, hex: Vector2i, via: Array[Vector2i] = []) -> void:
+	var held := BattleLive.blocked(game)
+	if held != "":  # no question about an order the rules would then refuse
+		_refuse(held)
+		return
 	_orders.run(_name_of(game, _army), MoveOrders.march_risks(game, Session.player_tag(), _army, hex, via),
 			_give_march.bind(game, _army, hex, via), MoveOrders.path_line(game, via, hex))
 

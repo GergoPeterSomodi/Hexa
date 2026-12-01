@@ -175,6 +175,10 @@ const STUDY_TOO: Array[StringName] = [&"study_tab_prev", &"study_tab_next", &"ga
 ## Actions only the battle window hears (the map and the camera are off under it): they meet no key of the map's, only
 ## each other's and APP_FIRST's.
 const BATTLE_ONLY: Array[StringName] = [&"battle_withdraw", &"battle_auto"]
+## The engine's accept keys (Enter, Space): in the battle window they are Fight round's, so no BATTLE_ONLY action may take
+## one (_find_clash names ACCEPT, shown as ACCEPT_LABEL).
+const ACCEPT := &"ui_accept"
+const ACCEPT_LABEL := "Fight round"
 ## CameraRig takes these keys with Shift held too: it zooms, or pans while the map's own action acts.
 const SHIFT_TOO: Array[StringName] = [&"cam_zoom_in", &"cam_zoom_out", &"cam_pan_left", &"cam_pan_right", &"cam_pan_up",
 	&"cam_pan_down"]
@@ -381,6 +385,8 @@ static func apply_stored(settings: Settings) -> void:
 
 ## The words of `action` in the key list, or its id.
 static func label_of(action: StringName) -> String:
+	if action == ACCEPT:
+		return ACCEPT_LABEL
 	return str(_find_entry(action).get("label", String(action)))
 
 
@@ -455,6 +461,8 @@ static func _find_clash(entry: Dictionary, candidate_events: Array[InputEvent]) 
 	var action: StringName = entry["action"]
 	if not _in_shell(entry):
 		return &""
+	if BATTLE_ONLY.has(action) and candidate_events.any(func(ev: InputEvent) -> bool: return ev.is_action(ACCEPT, true)):
+		return ACCEPT
 	for other: Dictionary in DEFAULTS:
 		var other_action: StringName = other["action"]
 		if other_action == action or not _in_shell(other) or not _can_meet(entry, other):

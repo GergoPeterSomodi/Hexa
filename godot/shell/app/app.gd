@@ -198,7 +198,7 @@ func handle_close_request() -> void:
 		_capture_window_geometry()
 	if Session.unsaved_actions > 0:
 		var top := _stack.top()
-		if top != null and top.screen_id == &"confirm":
+		if top != null and top.screen_id == &"confirm" and not top.menu_over:  # a battle's question asks nothing of it
 			return
 		var confirm := Confirm.ask(
 			"Quit to desktop?",

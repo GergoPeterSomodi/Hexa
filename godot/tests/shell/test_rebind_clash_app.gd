@@ -114,6 +114,16 @@ func test_a_key_another_group_takes_first_is_refused() -> void:
 	assert_ne(bool(_harness.settings.get_value("map/grid")), before, "and the new key works on the map")
 
 
+func test_a_battle_action_on_an_accept_key_is_refused_with_the_hint() -> void:
+	await _open()
+	var options := await _options()
+	for run: Array in [[&"battle_withdraw", KEY_ENTER], [&"battle_auto", KEY_SPACE]]:
+		await _rebind(options, run[0], run[1])
+		var hint := options.keys_hint_label().text
+		assert_true(hint.contains("conflicts with Fight round"), "%s is refused: %s" % [run[0], hint])
+		assert_false(_harness.settings.get_key_overrides().has(String(run[0])), "%s stores nothing" % run[0])
+
+
 func test_shift_with_a_pan_key_is_refused() -> void:
 	await _open()
 	var options := await _options()
