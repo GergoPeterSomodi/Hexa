@@ -14,6 +14,9 @@ signal finished(result: StringName)
 ## press on the map takes no focus from them, and Enter and Space on them never reach the map (MapInput).
 @export var owns_keyboard: bool = false
 
+## The pause menu may open over this screen with its key (the window of a live battle, which cannot be left).
+var menu_over: bool = false
+
 var ctx: ShellContext = null
 
 

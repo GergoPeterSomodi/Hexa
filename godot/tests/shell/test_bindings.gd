@@ -170,7 +170,7 @@ func test_a_pan_key_takes_its_shifted_chord() -> void:
 		var res := Bindings.apply_overrides({run[0]: run[1]})
 		assert_eq((res["conflicts"] as Dictionary).get(StringName(run[0])), run[2], "%s to %s" % [run[0], run[1]])
 	Bindings.reset_defaults()
-	assert_eq(Bindings.apply_overrides({"app_help": "Shift+A"})["conflicts"], {}, "the App hears its keys first")
+	assert_eq(Bindings.apply_overrides({"app_help": "Shift+D"})["conflicts"], {}, "the App hears its keys first")
 
 
 ## T belongs to the Technology screen of a later milestone: this build gives it away.

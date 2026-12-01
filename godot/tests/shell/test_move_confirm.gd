@@ -1,4 +1,4 @@
-## The confirm of a risky move and the window after a battle (docs/architecture/moves-build-spec.md R48, R49, R52, R53, D18, D21;
+## The confirm of a risky move and the battle an order opens (docs/architecture/moves-build-spec.md R48, R49, R52, R53, D18, D21;
 ## MV10): a march into a seen enemy army, into land of a country at war and to a hex out of supply, a storm and a Continue each
 ## ask once before they act; a plain march and a halt never ask; Cancel (and Esc) changes nothing and says nothing; the setting
 ## game/confirm_moves off asks nothing; the battle window opens only after the live walk has played or been skipped, and at once
@@ -137,6 +137,16 @@ func _answer(choice: StringName) -> void:
 	await get_tree().process_frame
 
 
+## The order opened a battle at `hex` to be fought round by round (the App's window takes it from there): nothing is
+## decided and no record is told.
+func _expect_open_battle(g: Game, hex: Vector2i) -> void:
+	var battle := BattleLive.live(g)
+	assert_not_null(battle, "the walk opens the battle")
+	if battle != null:
+		assert_eq([battle.hex, g.live_battle.frames.size()], [hex, 0], "P: a battle decided before it is watched")
+	assert_true(_battles.is_empty(), "and no finished battle is told")
+
+
 ## One question about the army's order, its title and one line for each risk of the preview; nothing done yet.
 func _expect_asked(army: Army, risks: Array, before: Array) -> void:
 	assert_eq(_asked.size(), 1, "P: a risky order asks once")
@@ -165,11 +175,11 @@ func test_a_march_into_a_seen_enemy_army_asks_then_fights_on_move() -> void:
 	var before := _state(army.id)
 	_armies().command(goal)
 	_expect_asked(army, risks, before)
-	assert_true(_battles.is_empty(), "no battle before the answer")
+	assert_null(BattleLive.live(g), "no battle before the answer")
 	var id := army.id
 	await _answer(&"confirm")
 	assert_eq(Session.unsaved_actions, int(before[2]) + 1, "Move gives the order, once")
-	assert_eq(_battles, [BattleView.latest_of(g, SAV)] as Array[int], "the battle the walk fought is told")
+	_expect_open_battle(g, goal)
 	assert_eq(_said.size(), 1, "one toast")
 	assert_string_contains(str(_said[0][0]), "attacks at %s" % Words.place(g, goal))
 	assert_eq(_said[0][1], MovePreview.TONE_WARN)
@@ -262,7 +272,7 @@ func test_the_setting_off_asks_nothing() -> void:
 	_armies().command(goal)
 	assert_eq(_asked.size(), 0, "P: the setting off asks nothing")
 	assert_eq(Session.unsaved_actions, before + 1, "the order is given at once")
-	assert_eq(_battles.size(), 1)
+	_expect_open_battle(g, goal)
 
 
 ## A halted march into Milan's land: R and the army panel's Continue both ask; Move walks on.
@@ -325,7 +335,7 @@ func test_a_storm_asks_about_its_battle() -> void:
 	_expect_asked(army, risks, before)
 	await _answer(&"confirm")
 	assert_eq(Session.unsaved_actions, int(before[2]) + 1)
-	assert_eq(_battles.size(), 1, "the assault is fought at once")
+	_expect_open_battle(g, fort)
 	assert_string_contains(str(_said.back()[0]), "attacks at %s" % Words.place(g, fort))
 
 
@@ -494,7 +504,8 @@ func test_the_window_opens_only_after_the_live_walk() -> void:
 	assert_gt(frames, 1, "it took frames to play")
 	assert_not_null(app.requests().war.window(), "the window opens when the walk has played")
 	if app.requests().war.window() != null:
-		assert_eq(app.requests().war.window().shown_record(), BattleView.latest_of(_game, SAV))
+		assert_true(app.requests().war.window().is_live(), "on the battle, with nothing decided")
+		assert_eq([_game.battle_records.size(), _game.live_battle.frames.size()], [0, 0])
 
 
 func test_skipping_the_live_walk_opens_the_window() -> void:

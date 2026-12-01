@@ -1,8 +1,8 @@
 ## The moves App flow (docs/architecture/moves-build-spec.md done-when 2 and section 5; MV18, issue #432): north Italy's 1480
 ## game as Savoy through the App headless, with real pointer and key events. The season of section 5: an army selected (the
 ## points on its token and panel), the move card's walk, a right click that walks at once, a march past the season's points
-## kept as a standing march, a walk that stops on sight (Halted, Continue), F5 and F9 in the middle of the season, a battle
-## in the act with its question and its window after the live walk, End season (the standing march walks only at the end of the
+## kept as a standing march, a walk that stops on sight (Halted, Continue), F5 and F9 in the middle of the season, an attack
+## with its question and the live battle's window after the walk, End season (the standing march walks only at the end of the
 ## next season) and End season with the computer playing (its walk and battle in its turn, the replay, the report's army
 ## lines). A second test is the multi-leg march (R58 to R72): Shift+right click and V order the path, the preview's legs, Esc on the
 ## stops, a right click, the walk past a stop, F5 and F9 with a stop left, and the standing leg that passes it.
@@ -470,7 +470,8 @@ func _march_beside(vp: SubViewport, app: App, turin: int) -> void:
 	await _watch_live_walk(app)
 
 
-## Step 4: the attack asks (Cancel changes nothing); Move walks, fights in the act and opens the window after the live walk.
+## Step 4: the attack asks (Cancel changes nothing); Move walks and, after the live walk, opens the live battle's window,
+## where Auto fights it.
 func _attack_como(vp: SubViewport, app: App, turin: int) -> void:
 	await _select(vp, app, turin)
 	var card := await _hover(vp, app, COMO)
@@ -486,9 +487,8 @@ func _attack_como(vp: SubViewport, app: App, turin: int) -> void:
 	await _answer(app, &"confirm")
 	var replay := app.requests().replay
 	assert_true(await _wait_until(func() -> bool: return replay.live_active(), 30), "the walk plays live")
-	var fought := BattleView.latest_of(Session.game, SAV)
-	assert_gte(fought, 0, "the battle was fought in the act")
-	assert_true(Session.game.battles.is_empty(), "no battle is left open")
+	assert_not_null(BattleLive.live(Session.game), "the battle is open, to be watched")
+	assert_lt(BattleView.latest_of(Session.game, SAV), 0, "and nothing is decided")
 	assert_null(app.requests().war.window(), "no window while the walk plays")
 	_toast_with(app, "The Army of Turin attacks at ")
 	assert_not_null(_army(turin), "the army lives")
@@ -496,7 +496,13 @@ func _attack_como(vp: SubViewport, app: App, turin: int) -> void:
 	await _watch_live_walk(app)
 	assert_true(await _wait_until(func() -> bool: return app.requests().war.window() != null, 60), "the window opens after the walk")
 	if app.requests().war.window() != null:
+		assert_true(app.requests().war.window().is_live(), "on the live battle")
+		app.requests().war.window().auto()
+		var fought := BattleView.latest_of(Session.game, SAV)
+		assert_gte(fought, 0, "Auto fights it")
 		assert_eq(app.requests().war.window().shown_record(), fought, "at that battle")
+	assert_true(Session.game.battles.is_empty(), "no battle is left open")
+	await _wait_frames(2)
 	_key(vp, KEY_ESCAPE)
 	assert_true(await _wait_until(func() -> bool: return app.stack().count() == 0), "Esc closes the window")
 	digest = Session.game.digest()

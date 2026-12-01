@@ -79,6 +79,13 @@ static func console_raise(ctx: ShellContext, line: String) -> String:
 	return said[0]
 
 
+## A live battle (one the player's march opened) fought to its end by Auto: for a test that is about what follows it.
+static func fight_out() -> void:
+	var battle := BattleLive.live(Session.game) if Session.game != null else null
+	if battle != null:
+		Session.act("battle_auto", {"hex": battle.hex})
+
+
 ## The Ducats chip's value as the bar shows it ("610").
 static func ducats_shown(app: App) -> String:
 	return app.hud().chips().ducats_chip().value_label().text

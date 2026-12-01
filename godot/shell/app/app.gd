@@ -586,7 +586,7 @@ func _on_menu_requested() -> void:
 	if hides_world():
 		return
 	var top := _stack.top()
-	if top != null and top.screen_id != &"country_pick":  # the pick is a game's first view: the menu opens over it
+	if top != null and top.screen_id != &"country_pick" and not top.menu_over:  # it opens over the pick and a battle
 		if top.screen_id == &"pause_menu":
 			_stack.back()
 		return

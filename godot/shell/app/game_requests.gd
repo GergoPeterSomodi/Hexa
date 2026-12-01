@@ -691,7 +691,7 @@ func _save_refusal() -> String:
 		return "there is no game"
 	if _season_busy():
 		return SEASON_RUNNING
-	return ""
+	return BattleLive.blocked(Session.game)
 
 
 ## The picture and the file; the time of the write goes to F3.

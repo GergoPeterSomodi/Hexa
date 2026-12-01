@@ -118,6 +118,26 @@ static func replay_traced(war: WarDef, record: BattleRecord) -> Dictionary:
 	return out
 
 
+## replay_traced of the first `days` days of a record only, for the view of a battle still being fought (battle-board-
+## build-spec.md R28 as its amendment of 2026-12-01): no later day is fought, so nothing of a coming round's luck is drawn
+## or known. {frames, hits, dawns}. With `days` 0, `dawns` holds one moment, the line-up: both sides as day 1's deploy puts
+## them, which draws nothing. The stream is a fresh Rng, as replay's.
+static func trace_days(war: WarDef, record: BattleRecord, days: int) -> Dictionary:
+	var rng := Rng.new()
+	rng.set_state(record.luck_before)
+	var st := begin(war, record.input, rng)
+	st.tracing = true
+	var frames: Array = []
+	while frames.size() < days and not st.is_over():
+		frames.append(play_day(st, orders_on(record.orders, st.day + 1)))
+	if days <= 0:
+		st.day = 1
+		CombatDay.begin(st)
+		CombatDay.deploy(st)
+		st.dawns_traced.append(CombatDay.dawn_shot(st))
+	return {"frames": frames, "hits": st.hits_traced, "dawns": st.dawns_traced}
+
+
 static func _day(st: CombatState) -> void:
 	CombatDay.begin(st)
 	CombatDay.deploy(st)

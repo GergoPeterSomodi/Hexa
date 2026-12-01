@@ -131,7 +131,10 @@ static func _battle(game: Game, viewer: StringName, who: String, walk: Dictionar
 	var to: Vector2i = walk.get("to", Army.NO_HEX)
 	var name := ""
 	var record := int(walk.get("battle", -1))
-	if record >= 0:
+	var live := BattleLive.live(game) if bool(walk.get("live", false)) else null
+	if live != null:
+		name = live.name
+	elif record >= 0:
 		name = str(BattleView.of(game, viewer, record).get("name", ""))
 	var tail := "the " + name if name != "" else "a battle"
 	return _warn("%s attacks at %s: %s." % [who, Words.place(game, to, viewer), tail])

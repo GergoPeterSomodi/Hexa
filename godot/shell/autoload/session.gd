@@ -131,6 +131,7 @@ func _process(delta: float) -> void:
 func start_game(new_game_value: Game, slot: String = "", seconds: float = 0.0, ui: Dictionary = {}) -> void:
 	game = new_game_value
 	_in_season = false
+	game.hosts_battles = true  # the shell shows the player's own battle round by round (BattleWindow); not saved
 	if game.has_countries() and game.orders == null:
 		AiPlayers.attach(game, _passive).enabled = ai_enabled
 	_origin = {}

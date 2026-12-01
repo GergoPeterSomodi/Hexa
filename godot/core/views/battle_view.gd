@@ -53,6 +53,27 @@ static func latest_of(game: Game, tag: StringName) -> int:
 	return found[0].id if not found.is_empty() else -1
 
 
+## The battle being fought round by round (BattleLive) on `hex`, its fought rounds in the form of `of` (battle-board-
+## build-spec.md R28), from the transient record with no end: id -1, `days` the rounds fought, no result. Before round 1
+## it shows the line-up (day 0: no log, no die, no losses). {} unless the live battle is there and the viewer is one of its
+## sides or "". Reads only: only the rounds fought are fought again, so no coming luck is drawn. Cached in the view cache.
+static func of_live(game: Game, viewer: StringName, hex: Vector2i, day: int = -1) -> Dictionary:
+	var r := live_record(game, viewer, hex)
+	if r == null:
+		return {}
+	var key: Array = [&"battle_view_live", game.version, r.frames.size(), viewer, hex, day]
+	return game.view_cache.get_or_make(key, func() -> Dictionary: return _make_live(game, viewer, r, day)) as Dictionary
+
+
+## BattleLive.record_so_far for a viewer who may read it (a side of the battle, or ""), when the live battle is on `hex`;
+## else null (spec R28: a witness reads no live battle). A new object each call.
+static func live_record(game: Game, viewer: StringName, hex: Vector2i) -> BattleRecord:
+	var r := BattleLive.record_so_far(game) if game != null and game.map != null else null
+	if r == null or r.hex != hex or (viewer != &"" and viewer != r.attacker and viewer != r.defender):
+		return null
+	return r
+
+
 ## The sentence of one day (v0.2.2's battlelog.describe): "Day 2: Savoy 48 killed, 46 wounded; Milan 61 killed, 59 wounded.
 ## Milan broke (centre)." `names` maps each tag to the country's name. The numbers are exact.
 static func log_line(record: BattleRecord, frame: Dictionary, names: Dictionary) -> String:
@@ -71,6 +92,11 @@ static func _make_of(game: Game, viewer: StringName, record_id: int, day: int) -
 	var acc := access(game, viewer, r)
 	if acc == &"hidden" or r.frames.is_empty():
 		return {}
+	return _model(game, viewer, r, acc, day)
+
+
+## The model of a record the viewer may see, which has at least one frame.
+static func _model(game: Game, viewer: StringName, r: BattleRecord, acc: StringName, day: int) -> Dictionary:
 	var seen := acc == &"seen"
 	var idx := index_of_day(r, day)
 	var frame: Dictionary = r.frames[idx]
@@ -89,6 +115,52 @@ static func _make_of(game: Game, viewer: StringName, record_id: int, day: int) -
 		"result": _winner_ref(_result(names, r.attacker, r.defender, r.end, viewer_side), r.attacker, r.defender, refs),
 		"note": NO_NOTE,
 	}
+
+
+## `of_live`'s model. `r` is a record of its own (live_record), so it may be filled in: the end it has not got yet is
+## the losses so far, and with no round fought its one frame is the line-up.
+static func _make_live(game: Game, viewer: StringName, r: BattleRecord, day: int) -> Dictionary:
+	var fought := r.frames.size()
+	if fought == 0:
+		r.frames.assign([_line_up_frame(game, r)])
+	var killed := PackedInt32Array([0, 0])
+	var wounded := PackedInt32Array([0, 0])
+	for f: Dictionary in r.frames:
+		for side: int in 2:
+			killed[side] += (f["killed"] as PackedInt32Array)[side]
+			wounded[side] += (f["wounded"] as PackedInt32Array)[side]
+	r.end = {"days": fought, "winner": -1, "how": "", "cause": "", "loser": "", "killed": killed,
+		"wounded_total": wounded, "retreat": {}}
+	var out := _model(game, viewer, r, &"exact", day)
+	out["result"] = {"text": "", "tone": TONE_PLAIN, "winner": "", "how": ""}
+	if fought == 0:
+		out["index"] = -1
+		out["log"] = [] as Array[Dictionary]
+	return out
+
+
+## Both armies before round 1 in a frame's form (day 0, nothing rolled and nothing lost): the lanes and the morale of day
+## 1's deploy, the men of the input.
+static func _line_up_frame(game: Game, r: BattleRecord) -> Dictionary:
+	var dawn: Dictionary = (Combat.trace_days(game.defs.war, r, 0)["dawns"] as Array)[0]
+	var men := {}
+	for f: Dictionary in fighters_of(r):
+		men[int_of(f.get("key", -9))] = int_of(f.get("men", 0))
+	var garrison := garrison_input(r)
+	if not garrison.is_empty():
+		men[GARRISON] = int_of(garrison.get("men", 0))
+	var front := PackedInt32Array([0, 0])
+	for side: int in 2:
+		var total := 0
+		var weighted := 0
+		for key: int in (dawn["lanes"] as Array)[side] as PackedInt32Array:
+			var n := int_of(men.get(key, 0))
+			total += n
+			weighted += n * int_of((dawn["morale"] as Dictionary).get(key, 0))
+		front[side] = weighted / total if total > 0 else 0
+	return {"day": 0, "rolls": PackedInt32Array([0, 0]), "lanes": dawn["lanes"], "men": men, "morale": dawn["morale"],
+		"routed": dawn["routed"], "shaken": PackedInt32Array(), "killed": PackedInt32Array([0, 0]),
+		"wounded": PackedInt32Array([0, 0]), "front": front, "broke": -1, "cause": "", "withdrew": 0}
 
 
 ## A battle no longer kept: the totals and the result of its chronicle entry, for a viewer the entry is told to.

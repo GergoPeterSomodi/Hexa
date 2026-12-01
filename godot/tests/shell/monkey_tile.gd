@@ -99,7 +99,8 @@ func _tile_missing() -> bool:
 ## moving or replaying: the M8 steps of those states keep their own counters).
 func _tile_ready(app: App) -> bool:
 	return Session.game != null and Session.game.has_countries() and Session.player_tag() != &"" and app.map_scene() != null \
-		and not app.is_starting() and app.stack().count() == 0 and app.requests().flow.state() == SeasonFlow.State.IDLE
+		and not app.is_starting() and app.stack().count() == 0 and app.requests().flow.state() == SeasonFlow.State.IDLE \
+		and BattleLive.live(Session.game) == null  # a live battle's walk: its orders wait (monkey_live.gd)
 
 
 ## One tile step: a hex of a random case is opened, then one action on the window, with the invariants after the open and the action.

@@ -32,6 +32,8 @@ const AI_SEAT_WORDS: Array[String] = ["pass", "play"]
 ## The kinds that change the computer's turn or its players: they wait for a running season to end (D40, spec 6.5).
 const ACTING_KINDS: Array[StringName] = [&"ai_switch", &"ai_seat", &"watch"]
 const WAIT_SEASON := "wait for the season to end."
+## The kinds that would change the game beside a live battle: refused in its words (an action's refusal is the rules' own).
+const HELD_KINDS: Array[StringName] = [&"end", &"muster", &"barracks", &"give", &"money", &"goods", &"people", &"watch"]
 
 
 ## Reads a line: {kind, action, args, problem}. `kind` is &"act", &"end", &"goto", &"look", &"give", &"money", &"goods", &"people",
@@ -102,14 +104,24 @@ static func parse(text: String, game: Game) -> Dictionary:
 	return _problem("Unknown command '%s'; help lists them." % words[0])
 
 
+## Why a line of `kind` is not done now, in the words to print: the season runs, or a live battle holds the game; ""
+## when it may be.
+static func _waits(kind: StringName) -> String:
+	if ACTING_KINDS.has(kind) and Session.in_season():
+		return WAIT_SEASON
+	var held := BattleLive.blocked(Session.game)
+	return "Refused: %s" % held if held != "" and HELD_KINDS.has(kind) else ""
+
+
 ## Parses and does the line. Returns the text to print: the verdict of an action, a note of a request sent, or the problem.
 static func run(text: String, ctx: ShellContext) -> String:
 	var parsed := parse(text, Session.game)
 	var problem := str(parsed["problem"])
 	if not problem.is_empty():
 		return problem
-	if ACTING_KINDS.has(parsed["kind"]) and Session.in_season():
-		return WAIT_SEASON
+	var waits := _waits(parsed["kind"] as StringName)
+	if not waits.is_empty():
+		return waits
 	var args: Dictionary = parsed["args"]
 	match parsed["kind"] as StringName:
 		&"act":

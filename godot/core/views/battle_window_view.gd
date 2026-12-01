@@ -35,6 +35,32 @@ static func of(game: Game, viewer: StringName, record_id: int, day: int = -1) ->
 	return game.view_cache.get_or_make(key, func() -> Dictionary: return _make(game, viewer, record_id, day)) as Dictionary
 
 
+## The live battle in the same model, from the rounds fought so far (BB6; spec R28): `day` 0 the line-up, -1 the last
+## round fought (the line-up before round 1). {} with no live battle, or for a viewer who is not one of its sides or "".
+## `kept` true, id -1, `days` the rounds fought, no `card`; and two keys more: `days_max` (the most rounds the battle may
+## last) and `prices` (the war's numbers of a withdrawal and a flight, spec R29). Reads only: the trace fights no round that
+## has not been fought (Combat.trace_days). Cached in the view cache.
+static func of_live(game: Game, viewer: StringName, day: int = -1) -> Dictionary:
+	var battle := BattleLive.live(game) if game != null and game.map != null else null
+	var r := BattleView.live_record(game, viewer, battle.hex) if battle != null else null
+	if r == null:
+		return {}
+	var key: Array = [&"battle_window_live", game.version, r.frames.size(), viewer, day]
+	return game.view_cache.get_or_make(key, func() -> Dictionary: return _make_live(game, viewer, r, day)) as Dictionary
+
+
+static func _make_live(game: Game, viewer: StringName, r: BattleRecord, day: int) -> Dictionary:
+	var war := game.defs.war
+	var base := BattleView.of_live(game, viewer, r.hex, day if day > 0 else -1)
+	var trace := _checked(r, Combat.trace_days(war, r, r.frames.size()))
+	var out := _compose(game, viewer, base, r, trace, day)
+	out["days_max"] = war.battle_days
+	out["prices"] = {"withdraw_day": war.withdraw_day, "withdraw": war.withdraw_pursuit_permille,
+		"withdraw_attacker": war.withdraw_pursuit_attacker_permille, "withdraw_morale": war.withdraw_morale,
+		"flee_morale": war.flee_morale, "flee": war.flee_pursuit_permille, "flee_left": war.flee_morale_left}
+	return out
+
+
 ## The traced replay of a record, {} when its input is no valid input or the fight no longer gives the record's frames.
 static func trace_of(game: Game, r: BattleRecord) -> Dictionary:
 	var key: Array = [&"battle_trace", game.version, r.id]
@@ -44,7 +70,11 @@ static func trace_of(game: Game, r: BattleRecord) -> Dictionary:
 static func _make_trace(war: WarDef, r: BattleRecord) -> Dictionary:
 	if not CombatInput.validate(war, r.input).is_empty():
 		return {}
-	var out := Combat.replay_traced(war, r)
+	return _checked(r, Combat.replay_traced(war, r))
+
+
+## `out` (a traced fight) when it gives the record's own frames, else {}.
+static func _checked(r: BattleRecord, out: Dictionary) -> Dictionary:
 	var frames: Array = out["frames"]
 	if frames.size() != r.frames.size():
 		return {}
@@ -61,14 +91,21 @@ static func _make(game: Game, viewer: StringName, record_id: int, day: int) -> D
 	if base.is_empty() or not bool(base["kept"]):
 		return base
 	var r := Battles.record(game, record_id)
-	var war := game.defs.war
 	var trace := trace_of(game, r)
-	var replayed := not trace.is_empty()
-	var line_up := day == 0 and replayed
-	var idx := 0 if day == 0 else BattleView.index_of_day(r, day)
-	if day == 0 and not replayed:
+	if day == 0 and trace.is_empty():
 		# No line-up to show: round 1, with the log up to it.
 		base = BattleView.of(game, viewer, record_id, BattleView.int_of(r.frames[0]["day"]))
+	return _compose(game, viewer, base, r, trace, day)
+
+
+## The model of a record from BattleView's `base` and its checked trace ({} when it does not replay). A record with no
+## frame (a live battle before round 1) shows its line-up.
+static func _compose(game: Game, viewer: StringName, base: Dictionary, r: BattleRecord, trace: Dictionary,
+		day: int) -> Dictionary:
+	var war := game.defs.war
+	var replayed := not trace.is_empty()
+	var line_up := r.frames.is_empty() or (day == 0 and replayed)
+	var idx := 0 if day == 0 or r.frames.is_empty() else BattleView.index_of_day(r, day)
 	var seen: bool = base["access"] == &"seen"
 	var width := BattleView.width_of(r)
 	var known := BattleTiles.companies(game, r)
@@ -114,7 +151,7 @@ static func _make(game: Game, viewer: StringName, record_id: int, day: int) -> D
 		"has_line_up": replayed, "replayed": replayed, "detail": not seen, "width": width, "centre": width / 2,
 		"flee_morale": war.flee_morale, "sides": sides, "signs": _signs(ctx, blows), "strikes": blows["strikes"],
 		"dawn": dawn,
-		"card": _card(ctx, viewer) if not line_up and idx == r.frames.size() - 1 else {},
+		"card": _card(ctx, viewer) if not line_up and idx == r.frames.size() - 1 and not r.end.is_empty() else {},
 	}
 
 
@@ -253,11 +290,11 @@ static func _side(ctx: Dictionary, side: int) -> Dictionary:
 			front_before = _front(ctx, side, ctx["before"] as Dictionary, false)
 		elif bool(ctx["replayed"]):
 			front_before = _front(ctx, side, ctx["before"] as Dictionary, true)
-	var round_lost := _losses(r, side, idx, idx)
-	var total_lost := _losses(r, side, 0, idx)
-	if line_up:
-		round_lost = {"killed": 0, "wounded": 0, "captured": 0, "lost": 0}
-		total_lost = round_lost.duplicate()
+	var round_lost := {"killed": 0, "wounded": 0, "captured": 0, "lost": 0}
+	var total_lost := round_lost.duplicate()
+	if not line_up:
+		round_lost = _losses(r, side, idx, idx)
+		total_lost = _losses(r, side, 0, idx)
 	if last:
 		# The surrender takes its men after the last frame (the record books them as killed; here they are captured).
 		var captured := _captured(ctx)[side]

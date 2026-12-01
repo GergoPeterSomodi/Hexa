@@ -1,7 +1,7 @@
 ## The M7 App flow (docs/architecture/m7-build-spec.md sections 6.1, 6.4 to 6.11 and 9; B28; done-when 10): New game as Savoy ->
 ## the console's Milanese army -> the declaration through the country panel's Confirm -> a raise, a season (the muster; fair
-## warning passes) and a march with the odds card: the risk's question, the battle fought in the order, the window after the live
-## walk -> a season with a siege of Pavia -> the battle badge, the report's War section and its battle link ->
+## warning passes) and a march with the odds card: the risk's question, the walk, the battle's window opening live with nothing
+## decided, Auto fighting it -> a season with a siege of Pavia -> the battle badge, the report's War section and its battle link ->
 ## B and Esc with the window -> F5 and F9 in the siege -> a peace from the country panel. Smaller tests: the war alert at idle and
 ## in DECISIONS, Storm (Shift+O and Ctrl+right click), the Castle areas switch and its Options row both ways, the milestone
 ## gate and the sandbox. The App runs headless in a SubViewport on a temporary save folder; every event comes from the rules.
@@ -158,8 +158,8 @@ func _give_money(game: Game, tag: StringName) -> void:
 	Session.dev_goods(tag, iron, 20 - c.stock[iron])
 
 
-## The army attacks Milan's army at Alessandria: the odds card, the question about the battle, the battle fought in the order
-## (moves in the month), the window once the live walk has played. Returns the battle's record id; the window is closed again.
+## The army attacks Milan's army at Alessandria: the odds card, the question about the battle, the walk, the window of the
+## live battle once it has played, Auto. Returns the battle's record id; the window is closed again.
 func _attack_alessandria(vp: SubViewport, app: App, army_id: int) -> int:
 	var game := Session.game
 	_armies_node(app).select_army(army_id)
@@ -177,16 +177,24 @@ func _attack_alessandria(vp: SubViewport, app: App, army_id: int) -> int:
 	(app.stack().top() as Confirm).button_for(&"confirm").pressed.emit()
 	var replay := app.requests().replay
 	assert_true(await _wait_until(func() -> bool: return replay.live_active(), 30), "the walk plays live")
-	var fought := BattleView.latest_of(game, SAV)
-	assert_gte(fought, 0, "the battle was fought at the order")
+	assert_not_null(BattleLive.live(game), "the march opens a live battle")
+	assert_lt(BattleView.latest_of(game, SAV), 0, "nothing is decided at the order")
 	assert_null(app.requests().war.window(), "no window while the walk plays")
 	assert_true(AppFlowHelpers.has_toast(app, "attacks at"), "the attack toast: " + str(AppFlowHelpers.toasts(app)))
 	assert_true(await _wait_until(func() -> bool: return not replay.live_active()), "the walk ends")
-	assert_not_null(app.requests().war.window(), "the window opens after the walk")
+	assert_true(await _wait_until(func() -> bool: return app.requests().war.window() != null, 10),
+		"the window opens after the walk")
+	if app.requests().war.window() != null:
+		assert_true(app.requests().war.window().is_live(), "on the live battle")
+		app.requests().war.window().auto()
+	var fought := BattleView.latest_of(game, SAV)
+	assert_gte(fought, 0, "the battle is fought in the window")
 	if app.requests().war.window() != null:
 		assert_eq(app.requests().war.window().shown_record(), fought, "at that battle")
 	_key(vp, KEY_ESCAPE)
 	assert_true(await _wait_until(func() -> bool: return app.requests().war.window() == null), "Esc closes the window")
+	# A beaten army's walk away may still play (Space would only skip it): it ends first.
+	assert_true(await _wait_until(func() -> bool: return not replay.live_active()), "the walk after the battle ends")
 	_armies_node(app).clear_army()
 	return fought
 
@@ -409,8 +417,8 @@ func test_the_sandbox_has_no_castle_switch_and_refuses_declare() -> void:
 
 
 ## Savoy and Milan go to war, Savoy raises at Vercelli; a season passes (the muster; no march into Milan's land in the season of
-## the declaration), then it marches on Alessandria and the battle is fought in the order. Returns its record id, or the one of
-## a later season (the report is closed; no army is selected).
+## the declaration), then it marches on Alessandria and the battle is fought (a live one by Auto). Returns its record id, or
+## the one of a later season (the report is closed; no army is selected).
 func _fight_a_battle(vp: SubViewport, app: App) -> int:
 	var game := Session.game
 	_give_money(game, SAV)
@@ -421,6 +429,7 @@ func _fight_a_battle(vp: SubViewport, app: App) -> int:
 	await _end_season(vp, app)
 	await _close_report(vp, app)
 	DevCommands.run("march %d 7 9" % army.id, app.context())
+	AppFlowHelpers.fight_out()
 	if BattleView.latest_of(game, SAV) >= 0:
 		return BattleView.latest_of(game, SAV)
 	for _season: int in 6:

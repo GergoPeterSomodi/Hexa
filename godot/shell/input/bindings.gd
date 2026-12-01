@@ -159,6 +159,10 @@ const DEFAULTS: Array[Dictionary] = [
 		"events": ["B"] as Array[String]},
 	{"action": &"map_waypoint_key", "label": "Add a path point at the cursor, or remove the last", "group": "Map", "since": "8",
 		"events": ["V"] as Array[String]},
+	{"action": &"battle_withdraw", "label": "Withdraw (battle window)", "group": "Game", "since": "8",
+		"events": ["Shift+W"] as Array[String]},
+	{"action": &"battle_auto", "label": "Auto (battle window)", "group": "Game", "since": "8",
+		"events": ["Shift+A"] as Array[String]},
 ]
 
 ## The actions the App hears before every other listener (AppInput).
@@ -168,6 +172,9 @@ const APP_FIRST: Array[StringName] = [&"app_back", &"app_menu", &"app_help", &"d
 ## A key may serve one of STUDY_ONLY and one action of the map (the defaults of the Goods mode's [ and ] do).
 const STUDY_ONLY: Array[StringName] = [&"study_page_prev", &"study_page_next"]
 const STUDY_TOO: Array[StringName] = [&"study_tab_prev", &"study_tab_next", &"game_study"]
+## Actions only the battle window hears (the map and the camera are off under it): they meet no key of the map's, only
+## each other's and APP_FIRST's.
+const BATTLE_ONLY: Array[StringName] = [&"battle_withdraw", &"battle_auto"]
 ## CameraRig takes these keys with Shift held too: it zooms, or pans while the map's own action acts.
 const SHIFT_TOO: Array[StringName] = [&"cam_zoom_in", &"cam_zoom_out", &"cam_pan_left", &"cam_pan_right", &"cam_pan_up",
 	&"cam_pan_down"]
@@ -465,9 +472,13 @@ static func _in_shell(entry: Dictionary) -> bool:
 	return float(str(entry["since"])) <= float(SHELL_MILESTONE)
 
 
-## Whether the two actions may not share a key: always, except a STUDY_ONLY action and one of another group that the
-## Study does not hear.
+## Whether the two actions may not share a key: always, except a BATTLE_ONLY action and one the battle window does not
+## hear, and a STUDY_ONLY action and one of another group that the Study does not hear.
 static func _can_meet(a: Dictionary, b: Dictionary) -> bool:
+	var battle_a := BATTLE_ONLY.has(a["action"])
+	var battle_b := BATTLE_ONLY.has(b["action"])
+	if battle_a != battle_b:
+		return APP_FIRST.has(a["action"]) or APP_FIRST.has(b["action"])
 	if str(a["group"]) == str(b["group"]):
 		return true
 	var first: StringName = a["action"]

@@ -47,6 +47,8 @@ func _enter_tree() -> void:
 		Events.season_ended.connect(_on_season_ended)
 	if not Events.game_ended.is_connected(_on_game_ended):
 		Events.game_ended.connect(_on_game_ended)
+	if not Events.battle_ended.is_connected(_on_battle_ended):
+		Events.battle_ended.connect(_on_battle_ended)
 	refresh()
 
 
@@ -59,6 +61,8 @@ func _exit_tree() -> void:
 		Events.season_ended.disconnect(_on_season_ended)
 	if Events.game_ended.is_connected(_on_game_ended):
 		Events.game_ended.disconnect(_on_game_ended)
+	if Events.battle_ended.is_connected(_on_battle_ended):
+		Events.battle_ended.disconnect(_on_battle_ended)
 
 
 ## Reads Session: the year and season of the turn, and the End season verdict (refused: disabled, with its reason).
@@ -138,6 +142,11 @@ func _on_country_chosen(_tag: StringName) -> void:
 
 
 func _on_season_ended(_turn: int) -> void:
+	refresh()
+
+
+## A battle ended: one fought round by round held End turn while it was live, and a refresh in that time greyed it.
+func _on_battle_ended(_hex: Vector2i, _record: int, _winner: StringName) -> void:
 	refresh()
 
 

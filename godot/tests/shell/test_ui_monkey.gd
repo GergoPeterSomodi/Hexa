@@ -14,6 +14,7 @@
 ## M7 (monkey_m7.gd): the war's inputs (Ctrl+right click, Shift+O, B, the badges, the battle window, the hex menu's war items, the
 ## console's war commands, the country panel's declare and peace, the Castle areas switch, the standing orders) and its invariants
 ## (no leak of what the player was not told, the dock and the stack, no stuck Confirm); seeds 1498 to 1500, each playing Savoy.
+## A battle fought round by round (monkey_live.gd; BB9): while one is live every step is its own; seeds from M7 on.
 ## Fog (monkey_fog.gd; FG18): the M8 monkey with the fog step and the fog invariants; seeds 1504 to 1506 play Savoy with the
 ## computer's turns; 1505 is thin (FogFixture.thin on the player's country, deep fog).
 ## Moves (monkey_moves.gd; MV15): the tile monkey with the moves steps (orders walked at once, the question of a risky move,
@@ -63,7 +64,7 @@ const COUNTER_KEYS: Array[String] = [
 	"m6_military_pages",
 	"m6_replays", "m6_replay_blocked", "m6_file_keys", "m6_checks",
 	"m7_storms", "m7_b_keys", "m7_badges", "m7_windows", "m7_hex_menus", "m7_console", "m7_declares", "m7_peaces", "m7_castle",
-	"m7_standing", "m7_checks",
+	"m7_standing", "m7_checks", "m7_live_steps", "m7_live_rounds", "m7_live_ends", "m7_live_asks", "m7_live_checks",
 ]
 const EVENTS_PER_SEED := 600
 ## The shell's clock step per frame in the monkey (seconds, SimClock.step_s): 1/60, so every timer takes the same frames on every machine.
@@ -419,7 +420,9 @@ func _run_monkey_seed(seed_value: int, new_game: bool = false, m3: bool = false,
 		_step_turn = prev_game.turn if prev_game != null else -1
 		_step_seasons = int(_n.get("seasons", 0))
 		_step_slot = Session.current_slot
-		if m8 and (app.stack().top() is Confirm or rng.randi_range(0, 99) < M8_STEP_PERCENT):
+		if m7 and _m7_live_up():  # a battle is fought round by round: the step is the battle's (monkey_live.gd)
+			await _m7_live_step(rng, vp, app)
+		elif m8 and (app.stack().top() is Confirm or rng.randi_range(0, 99) < M8_STEP_PERCENT):
 			await _m8_step(rng, vp, app)
 		elif m3 and rng.randi_range(0, 99) < (70 if m4 else 45):
 			await _m3_step(rng, vp, app)
@@ -822,6 +825,8 @@ func _m3_before_step(rng: Rng, app: App, step: int) -> void:
 		return
 	if vp == null:
 		return
+	if _m7 and _m7_live_up():  # nothing is forced under a live battle: its own steps end it
+		return
 	if step >= FORCE_SEASON_STEP and int(_n["seasons"]) == 0:
 		await _m3_clear_screens(app)
 		await _m3_season_and_close(vp, app)
@@ -843,6 +848,7 @@ func _m3_before_step(rng: Rng, app: App, step: int) -> void:
 
 
 func _m3_clear_screens(app: App) -> void:
+	await _m7_finish_live(app)  # a live battle's window is not cleared: the battle is fought to its end first
 	var guard := 0
 	while app.stack().count() > 0 and guard < 8:
 		if not app.stack().back():

@@ -113,6 +113,7 @@ func test_a_hosted_storm_opens_the_battle() -> void:
 	assert_eq([walk.get("live"), walk["battle"]], [true, -1])
 	assert_eq(BattleLive.live(g).hex, fort)
 	assert_true(BattleLive.live(g).assault)
+	assert_eq([a.points, walk["points"]], [0, 0], "P: a storm from the fortress hex that keeps its points while live")
 	var done := g.act("battle_auto", {"hex": fort, "tag": SAV})
 	assert_true(bool(done["ok"]) and bool(done["ended"]))
 	assert_gt(int(done["record"]), 0)
@@ -240,9 +241,42 @@ func test_a_live_battle_with_default_orders_is_the_battle_fought_at_once() -> vo
 # --- the guard -------------------------------------------------------------------------------------------------------
 
 
+## BoardFixture's scene with two settlements of Savoy's: one with no barracks (`bare`) and one with a barracks and a company
+## in its queue that can stand.
+func _scene_with_towns() -> Dictionary:
+	var s := BoardFixture.scene(true)
+	var g := s["game"] as Game
+	var towns: Array[Vector2i] = []
+	for i: int in g.map.hex_count():
+		var hex := g.map.hex_of(i)
+		if towns.size() < 2 and g.map.land[i] == 1 and int(g.state.main_use[i]) == ImproveRules.SETTLEMENT \
+				and hex != s["hex"] and hex != s["stand"] and Armies.at(g, hex).is_empty():
+			g.state.owner[i] = ArmyFixture.id_of(g, SAV)
+			towns.append(hex)
+	assert_eq(towns.size(), 2, "precondition: two settlements")
+	g.war_cache.forget_areas()
+	g.war_cache.forget_control()
+	Sight.refresh(g)
+	g.version += 1
+	assert_true(g.dev_money(SAV, 100000))
+	assert_true(g.dev_people(towns[1], 100000), "precondition: men to raise")
+	for good: int in g.defs.goods.size():
+		g.dev_goods(SAV, good, 100)
+	assert_true(g.dev_barracks(towns[1]), "precondition: a barracks")
+	var raised := g.act("raise", {"hex": towns[1], "kind": 0, "count": 1, "tag": SAV})
+	assert_true(bool(raised["ok"]), str(raised["reason"]))
+	s["bare"] = towns[0]
+	s["queued"] = [g.musters.back().id] as Array[int]
+	return s
+
+
 ## P: an action, a season's end, a save or a developer's change accepted during a live battle.
 func test_everything_else_waits_for_the_battle() -> void:
-	var s := BoardFixture.scene(true)
+	var control := _scene_with_towns()
+	var free := control["game"] as Game
+	assert_true(free.dev_barracks(control["bare"]), "control: a barracks can be built there")
+	assert_eq(free.dev_muster(control["queued"]), control["queued"], "control: the queued company can stand")
+	var s := _scene_with_towns()
 	var g := BoardFixture.opened(s)
 	var words := HELD % BattleLive.live(g).name
 	assert_string_starts_with(words, "Finish the Battle ")
@@ -265,8 +299,8 @@ func test_everything_else_waits_for_the_battle() -> void:
 	assert_false(g.dev_money(SAV, 100))
 	assert_false(g.dev_goods(SAV, 0, 100))
 	assert_false(g.dev_people(s["home"], 100))
-	assert_false(g.dev_barracks(s["home"]))
-	assert_eq(g.dev_muster([1] as Array[int]), [] as Array[int])
+	assert_false(g.dev_barracks(s["bare"]), "P: a barracks built under a live battle")
+	assert_eq(g.dev_muster(s["queued"]), [] as Array[int], "P: a muster under a live battle")
 	assert_eq([g.digest(), g.action_log.size(), g.events.size()], [digest, logged, events], "nothing changed")
 	assert_true(bool(g.check("battle_day", _args(s))["ok"]))
 	assert_true(bool(g.check("battle_auto", _args(s))["ok"]))

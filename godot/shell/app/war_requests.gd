@@ -8,6 +8,8 @@
 ## It also gives the map's orders (MapArmies.orders()) the settings, the App's stack for the question of a risky move and the
 ## live walk's skip, and opens the window on the battle an order fought once its live walk has played (moves-build-spec.md
 ## R48, R53). The battle window (battle board build plan 0, BB24) replaced M7's battle dock as every opener's screen.
+## A battle fought round by round (BB9) has its window opened here: whenever one is live and its walk has been shown, the
+## window is put up over the map, and while one is live no other battle is opened.
 class_name WarRequests
 extends RefCounted
 
@@ -56,6 +58,7 @@ func connect_signals(link: Callable) -> void:
 	link.call(Events, &"peace_made", _on_peace_made)
 	link.call(Events, &"game_started", _on_game_started)
 	link.call(Events, &"game_ended", _forget_battle)
+	link.call(_app.get_tree(), &"process_frame", _watch_live)
 	if _req.replay != null:
 		link.call(_req.replay, &"live_finished", _on_live_finished)
 
@@ -210,27 +213,65 @@ func open_last_battle() -> void:
 
 
 ## Opens the battle window on `record`'s line-up (an open window shows it instead) and moves the camera so its hex sits in
-## the free part of the map left of the window. A battle the player did not see says so and shows nothing. The study (a
-## screen that hides the map) closes first.
+## the free part of the map left of the window. A battle the player did not see says so and shows nothing, and while a
+## battle is live no other is opened (the rules' words are said). The study (a screen that hides the map) closes first.
 func open_battle(record: int) -> bool:
 	var game := Session.game
 	if not enabled() or game == null:
 		return false
+	var held := BattleLive.blocked(game)
+	if held != "":
+		_toast(held + ".", &"warn")
+		return false
 	if BattleView.of(game, Session.player_tag(), record).is_empty():
 		_toast(NOT_SEEN, &"warn")
 		return false
+	var open := _window_up()
+	if open == null or not open.show_record(record):
+		return false
+	_glide_beside_window(open.shown_hex())
+	return true
+
+
+## Opens the battle window on the live battle (an open window takes it on) and moves the camera as open_battle does.
+## False with none the player is a side of.
+func open_live() -> bool:
+	if Session.game == null or BattleLive.live(Session.game) == null:
+		return false
+	var open := _window_up()
+	if open == null or not open.show_live():
+		return false
+	_glide_beside_window(open.shown_hex())
+	return true
+
+
+## The battle window, put on the stack when it is not there; the study closes first.
+func _window_up() -> BattleWindow:
 	_req.works.close_study()
 	var open := window()
 	if open == null:
 		open = ScreenIds.make(&"battle_window") as BattleWindow
-		if open == null:
-			return false
-		_window = open
-		_app.stack().push(open)
-	if not open.show_record(record):
-		return false
-	_glide_beside_window(open.shown_hex())
-	return true
+		if open != null:
+			_window = open
+			_app.stack().push(open)
+	return open
+
+
+## Every frame: a live battle always has its window. It opens once the walk that led to the battle has been shown (at once
+## when none plays), over the map or the study; while another screen is up (the menu, a question, a load) it waits.
+func _watch_live() -> void:
+	var game := Session.game
+	if game == null or _scene == null or BattleLive.live(game) == null:
+		return
+	var open := window()
+	if open != null and open.is_live():
+		return
+	if _app.is_starting() or (_req.replay != null and _req.replay.live_active()):
+		return
+	var top := _app.stack().top()
+	if top != null and top != open and top.kind != Screen.Kind.OVERLAY and top.screen_id != &"study":
+		return
+	open_live()
 
 
 ## The battle window on the stack, or null.

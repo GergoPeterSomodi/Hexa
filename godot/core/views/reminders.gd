@@ -456,7 +456,7 @@ static func army_idle(game: Game, tag: StringName) -> Dictionary:
 		return {}
 	var idle: Array[Army] = []
 	for a: Army in Armies.of_country(game, tag):
-		if a.order == Army.ORDER_NONE:
+		if a.order == Army.ORDER_NONE and Battles.of_army(game, a.id) == null:  # an army in a live battle is not idle
 			idle.append(a)
 	if idle.is_empty():
 		return {}

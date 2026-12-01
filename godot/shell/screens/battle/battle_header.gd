@@ -70,7 +70,8 @@ func show_view(view: Dictionary, sides_from: Dictionary, colours: Array[Color], 
 	var line_up := bool(view.get("line_up", false))
 	_round_words.text = "Line-up" if line_up else "Round %d" % int(view["day"])
 	_round.high_contrast = high_contrast
-	_round.set_card(BattleWords.of_round(int(view["day"]), int(view["days"]), line_up))
+	var most := int(view.get("days_max", 0))
+	_round.set_card(BattleWords.of_round(int(view["day"]), int(view["days"]), line_up, most))
 	for at: int in 2:
 		var side: Dictionary = (view["sides"] as Dictionary)[BattleWindowView.ROLES[order[at]]]
 		_dice[at].high_contrast = high_contrast

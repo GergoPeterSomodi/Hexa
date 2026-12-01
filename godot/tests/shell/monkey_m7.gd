@@ -5,9 +5,9 @@
 ## tiles under the keyboard, Close and Esc), the hex menu's war items, the console's war
 ## commands (the right ones and hostile ones: no word, no army, no hex, no such terms), a declaration and a peace through the
 ## country panel (its Confirm answered or kept), the Castle areas switch, the standing orders (the army panel's segment and the
-## console) and End season until a battle is fought. A battle record of two other countries that Savoy did not see is planted
-## once a season (a developer rig: the planted fault of the leak check). Invariants: no visible string names a battle or a war
-## line the player is not told of; the window is on the stack exactly when the App has it, it shows a record the player may read
+## console) and End season until a battle is fought (one fought round by round is MonkeyLive's). A battle record of two
+## other countries that Savoy did not see is planted once a season (a developer rig: the planted fault of the leak check).
+## Invariants: no visible string names a battle or a war line the player is not told of; the window is on the stack exactly when the App has it, it shows a record the player may read
 ## and a round of it, and it never changes the digest; the Castle areas gate follows its setting; no two countries' armies share a
 ## hex at idle; no Confirm stays up through STUCK_STEPS steps; a refused console command leaves the digest and the version.
 ## Split out of the monkey like MonkeyM6.
@@ -749,7 +749,7 @@ func _m7_assert_invariants(app: App, tag: String) -> void:
 	assert_lte(windows, 1, "%s: one battle window on the stack at most" % tag)
 	var window := app.requests().war.window()
 	assert_eq(window != null, windows == 1, "%s: the window is on the stack exactly when the App has it" % tag)
-	if window != null:
+	if window != null and not window.is_live():
 		assert_gt(window.shown_record(), -1, "%s: the window shows a battle" % tag)
 		assert_false(BattleView.of(game, SAV, window.shown_record()).is_empty(), "%s: the window shows a battle the player may read" % tag)
 		assert_between(window.shown_day(), 0, maxi(window.day_count(), 1), "%s: the window shows a round of it" % tag)

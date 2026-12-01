@@ -1,5 +1,6 @@
 ## What the battle window's tiles, signs and numbers say when pointed at: hover cards ({title, subtitle, lines:
 ## [[text, tone]]}, a TileHoverCard's) made from BattleWindowView's model alone. Static; reads no game.
+@warning_ignore_start("integer_division")
 class_name BattleWords
 extends RefCounted
 
@@ -7,6 +8,8 @@ const GOOD := &"good"
 const BAD := &"bad"
 const WARN := &"warn"
 const PLAIN := &"plain"
+## The percent sign after a number, joined by a space that does not break.
+const SHARE_SIGN := "\u00a0%"
 
 
 ## A card: a title, a subtitle and lines of words, each a string or [text, tone].
@@ -112,7 +115,13 @@ static func of_die(side: Dictionary) -> Dictionary:
 	return card("%s: the die" % name_of(side), [words])
 
 
-static func of_round(day: int, days: int, line_up: bool) -> Dictionary:
+## The round shown. `live_max` is the most rounds a battle fought now may last (0 for a kept battle, which is over).
+static func of_round(day: int, days: int, line_up: bool, live_max: int = 0) -> Dictionary:
+	if live_max > 0:
+		var most := "A battle lasts at most %s." % Words.plural(live_max, "round", "rounds")
+		if line_up:
+			return card("The line-up", ["Both armies before round 1. %s" % most])
+		return card("Round %d" % day, ["One round is one day of the fight. %s" % most])
 	if line_up:
 		return card("The line-up", ["Both armies before round 1. The battle took %s." % Words.plural(days, "round", "rounds")])
 	return card("Round %d of %d" % [day, days], ["One round is one day of the fight."])
@@ -151,7 +160,17 @@ static func of_row(row: StringName) -> Dictionary:
 	return card("Reserve", ["Companies beyond the two rows wait here until a lane empties. Those who ran are greyed."])
 
 
-static func of_button(id: StringName, next: int) -> Dictionary:
+## A button's card. `live` for a battle fought now: its footer decides the battle instead of showing it.
+static func of_button(id: StringName, next: int, live: bool = false) -> Dictionary:
+	if live:
+		match id:
+			&"fight":
+				return card("Fight round %d" % next, ["Fights the next round of the battle. Enter does the same."])
+			&"auto":
+				return card("Auto", ["Fights every round left at once. It never pulls your army out.",
+					"%s does the same." % _keys(&"battle_auto")])
+			&"close":
+				return card("Close", ["Asks whether to fight the rest automatically. Esc does the same."])
 	match id:
 		&"fight":
 			return card("Fight round %d" % next, ["Shows the next round of the battle. Enter does the same."])
@@ -166,6 +185,35 @@ static func of_button(id: StringName, next: int) -> Dictionary:
 		&"result":
 			return card("Show the result", ["Brings the result card back."])
 	return {}
+
+
+## Withdraw's card in a battle fought now (spec R29): the rules' refusal when there is one, what a withdrawal does and
+## costs and what a flight costs, every number from the war's own (`prices`, BattleWindowView.of_live's).
+static func of_withdraw(prices: Dictionary, refusal: String) -> Dictionary:
+	var lines: Array = []
+	if refusal != "":
+		lines.append([refusal, BAD])
+	var from := int(prices["withdraw_day"])
+	var earliest := " (round %d at the earliest)" % from if from > 1 else ""
+	lines.append("The next round is fought%s, then your army falls back to your own land." % earliest)
+	lines.append(["Price: %s of your men are lost (%s as the attacker) and morale falls to %s." % [
+		_share(int(prices["withdraw"])), _share(int(prices["withdraw_attacker"])),
+		_share(int(prices["withdraw_morale"]))], WARN])
+	var flight := "Under %s front morale an army flees instead: %s of its men and its guns are lost, morale falls to %s."
+	lines.append(flight % [_share(int(prices["flee_morale"])), _share(int(prices["flee"])),
+		_share(int(prices["flee_left"]))])
+	lines.append("%s does the same." % _keys(&"battle_withdraw"))
+	return card("Withdraw", lines)
+
+
+## "10 %", "2.5 %": a permille as a share, its sign never wrapped away from it.
+static func _share(permille: int) -> String:
+	var number := str(permille / 10) if permille % 10 == 0 else "%.1f" % (permille / 10.0)
+	return number + SHARE_SIGN
+
+
+static func _keys(action: StringName) -> String:
+	return "+".join(Bindings.key_caps_for(action))
 
 
 ## A column of the result card: a side's losses in full.

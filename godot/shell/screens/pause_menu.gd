@@ -199,10 +199,8 @@ func _refresh_state() -> void:
 	var can_save := Session.has_method(&"save_game")
 	_save_btn.visible = can_save
 	_load_btn.visible = can_save
-	if can_save and _season_running():
-		_save_btn.set_verdict({"ok": false, "reason": "Wait for the season to end"})
-	else:
-		_save_btn.set_verdict({"ok": true})
+	var held := _save_held() if can_save else ""
+	_save_btn.set_verdict({"ok": held == "", "reason": held})
 
 
 ## True while the season runs (SeasonFlow RUNNING, D48). The App or the context exposes it as `season_running`
@@ -213,6 +211,13 @@ func _season_running() -> bool:
 	if Session.has_method(&"is_season_running"):
 		return bool(Session.call(&"is_season_running"))
 	return false
+
+
+## Why Save waits ("" when it does not): the season runs, or a battle is being fought (the rules' words).
+func _save_held() -> String:
+	if _season_running():
+		return "Wait for the season to end"
+	return BattleLive.blocked(Session.game)
 
 
 func _has_unsaved_actions() -> bool:
@@ -270,7 +275,7 @@ func _on_resume_pressed() -> void:
 
 
 func _on_save_pressed() -> void:
-	if _season_running():
+	if _save_held() != "":
 		return
 	_push_save_load(&"save")
 

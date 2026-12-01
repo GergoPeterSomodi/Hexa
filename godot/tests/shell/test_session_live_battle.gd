@@ -1,6 +1,6 @@
-## The shell's door and the live battle (docs/architecture/battle-board-build-plan.md BB4): Session leaves hosting off, so
-## its game fights a march's battle at once; with a host it drains battle_live and battle_day as Events signals, and a save
-## is refused in the battle's words until it ends. Headless; the saves go to a temporary folder.
+## The shell's door and the live battle (docs/architecture/battle-board-build-plan.md BB4, BB9): every game Session starts,
+## new or loaded, hosts battles; it drains battle_live and battle_day as Events signals, and a save is refused in the
+## battle's words until the battle ends. Headless; the saves go to a temporary folder.
 extends GutTest
 
 var _heard: Array = []
@@ -36,10 +36,14 @@ func _on_day(hex: Vector2i, day: int) -> void:
 	_heard.append(["day", hex, day])
 
 
-## P: a game of Session's that hosts battles before the window can show one.
-func test_a_session_game_hosts_no_battle_by_itself() -> void:
+## P: a new game, or a loaded one, that fights the player's battle at once (hosting not set, or taken from the save).
+func test_every_game_session_starts_hosts_battles() -> void:
 	assert_eq(Session.new_scenario("north_italy_1480", 5, &"GEN"), "")
-	assert_false(Session.game.hosts_battles)
+	assert_true(Session.game.hosts_battles, "a new game")
+	assert_eq(Session.save_game("1"), "")
+	Session.end_game()
+	assert_eq(Session.load_game("1"), "")
+	assert_true(Session.game.hosts_battles, "a loaded one")
 
 
 ## P: a signal not emitted; a save written during a live battle; the actions refused to the player's own tag.
@@ -48,7 +52,6 @@ func test_the_rounds_are_heard_and_the_save_waits() -> void:
 	var g := s["game"] as Game
 	BoardFixture.slow(g)
 	Session.start_game(g)
-	g.hosts_battles = true
 	var verdict := Session.act("march", {"army": (s["attacker"] as Army).id, "goal": s["hex"]})
 	assert_true(bool(verdict["ok"]), str(verdict.get("reason", "")))
 	assert_eq(_heard, [["live", s["hex"]]])
@@ -58,6 +61,11 @@ func test_the_rounds_are_heard_and_the_save_waits() -> void:
 	assert_eq(Session.end_season_check(), {"ok": false, "reason": words})
 	assert_eq(Session.begin_season(), {"ok": false, "reason": words})
 	assert_false(Session.dev_money(&"SAV", 10))
+	var h := s["home"] as Vector2i
+	var ctx := ShellContext.new(Settings.new(), null)
+	for line: String in ["money 10 SAV", "goods iron 1 SAV", "people %d %d 100" % [h.x, h.y], "barracks %d %d" % [h.x, h.y],
+			"muster", "give %d %d SAV" % [h.x, h.y], "end", "march %d %d %d" % [(s["attacker"] as Army).id, h.x, h.y]]:
+		assert_eq(DevCommands.run(line, ctx), "Refused: %s" % words, "P: the console's words for '%s'" % line)
 	assert_true(bool(Session.act("battle_day", {"hex": s["hex"]})["ok"]), "the tag is the player's")
 	assert_eq(_heard, [["live", s["hex"]], ["day", s["hex"], 1]])
 	assert_true(bool(Session.act("battle_auto", {"hex": s["hex"]})["ok"]))

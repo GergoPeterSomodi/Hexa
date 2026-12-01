@@ -77,11 +77,13 @@ static func _storm_here(game: Game, army: Army, out: Dictionary) -> Dictionary:
 	return _ended(game, army, out, army.hex)
 
 
-## The battle a walk of `army` opened: left open to be fought round by round where BattleLive hosts it (out.live; the sight
-## refreshed as after a plain walk), else fought at once (out.battle).
+## The battle a walk of `army` opened: left open to be fought round by round where BattleLive hosts it (out.live; the army's
+## season is over from the opening, a storm's too; the sight refreshed as after a plain walk), else fought at once
+## (out.battle).
 static func _open_or_fight(game: Game, army: Army, battle: Battle, out: Dictionary) -> void:
 	if BattleLive.hosts(game, army.tag) and BattleLive.open(game, battle):
 		out["live"] = true
+		Armies.set_points(game, army, 0)
 		Sight.refresh(game)
 	else:
 		out["battle"] = Battles.fight_now(game, battle)

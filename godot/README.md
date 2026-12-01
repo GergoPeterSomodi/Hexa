@@ -70,12 +70,24 @@ at war it shows the score and three peace buttons, **Take what you hold**, **Whi
 declared on you shows a **War!** alert at once on the map, or after the moves and before the report in a season. Armies enter
 enemy land and fight: a right click on an enemy army or a fortress orders an attack or a siege, and the odds card (in place of the
 move card) names the odds and the way: Favourable, Even or Poor. **Ctrl+right click** (or **Shift+O** at the cursor) storms a
-fortress with the selected army. The army panel's **If attacked** segment sets Hold or Withdraw. A battle fought last season has a
-badge on the map; a click, a report or log line, a notification's Go, the Military page's Battles table, the army panel's last
-battle, a tile window's battle row, the hex menu or **B** (the last battle you fought) opens the **battle window** over the map
-on the line-up: **Fight round** (Enter or Space) shows one round, with each company's losses, the dice, up to three signs of what
-helped; **Auto** shows the end at once; point at anything for its details; `Esc` or
-the close button closes it. A siege shows a dial on its fortress.
+fortress with the selected army. The army panel's **If attacked** segment sets Hold or Withdraw. A siege shows a dial on its
+fortress.
+
+**Your own attacks are fought round by round.** When your army marches into an enemy army, or storms walls, it walks there
+and the **battle window** opens over the map with nothing decided yet. Each click on **Fight round** (Enter or Space) fights
+one round and shows it: each company's losses, the dice, up to three signs of what helped. From the second round
+**Withdraw** (Shift+W) is open when your army has a hex of your own land to fall back to: the round is fought, then the army
+leaves, at the price its hover names; when it is greyed it says why. **Auto** (Shift+A) fights the rest at once and never
+pulls your army out. The result card names how it ended, and **Close** takes you back to the map, where a beaten or
+withdrawn army walks away. Until the battle is decided nothing else can be done: `Esc` and the close button ask "Fight the
+rest automatically?", and End turn, orders and Save wait. `M` opens the menu over the battle, to load or to leave (`F9`
+loads the quicksave); a battle left this way is gone with its game. The battles the computer starts at End turn are still
+fought at once.
+
+**Battles already fought.** A battle of last season has a badge on the map; a click, a report or log line, a notification's
+Go, the Military page's Battles table, the army panel's last battle, a tile window's battle row, the hex menu or **B** (the
+last battle you fought) opens the same window on the line-up: **Fight round** shows the next round, **Auto** the end, and
+`Esc` or the close button closes it. In both, point at anything for its details.
 
 **Big armies and the odds card.** A hex holds up to **12 companies** of a country, and a big battle is fought on a front of
 **5 or 7 lanes** instead of 3. Storming walls, and fighting on marsh, snow or mountains, keeps the front at 3 lanes. There,
@@ -96,8 +108,8 @@ battles, sieges, occupied hexes, phase times, area hexes). The war UI answers on
 as far as its move points of the season reach (the slowest company's: knights 16, pikemen and crossbowmen 12, bombards 8), and
 the move is final. An army may be ordered again until its points are spent (the mark on its token and the panel show them). A
 longer route stays as a standing march, one leg at the end of each later season. A walk stops when an unseen enemy army comes
-into sight (points kept, `R` goes on) and beside an enemy (the season is over); unmapped land takes a whole season a step. An
-attack is fought at once (automatically until the battle board) and the dock opens after the walk. A move that opens a battle,
+into sight (points kept, `R` goes on) and beside an enemy (the season is over); unmapped land takes a whole season a step. Your
+attack opens the battle window after the walk and is fought there, round by round (above). A move that opens a battle,
 enters enemy land or ends out of supply asks once (`game/confirm_moves`, "Confirm risky moves"). Paths: **Shift+right click** or
 `V` orders at once (a march; each further click adds a point to its end; on the last point it removes it, the only one halts;
 at most 6 points before the goal), a plain right click replaces the path, and holding `Shift` previews the longer path. In the

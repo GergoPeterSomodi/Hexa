@@ -7,7 +7,7 @@
 ## record with a tag other than the player's) or the season's mark, so no player act is accepted in it. Split out of the monkey
 ## like MonkeyM7.
 class_name MonkeyM8
-extends MonkeyM7
+extends MonkeyLive
 
 ## The M8 counters a seed must raise above 0 (so its invariants cannot pass empty).
 const M8_REQUIRED: Array[String] = [
