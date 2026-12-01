@@ -427,6 +427,7 @@ func test_a_stop_plays_its_replay_before_the_question() -> void:
 	assert_eq([g.battle_records.size(), Session.in_season()], [0, true], "the season is stopped, nothing is decided")
 	_flow.replay_done()
 	assert_eq([_flow.state(), _flow.stop_replaying()], [SeasonFlow.State.BATTLE, false])
+	_now += SeasonFlow.GUARD_MS + 1
 	await _frames(2)
 	assert_eq([_asked.size(), _flow.question_pending()], [1, true], "then the question")
 	assert_eq(states, [SeasonFlow.State.RUNNING, SeasonFlow.State.BATTLE, SeasonFlow.State.REPLAY, SeasonFlow.State.BATTLE])
@@ -437,6 +438,7 @@ func test_the_next_stop_replays_again_and_asks_nothing() -> void:
 	var g := _battles(2)
 	await _end()
 	_flow.replay_done()
+	_now += SeasonFlow.GUARD_MS + 1
 	await _frames(2)
 	_window_up = true
 	_asked[0].button_for(AutoBattlesAsk.NO).pressed.emit()
@@ -448,6 +450,7 @@ func test_the_next_stop_replays_again_and_asks_nothing() -> void:
 	assert_eq([_flow.state(), _flow.stop_replaying(), speeds.size()], [SeasonFlow.State.REPLAY, true, 2], "the second stop's replay")
 	assert_true(_flow.window_held())
 	_flow.replay_done()
+	_now += SeasonFlow.GUARD_MS + 1
 	await _frames(3)
 	assert_eq([_flow.state(), _asked.size(), g.battle_records.size()], [SeasonFlow.State.BATTLE, 1, 1], "P: a second question")
 	assert_false(_flow.window_held(), "the window may open")
@@ -514,13 +517,16 @@ func test_a_skipped_replay_holds_the_question_for_a_moment() -> void:
 	assert_false(_flow.window_held(), "the window is not held after the question")
 
 
-func test_a_replay_that_ends_by_itself_holds_nothing() -> void:
+func test_a_replay_that_ends_by_itself_also_holds_the_question_for_a_moment() -> void:
 	_fake_stop_replay()
 	_battles(1)
 	await _end()
 	_flow.replay_done()
-	await _frames(2)
-	assert_eq(_asked.size(), 1, "P: a guard after a replay nobody skipped")
+	await _frames(3)
+	assert_eq([_asked.size(), _flow.window_held()], [0, true], "P: a late key press answers the question")
+	_now += SeasonFlow.GUARD_MS + 1
+	await _frames(3)
+	assert_eq(_asked.size(), 1)
 
 
 func test_abort_and_reset_end_the_replay_of_a_stop_clean() -> void:

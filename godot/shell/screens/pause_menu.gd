@@ -213,10 +213,15 @@ func _season_running() -> bool:
 	return false
 
 
+## The words that refuse a save while the season runs: the replay before a waited battle says the moves are playing.
+static func season_words() -> String:
+	return "The moves are still playing" if Session.battle_wait() else "Wait for the season to end"
+
+
 ## Why Save waits ("" when it does not): the season runs, or a battle is being fought (the rules' words).
 func _save_held() -> String:
 	if _season_running():
-		return "Wait for the season to end"
+		return season_words()
 	return BattleLive.blocked(Session.game)
 
 

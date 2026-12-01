@@ -56,10 +56,18 @@ static func walker(game: Game, viewer: StringName, army_id: int) -> Dictionary:
 
 ## The seen foreign tokens that hold an army of `walkers` (its keys are army ids): "x,y,tag" -> {walking (the ids of those,
 ## to match walkers only, never shown to the player), rest (the token of the armies that stay, {} for none)}.
+## Cached by the game's version, its sight and the walkers (every frame of a replay asks).
 static func foreign_walking(game: Game, viewer: StringName, walkers: Dictionary) -> Dictionary:
-	var out := {}
 	if game == null or viewer == &"" or walkers.is_empty() or not game.has_countries():
-		return out
+		return {}
+	var ids: Array = walkers.keys()
+	ids.sort()
+	var key: Array = [&"foreign_walking", game.version, game.sight.revision(), viewer, ids]
+	return game.view_cache.get_or_make(key, func() -> Dictionary: return _foreign_walking(game, viewer, walkers)) as Dictionary
+
+
+static func _foreign_walking(game: Game, viewer: StringName, walkers: Dictionary) -> Dictionary:
+	var out := {}
 	var stay := {}
 	for army: Army in game.armies:
 		if army.tag == viewer or not visible(game, viewer, army):

@@ -266,6 +266,7 @@ func replay_done() -> void:
 		return
 	if _stop_replay:
 		_stop_replay = false
+		_held_until = _now() + GUARD_MS  # a key pressed to skip it a frame late must answer nothing
 		_set_state(State.BATTLE)
 		_wait_tick()
 		return

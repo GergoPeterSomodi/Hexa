@@ -108,7 +108,8 @@ the plan's section 0 does not say otherwise.
   load and quit work during it (`abort` and `reset` drop it); the End season plate stays on to skip it. The season's
   replay after the last stop shows what is left, from the view of the `End season` press. A foreign army that walks is
   drawn as its own walker and its token on its hex waits for it (`ArmyView.foreign_walking`, `walker`). Display only: the
-  core, its digests and the action log are unchanged.
+  core, its digests and the action log are unchanged. A walker may start drawn on the unseen hex of its first
+  step (it is shown when the step's end is seen; existing behaviour, not changed).
 
 **What it is, in one paragraph.** A battle the player is a side of is no longer fought out of sight: it is shown on a
 **board**, one **round** (a day of the fight) at a time. **Version 1 is watch only.** The line-up, the refills, the stances

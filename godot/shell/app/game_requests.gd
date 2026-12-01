@@ -690,7 +690,7 @@ func _save_refusal() -> String:
 	if Session.game == null:
 		return "there is no game"
 	if _season_busy():
-		return SEASON_RUNNING
+		return PauseMenu.season_words()
 	return BattleLive.blocked(Session.game)
 
 

@@ -454,11 +454,17 @@ func test_the_menu_and_help_work_over_the_replay_and_it_goes_on() -> void:
 	if not await _stop_replay():
 		return
 	await _frames(10)
-	var before := _replay().poses().duplicate(true)
 	await _press(&"app_menu")
 	assert_eq(_top_id(), &"pause_menu", "the menu opens over the replay")
 	var pause := _top() as PauseMenu
 	assert_true(pause.save_button().disabled, "Save waits")
+	assert_eq(pause.save_button().reason_text(), "The moves are still playing", "P: the season's words for a replay")
+	await _key(KEY_ESCAPE)
+	await _key(KEY_F5)
+	assert_true(AppFlowHelpers.has_toast(_app, "Could not save: The moves are still playing."), str(AppFlowHelpers.toasts(_app)))
+	await _press(&"app_menu")
+	pause = _top() as PauseMenu
+	var before := _replay().poses().duplicate(true)
 	await _frames(30)
 	assert_eq(_replay().poses(), before, "P: the replay runs under the menu")
 	await _key(KEY_ESCAPE)

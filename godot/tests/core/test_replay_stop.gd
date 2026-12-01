@@ -273,6 +273,19 @@ func test_a_foreign_token_is_drawn_without_the_armies_that_walk() -> void:
 	assert_eq(ArmyView.foreign_walking(null, SAV, {mlo.id: true}), {})
 
 
+## P: a table made again every frame of a replay; a cache that outlives a change of the walkers or of the game.
+func test_the_foreign_walking_table_is_cached_and_follows_its_key() -> void:
+	var made := SeasonWaitFixture.attacked(2)
+	var g := made["game"] as Game
+	var mlo := Armies.at(g, (made["site"] as Dictionary)["stand"])[0]
+	var one := ArmyView.foreign_walking(g, SAV, {mlo.id: true})
+	assert_true(ArmyView.foreign_walking(g, SAV, {mlo.id: true}) == one, "the same table")
+	assert_true(is_same(ArmyView.foreign_walking(g, SAV, {mlo.id: true}), one), "P: made again for the same walkers")
+	assert_false(is_same(ArmyView.foreign_walking(g, SAV, {mlo.id: true, 99: true}), one), "other walkers, another table")
+	g.version += 1
+	assert_false(is_same(ArmyView.foreign_walking(g, SAV, {mlo.id: true}), one), "P: a table kept past a new version")
+
+
 ## A walker of a seen foreign army has its figure and men; one out of sight, or gone, has none.
 func test_a_foreign_walker_is_its_own_token_when_seen() -> void:
 	var made := SeasonWaitFixture.attacked(2)
