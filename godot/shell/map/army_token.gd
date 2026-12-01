@@ -51,7 +51,7 @@ const ROUNDEL_SLOTS: Array[Vector2] = [Vector2(-29.0, -38.0), Vector2(-31.0, -50
 const ROUNDEL_R := 6.6
 const ROUNDEL_INK := 2.4
 ## The stack mark ("x 12"): an ink frame right of the badge. A hex holds up to 12 companies, so 12 armies at most.
-const STACK_FRAME := Rect2(24.0, -21.0, 24.0, 12.0)
+const STACK_FRAME := Rect2(22.0, -17.0, 24.0, 12.0)
 const STACK_FONT_SIZE := 11
 ## The far token: the disc, its flag, the sign inside it.
 const FAR_CENTRE := Vector2(0.0, -36.0)
@@ -73,6 +73,7 @@ const STATE_ICONS: Dictionary[StringName, StringName] = {
 
 ## The Kit icons of the window's theme, else the project's, else the Studiolo theme from disk (the first that has the icon).
 static var _studiolo: Theme = null
+static var _stack_style: StyleBoxFlat = null
 
 ## The army ids on the token (empty for a foreign token) and its hex and country: set by show_token.
 var armies := PackedInt32Array()
@@ -317,7 +318,18 @@ func _draw_top(canvas: Node2D) -> void:
 		canvas.draw_circle(ROUNDEL_SLOTS[i], ROUNDEL_R + ROUNDEL_INK * 0.5, Tokens.INK)
 		canvas.draw_circle(ROUNDEL_SLOTS[i], ROUNDEL_R - ROUNDEL_INK * 0.5, Tokens.VELLUM)
 	if stack_count() > 1:
-		canvas.draw_rect(STACK_FRAME, Tokens.INK)
+		canvas.draw_style_box(_stack_box(), STACK_FRAME)
+
+
+## The stack mark's frame: a small ink pill with a thin brass edge (made once).
+static func _stack_box() -> StyleBoxFlat:
+	if _stack_style == null:
+		_stack_style = StyleBoxFlat.new()
+		_stack_style.bg_color = Tokens.INK
+		_stack_style.set_corner_radius_all(4)
+		_stack_style.set_border_width_all(1)
+		_stack_style.border_color = Tokens.BRASS_LO
+	return _stack_style
 
 
 static func _ellipse(centre: Vector2, radii: Vector2) -> PackedVector2Array:
