@@ -10,6 +10,9 @@ const PAIRS: Array[Array] = [[&"SAV", &"MLO"], [&"GEN", &"MLO"], [&"MLO", &"VEN"
 const SIDES: Array[StringName] = [&"SAV", &"GEN", &"MLO", &"VEN", &"MAN"]
 const ARMIES_EACH := 7
 const RETREAT_HEXES := 40
+## A company limit below the committed one: the armies made here then often leave a hex with no room for a retreating side, so
+## the retreat's room rule is exercised.
+const ROOM := 8
 
 var _g: Game
 var _luck: Rng
@@ -28,6 +31,7 @@ func after_each() -> void:
 ## war given a march toward an enemy.
 func _game() -> Game:
 	var g := ArmyFixture.game()
+	g.defs.stack_limit = ROOM
 	g.turn = 3
 	for pair: Array in PAIRS:
 		WarFixture.at_war(g, pair[0], pair[1])

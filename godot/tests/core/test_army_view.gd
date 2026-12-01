@@ -165,6 +165,23 @@ func test_hex_text_names_own_and_seen_foreign_armies() -> void:
 	assert_eq(ArmyView.hex_text(_g, ArmyFixture.TAG, _unseen_land()), "", "nothing on an empty unseen hex")
 
 
+## Two own armies are named one by one; from the third on they are one figure, so the card stays on the screen.
+func test_three_or_more_own_armies_are_one_summed_figure() -> void:
+	var hex := _gen_hex()
+	var first := ArmyFixture.army(_g, ArmyFixture.TAG, hex, 0, 1)
+	var second := ArmyFixture.army(_g, ArmyFixture.TAG, hex, 0, 2)
+	assert_eq(ArmyView.hex_text(_g, ArmyFixture.TAG, hex),
+		"%s: 500 men, holding; %s: 1,000 men, holding" % [first.name, second.name], "P: two summed")
+	var men := first.men() + second.men() + ArmyFixture.army(_g, ArmyFixture.TAG, hex, 0, 1).men()
+	assert_eq(ArmyView.hex_text(_g, ArmyFixture.TAG, hex), "3 armies: %s" % Words.men(men), "P: three listed")
+	for _i: int in 9:
+		men += ArmyFixture.army(_g, ArmyFixture.TAG, hex, 0, 1).men()
+	assert_eq(ArmyView.hex_text(_g, ArmyFixture.TAG, hex), "12 armies: %s" % Words.men(men))
+	var foe := ArmyFixture.army(_g, SAV, hex, 0, 2)
+	assert_eq(ArmyView.hex_text(_g, ArmyFixture.TAG, hex), "12 armies: %s; %s: %s" % [Words.men(men),
+		Countries.def_of(_g, SAV).name, Words.men(foe.men())], "P: another country's men in the own sum")
+
+
 func test_foreign_armies_of_one_country_are_one_summed_figure() -> void:
 	var hex := _gen_hex()
 	var known := ""

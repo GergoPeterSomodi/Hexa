@@ -12,6 +12,8 @@ const TOKEN_ROUND := 50
 const K_UNIT := 1000
 ## The morale from which a company is Steady (the morale words of morale_word; the other two bands are WarDef's).
 const STEADY_MORALE := 750
+## The hex card names own armies one by one up to one fewer than this; from this many on it sums them (hex_text).
+const LISTED_ARMIES := 3
 
 
 ## One token per (hex, country) the viewer sees, in the order of the first army of each (id order). A token is
@@ -337,11 +339,13 @@ static func needing_orders(game: Game, tag: StringName) -> PackedInt32Array:
 
 
 ## The Armies line of a hex card for the viewer: "Army of Turin: 1,000 men, holding; ..." for the armies the viewer sees
-## there, "Milan: 1,000 men" for a foreign one; "" for none.
+## there, "Milan: 1,000 men" for a foreign one; "" for none. LISTED_ARMIES own armies or more are one figure, "12 armies:
+## 6,000 men", so the card stays on the screen.
 static func hex_text(game: Game, viewer: StringName, hex: Vector2i) -> String:
 	if game == null or game.map == null or not game.has_countries():
 		return ""
 	var parts := PackedStringArray()
+	var own_men := 0
 	var foreign_tags: Array[StringName] = []
 	var foreign_men: Dictionary = {}
 	for a: Army in Armies.at(game, hex):
@@ -349,11 +353,14 @@ static func hex_text(game: Game, viewer: StringName, hex: Vector2i) -> String:
 			continue
 		if a.tag == viewer or viewer == &"":
 			parts.append("%s: %s, %s" % [a.name, Words.men(a.men()), _word(game, a)])
+			own_men += a.men()
 		else:
 			# Another country's armies on one hex are one figure, as their token is: summed.
 			if not foreign_tags.has(a.tag):
 				foreign_tags.append(a.tag)
 			foreign_men[a.tag] = int(foreign_men.get(a.tag, 0)) + a.men()
+	if parts.size() >= LISTED_ARMIES:
+		parts = PackedStringArray(["%s: %s" % [Words.plural(parts.size(), "army", "armies"), Words.men(own_men)]])
 	for tag: StringName in foreign_tags:
 		parts.append("%s: %s" % [_country_name(game, tag), Words.men(int(foreign_men[tag]))])
 	return "; ".join(parts)

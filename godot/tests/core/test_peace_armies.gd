@@ -6,7 +6,8 @@ extends GutTest
 const MLO := MovesFixture.MILAN
 const SAV := MovesFixture.SAVOY
 const VEN := &"VEN"
-const COMPANIES := 5
+## Two armies of this size do not fit one hex (more than half the company limit), so the room check of the move home counts.
+const COMPANIES := 7
 
 var _g: Game
 
@@ -14,6 +15,7 @@ var _g: Game
 func before_each() -> void:
 	Movement.clear_test_hostility()
 	_g = ArmyFixture.game()
+	assert_gt(2 * COMPANIES, _g.defs.stack_limit, "precondition: two armies do not fit one hex")
 	WarFixture.at_war(_g, VEN, MLO)
 	WarFixture.at_war(_g, SAV, MLO)
 

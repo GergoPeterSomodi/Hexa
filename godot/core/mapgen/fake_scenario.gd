@@ -78,8 +78,8 @@ static func economy_into(defs: GameDefs) -> void:
 	defs.weather_permille = committed.weather_permille
 	defs.expensive_permille = committed.expensive_permille
 	defs.expensive_seasons = committed.expensive_seasons
-	# M6 (spec 4.2, 4.3, 5.1): the four kinds and the eight grounds; the step, supply and sight numbers keep GameDefs' own
-	# defaults, which are the committed ones.
+	# M6 (spec 4.2, 4.3, 5.1): the four kinds and the eight grounds; the step, supply, army and sight numbers (the company
+	# limit too) keep GameDefs' own defaults, which are the committed ones (test_fake_scenario.gd holds them equal).
 	var units: Array[UnitDef] = []
 	for u: UnitDef in committed.units:
 		units.append(ResourceLoader.load(

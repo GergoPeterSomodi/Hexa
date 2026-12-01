@@ -103,7 +103,8 @@ extends Resource
 @export var forage_percent: PackedInt32Array = PackedInt32Array([100, 100, 100, 0, 50, 100])
 @export var forage_loss_permille := 20
 @export var starve_permille: PackedInt32Array = PackedInt32Array([100, 100, 100, 200, 150, 100])
-@export var stack_limit := 8
+## Companies of one country a hex holds (battle-board-build-spec.md 1.6).
+@export var stack_limit := 12
 ## Companies a settlement with a barracks may hold queued (docs/design/recruitment-queue.md 5.2, decision 15).
 @export var recruit_queue_size := 5
 @export var march_seasons_max := 12

@@ -351,9 +351,17 @@ What it settles:
 #### 1.6a Measured on BB20 and signed (2026-11-30, systems designer)
 
 `GameDefs.stack_limit` 12 and `WarDef.width_max` 7 are in. **Before** is 8 a side on 3 lanes, **after** is 12 a side with W2's
-front; the code and every other number are the same, one machine, one scratch tool (it plays `SoakGame`'s games; its digests
-equal `tools/soak.gd`'s on the committed data). The `ai` soak is 100 games of 80 seasons on north Italy. The `europe` soak is
-the full suite's 4 games of 40 seasons, both settings run side by side, so its times compare with each other only.
+front; the code and every other number are the same, one machine. The table below comes from **one scratch tool that is not
+committed** (it played `SoakGame`'s games; on the committed data its `ai` digests equalled `tools/soak.gd`'s). The `ai` soak
+is 100 games of 80 seasons on north Italy. The `europe` soak is the full suite's 4 games of 40 seasons, both settings run
+side by side, so its times compare with each other only.
+
+**Correction (2026-12-01, review).** When this was measured, `tools/soak.gd` and the speed rigs (but the war rig, which copies
+the limit) played the made-up Europe with a limit of **8** on the wide front: `FakeScenario` keeps `GameDefs`' default, which
+was still 8. So the `europe` "after"
+column is not what the committed tool then played (it has armies over 8 companies: the scratch tool set the limit itself),
+and the equal digests hold for `ai` only. The default is 12 now, and `test_fake_scenario.gd` holds the made-up Europe's
+plain numbers equal to the committed ones. Which numbers can be measured again is listed at the end of this section.
 
 | Measure | `ai` before | `ai` after | `europe` before | `europe` after |
 |---|---|---|---|---|
@@ -415,6 +423,12 @@ What the wider front changes beyond the numbers of the line:
 - **Narrow ground and assaults stay at 3 lanes or fewer.** On 3 lanes of open ground 9, 10, 11 and 12 pikemen against 12 all
   win 49 to 50 %: companies past about the eighth add little there.
 - **Broken flanks drain the centre more** (W4): 100 a day each, so up to 100 on 3 lanes, 200 on 5 and 300 on 7.
+- **On a front held at 3 lanes** (walls and storming, marsh, snow, mountains and other narrow ground), companies beyond
+  what can fight raise the odds word but not the outcome. Pikemen storming 2 companies and a level 1 garrison: 8 attackers
+  read Favourable and 12 read Overwhelming, and both win 81 % (1,000 seeds; the review measured 83 % for 12 on 300 seeds).
+  On marsh against 2, 6 to 12 attackers read Favourable to Overwhelming and all win 75 %.
+- **"Poor" in hills and woods now wins more often than its word:** about 60 % (hills 54 % on 3 lanes to 60 %, woods 51 % to
+  58 %; the mean of the Poor pairs with 7 to 12 companies on a side, 400 seeds).
 
 **Odds words:** the card does not read the width and is not changed. On open ground, of the 108 pairs with 7 to 12 companies
 on a side, 25 would be outside their word's band on 3 lanes and 11 are as fought (400 seeds): 8 read Overwhelming against 3 or
@@ -422,10 +436,34 @@ on a side, 25 would be outside their word's band on 3 lanes and 11 are as fought
 (pending since M7): on their wider cells Hopeless now wins less (hills 42 % to 20 % in the mean, woods 38 % to 16 %) and
 Even more (60 % to 75 %, 53 % to 70 %). Marsh, mountains and snow do not change.
 
+The odds words will be fitted again with the length retune (BB15, in its done-when); the card is not changed before then.
+
 **Pins:** `test_combat_bands.gd` and `OddsGrid` fight on the front a battle would get; no old band moved. New: the wide
 bands (8 v 8, 6, 5 and 12 v 12 to 8) and the plains words of the wider cells (Even up to 75 %). Every judged range of the
 `ai` and `passive` soaks passes before and after (the passive seat is attacked in 13 of 20 games before and 16 after); no
 range of `tools/soak_ranges.gd` moved.
+
+**The europe soak with the committed limit** (2026-12-01, `tools/soak.gd --suite=europe`, seeds 1 and 2, 40 seasons each,
+12 a side on the wide front, the two games run side by side, about 21 minutes). Two games are too few for the ranges to be
+judged; they show that the made-up Europe plays with 12 and breaks nothing.
+
+| Seed | Wars declared | Ended by a peace | Battles | Largest country's land, permille | AI turn, mean / worst | Save, bytes | Broken invariants |
+|---|---|---|---|---|---|---|---|
+| 1 | 17 | 15 | 17 | 132 | 22.0 / 28.9 s | 434,704 | 0 |
+| 2 | 14 | 10 | 18 | 132 | 21.3 / 26.6 s | 438,714 | 0 |
+
+**Where the numbers of this section come from, and which can be measured again** (checked 2026-12-01).
+
+| Numbers | Came from | Measured again? |
+|---|---|---|
+| Soak table: wars declared, battles, the largest country's land, the mean AI turn, the save file's size, broken invariants and engine errors; the passive seat's 13 and 16 of 20 | the scratch tool; `tools/soak.gd` records the same (`--suite=passive` for the seat) | the "after" columns: `--suite=ai` or `--suite=europe` (times differ by machine); not run in full again. The "before" columns need `stack_limit` 8 and `width_max` 3 set by hand: there is no switch |
+| Soak table: army-seasons over 8 and at the limit, companies an army, the AI turn at p95, hunger (and its +18 % under the AI limits), mean battle days, battles with a side over 8 and on 5 or 7 lanes, the attacker's wins and men lost, the war part of the save, save time; north Italy's times | the scratch tool only | **cannot be reproduced** from the repository |
+| Soak table: peaces and peaces with land taken | the scratch tool only | the report's nearest fields are `ended_by_peace` and each country's `won`; not checked to be the same counts |
+| One fight: 8 against 8 on 5 lanes, 12 against 12 on 7 | `tools/perf_core.gd` (`fight_ms`, `fight_wide_ms`) | can be, times differ by machine; not run again. The 3-lane time and the record sizes **cannot be reproduced** |
+| Pikemen's win shares on the front as fought (12 against 3 to 12, 3 to 12 against 12, woods) | a scratch probe; `tools/probes/probe_odds.gd --seeds=1000 --sizes=12` prints the same pairs | yes: the same within 1 point (the probe cuts a share to a whole number). The 3-lane rows with `width_max` 3 set: the same within 1 point |
+| The odds words' 25 and 11 of 108 pairs, and hills' and woods' means by word | the card against `OddsGrid.cell` | yes, with a short script that is not committed: 25 and 11 again; the means within 2 points |
+| Days of battle, the table of 3 to 12 a side held to 3, 5 and 7 lanes, every mixed-army row | the scratch probe only | **cannot be reproduced** |
+| The storm and marsh win shares of the first bullets on held fronts | a script that is not committed, over `CombatFixture.assault_input` and `OddsGrid.cell` | by a script only |
 
 ### 1.4 Stale since this reading (noted 2026-11-30; not re-planned)
 

@@ -11,6 +11,8 @@ const _TONE_VARIATIONS: Dictionary[StringName, StringName] = {
 	&"muted": &"Hint",
 	&"plain": &"Label",
 }
+## The widest a row's value grows before it wraps onto more lines, so a long one (two armies of a hex) stays on the screen.
+const MAX_AMOUNT_WIDTH := 440.0
 
 var _title_label: Label = null
 var _subtitle_label: Label = null
@@ -60,10 +62,15 @@ func show_card(card: Dictionary) -> void:
 			sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			_rows.add_child(sep)
 			continue
-		_rows.add_child(_build_row(row_text, tone, amount_text))
+		var built := _build_row(row_text, tone, amount_text)
+		_rows.add_child(built)
+		_wrap_amount(built)
 
 	accessibility_name = title_text
 	visible = true
+	# The card is not in a container and only grows by itself: it takes this card's size, again once the rows are laid out.
+	reset_size()
+	reset_size.call_deferred()
 
 
 ## Clears all rows and hides the hover card.
@@ -85,6 +92,20 @@ func _ensure_refs() -> void:
 	_rule = get_node("VBox/Rule") as HSeparator
 	_rows = get_node("VBox/Rows") as VBoxContainer
 	_refs_bound = true
+
+
+## A value wider than MAX_AMOUNT_WIDTH takes that width and wraps at the words. Called once the row is in the tree, where
+## its theme's font is known.
+func _wrap_amount(row: HBoxContainer) -> void:
+	var value := row.get_node_or_null(^"Amount") as Label
+	if value == null:
+		return
+	var font := value.get_theme_font(&"font")
+	var wide := font.get_string_size(value.text, HORIZONTAL_ALIGNMENT_LEFT, -1, value.get_theme_font_size(&"font_size")).x
+	if wide <= MAX_AMOUNT_WIDTH:
+		return
+	value.custom_minimum_size.x = MAX_AMOUNT_WIDTH
+	value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 
 func _build_row(row_text: String, tone: StringName, amount_text: String) -> HBoxContainer:

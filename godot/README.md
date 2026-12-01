@@ -75,7 +75,17 @@ badge on the map; a click, a report or log line, a notification's Go, the Milita
 battle, a tile window's battle row, the hex menu or **B** (the last battle you fought) opens the **battle window** over the map
 on the line-up: **Fight round** (Enter or Space) shows one round, with each company's losses, the dice, up to three signs of what
 helped; **Auto** shows the end at once; point at anything for its details; `Esc` or
-the close button closes it. A siege shows a dial on its fortress. With an army selected and
+the close button closes it. A siege shows a dial on its fortress.
+
+**Big armies and the odds card.** A hex holds up to **12 companies** of a country, and a big battle is fought on a front of
+**5 or 7 lanes** instead of 3. Storming walls, and fighting on marsh, snow or mountains, keeps the front at 3 lanes. There,
+companies past the number that can fight make the odds word better but not the result: 12 companies storming 2 companies
+and a level 1 garrison read Overwhelming and win about 81 fights in 100, no more often than 8 companies, which read
+Favourable. In big battles in hills and woods, a fight the card calls Poor is now won more often than the word says, about
+60 in 100. The odds card is unchanged for now; its words will be fitted again together with the longer battles. (When
+several of your armies share a hex, the hex card names one or two and sums three or more, as "12 armies: 6,000 men".)
+
+With an army selected and
 a war on, the Layers popover's **Castle areas** switch (also in Options, Map) draws the land each enemy castle holds. The
 developer console takes `declare TAG`, `peace TAG take|white|yield`, `storm ID c r`, `standing ID hold|withdraw` and `wars`
 (with `as TAG` before an action: `as MLO declare SAV` gives the player a war); the sandbox has no war. F3 shows a war line (wars,

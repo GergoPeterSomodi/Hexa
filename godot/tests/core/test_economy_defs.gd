@@ -314,7 +314,7 @@ func test_m6_defaults_match_the_spec() -> void:
 	assert_eq(Array(defs.forage_percent), [100, 100, 100, 0, 50, 100])
 	assert_eq(Array(defs.starve_permille), [100, 100, 100, 200, 150, 100])
 	assert_eq([defs.stack_limit, defs.march_seasons_max, defs.wait_ratio_percent, defs.wait_extra_seasons, defs.land_sight],
-		[8, 12, 200, 2, 1])
+		[12, 12, 200, 2, 1])
 	assert_eq(defs.fog_step_cost, -1)
 
 

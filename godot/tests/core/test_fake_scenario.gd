@@ -29,6 +29,27 @@ func test_sixty_countries_with_defs() -> void:
 	assert_eq(scenario.countries[59], &"FCH")
 
 
+## The made-up Europe (the europe soak and the speed rigs) plays the committed numbers: every plain value of its definitions,
+## copied by economy_into or left at GameDefs' default, equals data/defs/game_defs.tres. The resources are copies of the
+## committed files and are not compared here.
+func test_the_plain_numbers_are_the_committed_ones() -> void:
+	var defs := _built["defs"] as GameDefs
+	var committed := EconomyFixture.committed()
+	var compared := PackedStringArray()
+	for p: Dictionary in defs.get_property_list():
+		var usage := int(p["usage"])
+		if not (usage & PROPERTY_USAGE_SCRIPT_VARIABLE) or not (usage & PROPERTY_USAGE_STORAGE):
+			continue
+		var field := str(p["name"])
+		var value: Variant = committed.get(field)
+		if value is Object or (value is Array and (value as Array).get_typed_builtin() == TYPE_OBJECT):
+			continue
+		compared.append(field)
+		assert_eq(var_to_str(defs.get(field)), var_to_str(value), field)
+	for field: String in ["stack_limit", "supply_reach", "land_sight", "hands_permille", "growth_bp"]:
+		assert_has(Array(compared), field, "the walk reads %s" % field)
+
+
 ## M8 (spec 4.4): country id gives the temperament [builder, cautious, steadfast, aggressive, opportunist][id mod 5]; no start armies.
 func test_tempers_by_id_mod_five_and_no_start_armies() -> void:
 	var scenario := _scenario()
