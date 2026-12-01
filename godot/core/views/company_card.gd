@@ -34,7 +34,7 @@ static func of(game: Game, tag: StringName, hex: Vector2i, kind: int) -> Diction
 		{"head": HEAD_AFTER, "lines": _after_lines(game, tag, hex, ud)},
 	]
 	return {
-		"title": ud.name, "kind": _capital(String(ud.branch)), "sections": sections,
+		"title": ud.name, "figure": ud.figure, "kind": _capital(String(ud.branch)), "sections": sections,
 		"heading": "Raise a company of %s" % ud.many, "subheading": "%s, age %s" % [_capital(String(ud.branch)),
 			AGES[clampi(ud.era - 1, 0, AGES.size() - 1)]],
 		"verdict": _verdict(game, tag, hex, kind, ud),

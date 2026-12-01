@@ -10,7 +10,7 @@ signal withdraw_pressed(id: int)
 const VARIATION := &"PanelTileQueueRow"
 const TIGHT_VARIATION := &"PanelTileQueueTight"
 ## The figure's side and the minus's in logical pixels, and in a short window.
-const ICON_PX := 22.0
+const ICON_PX := 24.0
 const TIGHT_ICON_PX := 20.0
 const BUTTON_SIDE := 24.0
 const TIGHT_BUTTON_SIDE := 22.0
@@ -84,7 +84,12 @@ func _build(row: Dictionary, pressed_keys: Array, gone_keys: Array) -> void:
 	_figure.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_figure.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_figure.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	line.add_child(_figure)
+	var tile := PanelContainer.new()  # the mockup's small wooden tile under the figure (UR4)
+	tile.theme_type_variation = &"PanelTileIconTight"
+	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tile.add_child(_figure)
+	line.add_child(tile)
 	line.add_child(PanelKit.label(name_text, &"TileName"))
 	_state = PanelKit.label("· %s" % state, &"TileHintBad" if bool(row.get("bad", false)) else &"TileHint")
 	_state.size_flags_horizontal = Control.SIZE_EXPAND_FILL

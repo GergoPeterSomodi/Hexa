@@ -2,7 +2,8 @@
 ## recruitment-queue.md section 8, task RQ11). Two forms share one row dictionary, the raise row of TileArmy.of (kind, name,
 ## figure, era_text, men, parts, cost_text, upkeep, can_raise, state, reason, reason_shared, queued, plus, minus, and attack
 ## when a later milestone adds it):
-##   COMPACT  (the Army tab, mockup v4's small card): the figure on a wooden icon tile, the name with its age badge, one small
+##   COMPACT  (the Army tab, mockup v4's small card): option D's figure on a wooden icon tile (no pike or crossbow mark over
+##            it any more: the four figures differ in outline, UR4), the name with its age badge, one small
 ##            line (men and cost; or the refusal's reason in red, unless the row says `reason_shared`: the tab then says it
 ##            once under its head), and the stepper (minus, the companies of the kind queued here, plus). `set_tight` puts it
 ##            all on one line, for a short window.
@@ -23,7 +24,9 @@ signal hovered(kind: int)
 signal unhovered
 
 ## Sizes of the two forms in logical pixels, from the mockups: the compact figure (and in a short window), the tall portrait.
-const COMPACT_ICON_PX := 28
+## UR4: the small figure cells are 32 px, so the compact figure is drawn at its own size (one texel a pixel at scale 1; the
+## mockup's card figure) and the short window's stays 22 (the fit has no room for more).
+const COMPACT_ICON_PX := 32
 const TIGHT_ICON_PX := 22
 const TALL_PORTRAIT := Vector2(42, 46)
 const ROW_VARIATION := &"PanelSlot"
@@ -32,9 +35,6 @@ const TIGHT_VARIATION := &"PanelTileUnitTight"
 ## The compact form's text and number variations (the tile window's look, mockup v4); the tall form keeps the kit's.
 const COMPACT_TEXT := {&"CompanyName": &"TileName", &"CompanyMeta": &"TileHint", &"CompanyCount": &"TileValueMuted",
 	&"CompanyEra": &"TileEra", &"Hint": &"TileHint", &"HintBad": &"TileHintBad"}
-## The compact form's mark over a figure whose silhouette is close to another's at the card's size (L4): pikemen carry a long
-## pike across the tile, crossbowmen a crossbow.
-const FIGURE_MARKS := {&"fig_infantry": TileGlyph.PIKE, &"fig_missile": TileGlyph.CROSSBOW}
 ## The tall form's count when none can be raised (the compact form shows nothing then: its small line says why).
 const NO_COUNT := "-"
 
@@ -42,7 +42,6 @@ var kind: int = -1
 var layout: int = COMPACT
 var _figure: TextureRect = null
 var _tile_box: PanelContainer = null
-var _mark: Control = null
 var _text: BoxContainer = null
 var _stepper: Stepper = null
 var _count: Label = null
@@ -87,8 +86,6 @@ func set_tight(on: bool) -> void:
 	_tile_box.theme_type_variation = &"PanelTileIconTight" if on else &"PanelTileIcon"
 	var side := TIGHT_ICON_PX if on else COMPACT_ICON_PX
 	_figure.custom_minimum_size = Vector2(side, side)
-	if _mark != null:
-		_mark.custom_minimum_size = Vector2(side, side)
 	_text.vertical = not on
 	_text.add_theme_constant_override(&"separation", Tokens.S2 if on else 0)
 	_stepper.set_tight(on)
@@ -119,10 +116,6 @@ func setup(row: Dictionary) -> void:
 		_tile_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_tile_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		_tile_box.add_child(_figure_node())
-		if FIGURE_MARKS.has(_figure_name):
-			_mark = TileGlyph.make(FIGURE_MARKS[_figure_name], float(COMPACT_ICON_PX))
-			_mark.name = &"FigureMark"
-			_tile_box.add_child(_mark)
 		body.add_child(_tile_box)
 	else:
 		body.add_child(_figure_node())

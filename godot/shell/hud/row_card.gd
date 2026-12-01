@@ -1,5 +1,5 @@
 ## The hover card of a tile window row (tile-window spec D12, R25, R26): turns a BuildingCard or CompanyCard dictionary
-## ({title, kind, heading, subheading, sections: [{head, lines: [[label, tone, text]]}], verdict: {ok, text, tone}}) into the
+## ({title, figure, kind, heading, subheading, sections: [{head, lines: [[label, tone, text]]}], verdict: {ok, text, tone}}) into the
 ## lines TileHoverCard shows ({title, subtitle, lines: [[text, tone, amount]]}; a section head has the tone &"head"). Issue 436
 ## round 3 (H5): the title is the card's action ("Upgrade to city") with what stands now as the subtitle, where the card gives
 ## them. Pure: no nodes, no game. The Hud places the card beside the hovered row (place).
@@ -29,7 +29,10 @@ static func hover_of(card: Dictionary) -> Dictionary:
 		lines.append([str(verdict["text"]), StringName(str(verdict.get("tone", "plain")))])
 	var title := str(card.get("heading", card.get("title", "")))
 	var subtitle := str(card.get("subheading", card.get("kind", "")))
-	return {"title": title, "subtitle": subtitle, "lines": lines}
+	var out := {"title": title, "subtitle": subtitle, "lines": lines}
+	if str(card.get("figure", "")) != "":  # a company's card shows its figure beside the title (UR4)
+		out["figure"] = str(card["figure"])
+	return out
 
 
 ## The top-left of a card of `size` beside the hovered row `anchor` (H5): its right edge S2 left of the row, top-aligned with it;
