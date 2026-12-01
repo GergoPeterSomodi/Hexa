@@ -379,7 +379,7 @@ func _on_saved(slot: String, problem: String) -> void:
 	var at := _slot_index(slot)
 	if at >= 0:
 		_index = at
-	_focus_row(_index)
+	_focus_row.call_deferred(_index)  # the question may still be on top: this screen takes the focus when it has left
 
 
 func _on_tab_changed(id: Variant) -> void:
@@ -490,6 +490,7 @@ func _on_delete_chosen(choice: StringName, slot: String) -> void:
 		return
 	Session.delete_save(slot)
 	refresh()
+	_focus_row.call_deferred(_index)
 
 
 func _push(screen: Screen) -> void:
