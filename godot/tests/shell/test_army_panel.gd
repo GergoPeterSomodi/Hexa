@@ -442,3 +442,13 @@ func test_the_points_row_is_the_views_text() -> void:
 	assert_not_null(row, "the panel has a points row")
 	assert_eq(row.text, want)
 	assert_ne(row.tooltip_text, "", "the row has a hover text")
+
+
+## UR4: one army of twelve companies (the stack limit): twelve rows, each with its figure, and the panel keeps its width.
+func test_an_army_of_twelve_companies_lists_them_all_and_keeps_the_panels_width() -> void:
+	var a := _own_army(_g.defs.stack_limit)
+	_panel.size = Vector2(Tokens.PANEL_W, 720)
+	_panel.show_army(a.id)
+	await get_tree().process_frame
+	assert_eq(_panel.body().find_children("*", "CheckBox", true, false).size(), a.units.size(), "a check box a company")
+	assert_lte(_panel.get_combined_minimum_size().x, float(Tokens.PANEL_W))

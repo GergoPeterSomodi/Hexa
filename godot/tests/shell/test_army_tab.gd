@@ -389,3 +389,27 @@ func test_the_buttons_tooltip_has_an_own_armys_points_and_no_foreign_ones() -> v
 	assert_false(tab.armies_short_button().tooltip_text.contains("left this season"), "P: points of a foreign army")
 	for text: String in _texts(tab):
 		assert_false(text.contains("left this season"), "P: points on a foreign tile")
+
+
+## UR4 (option D's cards): a company row shows the kind's own figure at the cell's size (32 px, one texel a pixel) with no mark
+## laid over it, and a queue row shows its 24 px figure on a small tile; both draw the theme's figure of the kind.
+func test_company_and_queue_rows_show_the_figure_of_the_kind_without_a_mark() -> void:
+	assert_true(Session.act("raise", {"hex": _hex, "kind": 0, "count": 2}).get("ok", false), "two companies queued")
+	var tab := _tab(_hex)
+	await get_tree().process_frame
+	var theme := KitTheme.load_for(1.0)
+	var rows := tab.company_rows()
+	assert_gt(rows.size(), 0)
+	for row: CompanyRow in rows:
+		assert_eq(row.find_children("FigureMark", "", true, false).size(), 0, "no pike or crossbow mark over a figure")
+		var figure := row.find_children("*", "TextureRect", true, false)[0] as TextureRect
+		assert_eq(figure.custom_minimum_size, Vector2(32, 32), "the figure at its own cell size")
+		assert_not_null(figure.texture, "the kind's figure is drawn")
+	var first := rows[0]
+	assert_eq((first.find_children("*", "TextureRect", true, false)[0] as TextureRect).texture, theme.get_icon(&"fig_infantry", &"Kit"))
+	var queued := tab.queue_rows()
+	assert_eq(queued.size(), 2)
+	var small := queued[0].find_children("*", "TextureRect", true, false)[0] as TextureRect
+	assert_eq(small.custom_minimum_size, Vector2(24, 24), "the queue row's figure")
+	assert_true(small.get_parent() is PanelContainer, "on its small tile")
+	assert_not_null(small.texture)

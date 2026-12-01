@@ -111,3 +111,12 @@ func test_optional_arms_section_is_absent() -> void:
 	for section: Variant in card["sections"]:
 		var head := str((section as Dictionary)["head"])
 		assert_false(head.contains("Arms"), "no arms section before M9.5")
+
+
+## UR4: the card names the kind's figure, for the hover card's title.
+func test_the_card_names_the_figure_of_its_kind() -> void:
+	var pair := _town_game(5)
+	var g: Game = pair[0]
+	var card := CompanyCard.of(g, ArmyFixture.TAG, pair[1], _unit_id(g, "Pikemen"))
+	assert_eq(card["figure"], &"fig_infantry")
+	assert_eq(RowCard.hover_of(card)["figure"], "fig_infantry", "the row card passes it on")

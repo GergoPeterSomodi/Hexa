@@ -11,6 +11,8 @@ const WIDTH := 320.0
 ## The value column's share against the label's 1.0 (the label gets 40 %).
 const VALUE_SHARE := 1.5
 const ICON_PX := Vector2(16, 16)
+## A company card's figure beside its title (the mockup's 26 px).
+const FIGURE_PX := Vector2(26, 26)
 ## The tone of a value -> its variation.
 const TONES := {&"good": &"TileValueGood", &"bad": &"TileValueBad", &"warn": &"TileValueMuted", &"muted": &"TileValueMuted"}
 ## The tone of a line with no value (the verdict) -> its variation.
@@ -20,6 +22,7 @@ const ROW_ICONS := {"ducats": &"ducats", "profit a year": &"ducats", "upkeep a y
 	"payback": &"payback", "workers": &"jobs", "men": &"people", "men from the people": &"people", "food a season": &"food",
 	"attack and defence": &"attack"}
 
+var _figure: TextureRect
 var _title: Label
 var _subtitle: Label
 var _rows: VBoxContainer
@@ -38,9 +41,23 @@ func _init() -> void:
 	band.theme_type_variation = &"PanelTileCardHead"
 	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(band)
+	var head_row := HBoxContainer.new()
+	head_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head_row.add_theme_constant_override(&"separation", Tokens.S2)
+	band.add_child(head_row)
+	_figure = TextureRect.new()
+	_figure.custom_minimum_size = FIGURE_PX
+	_figure.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_figure.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_figure.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_figure.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_figure.visible = false
+	head_row.add_child(_figure)
 	var words := VBoxContainer.new()
 	words.add_theme_constant_override(&"separation", 0)
-	band.add_child(words)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head_row.add_child(words)
 	_title = _wrapped("", &"TileCardTitle")
 	words.add_child(_title)
 	_subtitle = _wrapped("", &"TileHint")
@@ -64,6 +81,9 @@ func show_card(card: Dictionary) -> void:
 	_title.text = str(card.get("title", ""))
 	_subtitle.text = str(card.get("subtitle", ""))
 	_subtitle.visible = _subtitle.text != ""
+	var figure := StringName(str(card.get("figure", "")))
+	_figure.visible = figure != &"" and has_theme_icon(figure, &"Kit")
+	_figure.texture = get_theme_icon(figure, &"Kit") if _figure.visible else null
 	for raw: Variant in card.get("lines", []) as Array:
 		var line := raw as Array
 		if line.size() < 2:

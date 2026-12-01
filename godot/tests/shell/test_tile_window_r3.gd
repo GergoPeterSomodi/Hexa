@@ -382,3 +382,17 @@ func test_a_dimmed_tab_shows_a_lock_and_the_closed_note_is_in_view_on_foreign_la
 	assert_true(note.is_visible_in_tree(), "and shown")
 	var scroll := win.get_node("%Scroll") as ScrollContainer
 	assert_true(scroll.get_global_rect().grow(0.5).encloses(note.get_global_rect()), "seen without scrolling")
+
+
+## UR4: a company's hover card shows its figure beside the title; a building's card shows none.
+func test_a_company_card_shows_its_figure_and_a_plain_card_none() -> void:
+	var card := TileHoverCard.new()
+	card.theme = KitTheme.load_for(1.0)
+	add_child_autofree(card)
+	card.show_card({"title": "Pikemen", "figure": "fig_infantry", "subtitle": "Infantry, age I", "lines": []})
+	var figure := card.find_children("*", "TextureRect", true, false)[0] as TextureRect
+	assert_true(figure.visible)
+	assert_eq(figure.texture, card.get_theme_icon(&"fig_infantry", &"Kit"))
+	assert_eq(figure.custom_minimum_size, TileHoverCard.FIGURE_PX)
+	card.show_card({"title": "Upgrade", "subtitle": "", "lines": []})
+	assert_false(figure.visible, "no figure on a card without one")
