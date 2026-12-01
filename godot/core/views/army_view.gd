@@ -58,6 +58,19 @@ static func walker(game: Game, viewer: StringName, army_id: int) -> Dictionary:
 	return _token(game, viewer, [a]) if a != null and visible(game, viewer, a) else {}
 
 
+## The token of some of the armies of one hex and country (ids not in the game or not seen are left out): what a token
+## whose other armies walk away shows, its men, kinds and figure counted from these only. {} when none is left.
+static func subset(game: Game, viewer: StringName, ids: PackedInt32Array) -> Dictionary:
+	if game == null or not game.has_countries():
+		return {}
+	var armies: Array = []
+	for id: int in ids:
+		var a := Armies.by_id(game, id)
+		if a != null and visible(game, viewer, a):
+			armies.append(a)
+	return _token(game, viewer, armies) if not armies.is_empty() else {}
+
+
 ## The seen foreign tokens that hold an army of `walkers` (its keys are army ids): "x,y,tag" -> {walking (the ids of those,
 ## to match walkers only, never shown to the player), rest (the token of the armies that stay, {} for none)}.
 ## Cached by the game's version, its sight and the walkers (every frame of a replay asks).

@@ -187,12 +187,11 @@ static func _colour_of(colours: PackedColorArray, game: Game, tag: StringName) -
 ## A walker for army `id`: the token ArmyView lists for it (one army of it) or a seen foreign army's own, else a plain one
 ## with no figure or badge.
 func _make_walker(id: int, tag: StringName) -> ArmyToken:
-	var dict := _token_dict_of(id)
-	if dict.is_empty() and _game != null:
-		dict = ArmyView.walker(_game, _viewer, id)
+	var dict: Dictionary = {}
+	if _game != null:
+		dict = ArmyView.walker(_game, _viewer, id)  # this army alone: its own men, kinds and figure
 	if dict.is_empty():
-		dict = {"hex": Vector2i.ZERO, "tag": tag, "figure": &"", "text": ""}
-	dict["armies"] = PackedInt32Array([id])
+		dict = {"hex": Vector2i.ZERO, "tag": tag, "figure": &"", "text": "", "armies": PackedInt32Array([id]) if tag == _viewer else PackedInt32Array()}
 	dict["marching"] = true
 	dict["waiting"] = false
 	dict["hungry"] = false
@@ -202,17 +201,6 @@ func _make_walker(id: int, tag: StringName) -> ArmyToken:
 	node.show_token(dict, _colour_of(colours, _game, tag))
 	node.set_zoom(_zoom)
 	return node
-
-
-## The ArmyView token that holds army `id` for the viewer, or {} when the viewer cannot see it.
-func _token_dict_of(id: int) -> Dictionary:
-	if _game == null:
-		return {}
-	for token: Dictionary in ArmyView.tokens(_game, _viewer):
-		if (token["armies"] as PackedInt32Array).has(id):
-			var copy := token.duplicate()
-			return copy
-	return {}
 
 
 func _free_walker(id: int) -> void:
@@ -249,12 +237,15 @@ func _apply_visibility() -> void:
 		if walking == (source["walking"] as PackedInt32Array):
 			continue
 		source["walking"] = walking
-		var dict := (source["token"] as Dictionary).duplicate()
 		var rest := PackedInt32Array()
 		for id: int in all_armies:
 			if not walking.has(id):
 				rest.append(id)
-		dict["armies"] = rest
+		# The armies that stay are counted by themselves (men, kinds, figure); with none walking it is the whole token.
+		var dict := ArmyView.subset(_game, _viewer, rest) if not walking.is_empty() else {}
+		if dict.is_empty():
+			dict = (source["token"] as Dictionary).duplicate()
+			dict["armies"] = rest
 		node.show_token(dict, source["colour"] as Color)
 		node.set_ring(_selected >= 0 and node.armies.has(_selected))  # the ring goes with the army that stays here
 

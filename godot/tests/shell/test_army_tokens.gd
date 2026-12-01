@@ -213,10 +213,10 @@ func test_a_mixed_army_shows_its_other_kinds_as_small_discs() -> void:
 	_game.version += 1
 	_armies().sync()
 	var theirs := _armies().tokens().token_at(hex, other)
-	if theirs != null:
-		assert_eq(theirs.extra_kinds(), [], "P: a foreign army shows its other kinds")
-		assert_eq(theirs.stack_text(), "", "nor its army count")
-		assert_false(theirs.is_own())
+	assert_not_null(theirs, "the foreign army in sight has a token")
+	assert_eq(theirs.extra_kinds(), [], "P: a foreign army shows its other kinds")
+	assert_eq(theirs.stack_text(), "", "nor its army count")
+	assert_false(theirs.is_own())
 
 
 ## A stack of armies is a "x N" mark and the click area holds it; the badge fits a big army (12 companies).
@@ -305,3 +305,49 @@ func test_a_foreign_token_has_no_points_mark() -> void:
 	assert_false(token.points_shown(), "P: points on a foreign token")
 	assert_eq(token.points_state(), &"")
 	assert_eq(token.points_tip(), "")
+
+
+## A replay walker takes its own and its foreign look from the army it stands for: a foreign walker has the iron rim (not own),
+## and shows its own men, not those of the whole hex. Planted fault: a foreign walker with an army id counts as own.
+func test_a_walker_is_own_only_for_an_own_army_and_counts_its_own_men() -> void:
+	var hex := ArmyFixture.find_town(_game)
+	var mine := _army(hex, 2)
+	var other := ArmyFixture.other_tag(_game)
+	var theirs := ArmyFixture.army(_game, other, hex, 0, 3)
+	_game.version += 1
+	_armies().sync()
+	var to := ImproveRules.neighbour(hex, 0)
+	var poses: Array[Dictionary] = []
+	for a: Army in [mine, theirs]:
+		poses.append({"army": a.id, "tag": a.tag, "from": hex, "to": to, "t": 0.5, "shown": true})
+	_armies().tokens().show_poses(poses)
+	var own_walker := _armies().tokens().walker(mine.id)
+	var foreign_walker := _armies().tokens().walker(theirs.id)
+	assert_true(own_walker.is_own(), "an own army's walker is own")
+	assert_false(foreign_walker.is_own(), "P: a foreign walker takes the own look")
+	assert_eq(own_walker.badge_text(), ArmyView.token_text(mine.men()), "the walker counts its army only")
+	assert_eq(foreign_walker.badge_text(), ArmyView.token_text(theirs.men()), "a foreign walker too")
+
+
+## A token left standing after part of its stack walked away counts the armies that stay: men, other kinds, figure, stack.
+func test_the_token_left_standing_counts_only_the_armies_that_stay() -> void:
+	var hex := ArmyFixture.find_town(_game)
+	var infantry := _army(hex, 2)
+	var horse := ArmyFixture.army(_game, ArmyFixture.TAG, hex, 2, 1)
+	_game.version += 1
+	_armies().sync()
+	var token := _armies().tokens().token_at(hex, ArmyFixture.TAG)
+	assert_eq(token.stack_count(), 2, "two armies stand on the hex")
+	assert_eq(token.extra_kinds().size(), 1, "a mixed stack shows the other kind")
+	var poses: Array[Dictionary] = [{"army": horse.id, "tag": ArmyFixture.TAG, "from": hex,
+			"to": ImproveRules.neighbour(hex, 0), "t": 0.5, "shown": true}]
+	_armies().tokens().show_poses(poses)
+	token = _armies().tokens().token_at(hex, ArmyFixture.TAG)
+	assert_true(token.visible, "the infantry still stands")
+	assert_eq(token.badge_text(), ArmyView.token_text(infantry.men()), "P: the stale men of the whole stack")
+	assert_eq(token.extra_kinds(), [], "P: the walker's kind still shown as a small disc")
+	assert_eq(token.stack_count(), 1, "one army stays")
+	assert_eq(_armies().tokens().walker(horse.id).badge_text(), ArmyView.token_text(horse.men()))
+	_armies().tokens().show_poses([])
+	assert_eq(token.stack_count(), 2, "the whole stack again when nobody walks")
+	assert_eq(token.badge_text(), ArmyView.token_text(infantry.men() + horse.men()))
