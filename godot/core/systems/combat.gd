@@ -1,8 +1,9 @@
 @warning_ignore_start("integer_division")
 ## The battle as a pure function (docs/architecture/m7-build-spec.md 4.6 and 5.3; battle-board-build-spec.md R1): begin
 ## makes the fight's state from the battle's input snapshot and the world's luck stream (the only draws: the dice and the
-## hits), play_day fights one day with each side's orders (CombatOrders) and gives its frame, finish gives the end.
-## fight(input, luck) is the three with default orders: one frame a day and the end. replay(war, record) fights a saved
+## hits), play_day fights one day with each side's orders (CombatOrders) and gives its frame, finish gives the end, and
+## result the whole fight in the form a record is made from (frames, end, orders). fight(input, luck) is these with
+## default orders: one frame a day and the end. replay(war, record) fights a saved
 ## battle again from its input, luck_before and orders, so a view or a test can check the frames. Battles builds the
 ## input and applies the end; this file never reads Game or an autoload. Pure.
 class_name Combat
@@ -36,8 +37,10 @@ static func play_day(st: CombatState, orders: Array) -> Dictionary:
 
 
 ## The end of a battle that is over (BattleRecord.END_KEYS, with retreat, surrendered, returned, stormed and sacked left
-## for Battles to fill). Reads the state only.
+## for Battles to fill). A battle that is not over has no end: it is refused with {}. Reads the state only.
 static func finish(st: CombatState) -> Dictionary:
+	if not st.over:
+		return {}
 	var men: Dictionary = {}
 	var morale_out: Dictionary = {}
 	var wounded: Dictionary = {}
@@ -61,18 +64,26 @@ static func finish(st: CombatState) -> Dictionary:
 	}
 
 
-## Fights the battle to its end with default orders. Returns {frames: one frame a day, end: finish's end}. As begin, it
-## takes a valid input.
+## A fought battle as BattleEnd settles it and a record keeps it: {frames (as given, one a day), end (finish's),
+## orders (a copy of those given, in the record's form)}. {} for a battle that is not over.
+static func result(st: CombatState, frames: Array) -> Dictionary:
+	if not st.over:
+		return {}
+	return {"frames": frames, "end": finish(st), "orders": st.orders_played.duplicate(true)}
+
+
+## Fights the battle to its end with default orders. Returns result's {frames, end, orders (none)}. As begin, it takes a
+## valid input.
 static func fight(war: WarDef, input: Dictionary, rng: Rng) -> Dictionary:
 	return _run(begin(war, input, rng), [])
 
 
-## The days left of a battle, with the orders a record keeps ({day, side, orders}), then the end.
+## The days left of a battle, with the orders a record keeps ({day, side, orders}), then its result.
 static func _run(st: CombatState, orders: Array) -> Dictionary:
 	var frames: Array = []
 	while not st.is_over():
 		frames.append(play_day(st, orders_on(orders, st.day + 1)))
-	return {"frames": frames, "end": finish(st)}
+	return result(st, frames)
 
 
 ## [the attacker's, the defender's] orders of a day, from a list in the record's form ({day, side 0 or 1, orders}).

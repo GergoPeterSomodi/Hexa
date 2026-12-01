@@ -592,6 +592,10 @@ func drain() -> void:
 				Events.battle_started.emit(event["hex"], StringName(event["tag"]), StringName(event["defender"]))
 			"battle_joined":
 				Events.battle_joined.emit(event["hex"], StringName(event["tag"]))
+			"battle_live":
+				Events.battle_live.emit(event["hex"])
+			"battle_day":
+				Events.battle_day_fought.emit(event["hex"], int(event["day"]))
 			"battle_fought":
 				Events.battle_fought.emit(event["hex"])
 			"battle_ended":

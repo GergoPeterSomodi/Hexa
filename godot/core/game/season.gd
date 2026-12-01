@@ -22,8 +22,11 @@ const PHASES: Array[StringName] = [&"ai_orders", &"movement", &"battles", &"supp
 	&"income", &"works", &"people", &"march_on", &"muster", &"stats", &"calendar", &"ready_units", &"vision"]
 
 
-## {ok, reason}: may the season end now?
+## {ok, reason}: may the season end now? Not while a battle is live (BattleLive).
 static func end_check(game: Game) -> Dictionary:
+	var held := str(BattleLive.blocked.call(game))
+	if held != "":
+		return {"ok": false, "reason": held}
 	if game.has_countries() and game.player == &"" and not game.ai_only:
 		return {"ok": false, "reason": "choose your country first"}
 	return {"ok": true, "reason": ""}

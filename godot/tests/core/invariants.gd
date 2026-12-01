@@ -7,7 +7,8 @@
 ##   Moves.start(game), watch.look(game, where)   the watch of a season's moves: a look after every act (where Moves.ACT) and
 ##                                              after every phase (where the phase's name); its lines are in `lines`
 ## Moves in the month (moves-build-spec.md 8.4): I1 `points` (0 to the full), I2 `spent` (a season's walks cost at most what the
-## army had), I3 `grown` (points grow only in ready_units), I4 `battles` (none open at idle or after an act), I5 `armies` (also
+## army had), I3 `grown` (points grow only in ready_units), I4 `battles` (none open at idle or after an act, but the one
+## live battle, BB4, after an act), I5 `armies` (also
 ## after every act), I6 `saved` (save, load: the same digest), I7 `walks` (no walk at once of the player in a season's records),
 ## I8 `stood` (a standing march with no points does not move in the movement phase). I2, I3 and I8 need the watch.
 ## Multi-leg marches (MV19): I9 `stops` (every army's `via`: at most GameDefs.max_stops hexes of the map, none without a goal,
@@ -101,10 +102,13 @@ static func point_lines(game: Game) -> PackedStringArray:
 	return out
 
 
-## I4 and I5 as they hold after any act: a battle fought at once leaves none open, and every army stands where it may.
+## I4 and I5 as they hold after any act: a battle fought at once leaves none open (a live one is the only battle there is),
+## and every army stands where it may.
 static func act_lines(game: Game) -> PackedStringArray:
 	var out := PackedStringArray()
-	if not game.battles.is_empty():
+	if game.live_battle != null and not game.battle_held():
+		out.append("battles: a live battle that is not among the battles")
+	if game.battles.size() > (1 if game.battle_held() else 0):
 		out.append("battles: %d battle(s) alive after an act" % game.battles.size())
 	_armies(game, out)
 	out.append_array(stop_lines(game))
@@ -487,7 +491,8 @@ static func _armies(game: Game, out: PackedStringArray) -> void:
 			if u.men < 1 or (def != null and u.men > def.men):
 				out.append("armies: %s unit %d has %d men (full %d)" % [label, u.id, u.men, def.men if def != null else -1])
 		var key := a.hex
-		if holders.has(key) and holders[key] != a.tag:
+		var fought: bool = game.battle_held() and a.hex == game.live_battle.battle.hex  # both sides stand there
+		if holders.has(key) and holders[key] != a.tag and not fought:
 			out.append("armies: %s and %s share %s" % [a.tag, str(holders[key]), str(a.hex)])
 		holders[key] = a.tag
 		var here := str(a.tag) + str(a.hex)

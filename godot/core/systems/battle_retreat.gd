@@ -16,8 +16,28 @@ extends RefCounted
 ## through neutral land, and still ends on open land (reach_of). own_only (a Withdraw) ends only on land the side's country
 ## controls; else its controlled land first. Nearest by steps, then farthest from the nearest enemy army, then the lowest index.
 static func retreat_path(game: Game, tag: StringName, armies: Array[Army], hex: Vector2i, own_only: bool) -> Array[Vector2i]:
+	return _path_over(game, tag, armies, reach_of(game, tag, armies, hex), own_only)
+
+
+## The walk home of a side on its own country's land through neutral land (the trapped side's walk, whether or not it is
+## trapped now), ending on land its country controls; [] off its own land or with no such hex. BattleEnd takes it for an
+## ordered Withdraw that was allowed on the trapped walk and whose side, with fewer companies, is trapped no longer.
+static func trapped_own_path(game: Game, tag: StringName, armies: Array[Army], hex: Vector2i) -> Array[Vector2i]:
+	var none: Array[Vector2i] = []
+	var war := _war(game)
+	if war == null or armies.is_empty() or game.map.index_of(hex) < 0 or Territory.owner_tag(game, hex) != tag:
+		return none
+	return _path_over(game, tag, armies, _reach(game, tag, hex, war.retreat_range, true), true)
+
+
+## True when the side has a hex of its own land to fall back to: the walk a Withdraw takes has a spot.
+static func has_own_spot(game: Game, tag: StringName, armies: Array[Army], hex: Vector2i) -> bool:
+	return has_spot(game, tag, armies, reach_of(game, tag, armies, hex), true)
+
+
+## The walk of retreat_path over a side's walk `reach` (reach_of or _reach).
+static func _path_over(game: Game, tag: StringName, armies: Array[Army], reach: Dictionary, own_only: bool) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
-	var reach := reach_of(game, tag, armies, hex)
 	if reach.is_empty():
 		return out
 	var leaving := _ids_of(armies)

@@ -72,6 +72,9 @@ static func write(game: Game, slot: String, info: Dictionary, ui: Dictionary, di
 		json_too: bool = false) -> String:
 	if not is_slot(slot):
 		return "no slot '%s'" % slot
+	var held := str(BattleLive.blocked.call(game))  # a live battle is in memory only: the save waits for its end
+	if held != "":
+		return held
 	if DirAccess.make_dir_recursive_absolute(dir) != OK and not DirAccess.dir_exists_absolute(dir):
 		return "the save could not be written"
 	var body: Dictionary = Snapshot.of(game, ui)

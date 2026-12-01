@@ -1,6 +1,9 @@
 ## The replay (docs/architecture/m3-build-spec.md 4.5, 5.4): the same game started again and the action log played in
 ## order. The same seed and the same log give the same digest. M8 (4.15): an end_season record plays the AI records after it
 ## through a LogOrders (no AI runs), and a watch record through Game.watch. It needs a whole log (a trimmed save's is not).
+## BB4: a record marked `live` opened a battle fought round by round, so it is played with the game hosting battles and the
+## battle_day and battle_auto records after it fight it; every other record is played with none hosted. A log that ends
+## inside such a battle gives a game with that battle live.
 class_name Replay
 extends RefCounted
 
@@ -47,7 +50,10 @@ static func run(map: MapData, defs: GameDefs, scenario_id: String, seed_value: i
 			"dev_muster":
 				game.dev_muster(_ints(args.get("ids")))
 			_:
+				var live: Variant = record.get("live")
+				game.hosts_battles = live is bool and bool(live)
 				game.act(action, args)
+				game.hosts_battles = false
 	return game
 
 

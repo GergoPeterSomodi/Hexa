@@ -175,7 +175,7 @@ static func _side(game: Game, r: BattleRecord, side: int, idx: int, seen: bool, 
 	var wounded := int_of((r.end["wounded_total"] as PackedInt32Array)[side])
 	var stance := ""
 	if not seen:
-		stance = _stance_text(r, side)
+		stance = stance_text(r, side, int_of(frame["day"]))
 	var role := "Attacker" if side == SIDE_ATTACKER else "Defender"
 	if viewer_side == SIDE_WORDS[side]:
 		role += " · you"
@@ -211,13 +211,28 @@ static func _start_men(r: BattleRecord, side: int) -> int:
 	return total
 
 
-static func _stance_text(r: BattleRecord, side: int) -> String:
-	var raw: Variant = r.input.get("stance", {})
-	var stance: Dictionary = {}
-	if raw is Dictionary:
-		stance = raw
-	var word := str(stance.get("att" if side == SIDE_ATTACKER else "def", "hold"))
+## "Fought on: Withdraw": the stance of a side on a day (the side's latest order up to it, else the input's).
+static func stance_text(r: BattleRecord, side: int, day: int) -> String:
+	var word := ordered_stance(r, side, day)
+	if word.is_empty():
+		var raw: Variant = r.input.get("stance", {})
+		var stance: Dictionary = {}
+		if raw is Dictionary:
+			stance = raw
+		word = str(stance.get("att" if side == SIDE_ATTACKER else "def", "hold"))
 	return "Fought on: %s" % STANCE_WORDS.get(word, word)
+
+
+## The stance of a side's latest order up to `day` (the record's orders are in day order); "" when it had none by then.
+static func ordered_stance(r: BattleRecord, side: int, day: int) -> String:
+	var out := ""
+	for entry: Dictionary in r.orders:
+		if int_of(entry.get("side", -1)) != side or int_of(entry.get("day", 0)) > day:
+			continue
+		var orders: Variant = entry.get("orders", {})
+		if orders is Dictionary:
+			out = str((orders as Dictionary).get(BattleRecord.ORDER_STANCE, out))
+	return out
 
 
 ## The lanes of a side at a day, one entry a lane: a company (kind, name, figure, men, full, morale, routed, shaken,

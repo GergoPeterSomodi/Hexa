@@ -20,6 +20,11 @@ const ACTION_OWNERS := {
 	"withdraw": ["musters", "purse", "stores", "people", "people_flows"],
 	"choose_country": ["countries", "player"],
 	"set_tax": ["countries"],
+	# BB4: a round of a live battle draws the world's luck; the last one settles the battle as the battles phase does.
+	"battle_day": ["armies", "battles", "wars", "occupier", "garrison", "unsupported", "people", "people_flows", "luck",
+		"countries", "musters"],
+	"battle_auto": ["armies", "battles", "wars", "occupier", "garrison", "unsupported", "people", "people_flows", "luck",
+		"countries", "musters"],
 }
 const PHASE_OWNERS := {
 	&"ai_orders": [],  # writes nothing itself: its acts go through Game.act, the mark through the door (M8 5.4)
@@ -247,6 +252,31 @@ func test_every_phase_changes_only_its_owners() -> void:
 	assert_true(seen.has("luck"), "the calendar draws the weather")
 	assert_false(seen.has("owner"))
 	assert_false(seen.has("player"))
+
+
+## BB4: the walk that opens a live battle draws nothing; a round before the last writes the luck alone; the last round and
+## Auto keep to the settling's owners.
+func test_a_live_battle_writes_only_its_owners() -> void:
+	for auto: bool in [false, true]:
+		var s := BoardFixture.scene(true)
+		var g := s["game"] as Game
+		var before := _fields(g)
+		BoardFixture.opened(s)
+		var changed := _changed(before, _fields(g))
+		assert_eq(_violations(changed, ["armies", "countries", "battles"]), [] as Array[String], "the opening walk")
+		assert_true(changed.has("battles") and not changed.has("luck"), "nothing is drawn at the opening: %s" % str(changed))
+		var args := {"hex": s["hex"], "tag": g.player}
+		changed = _act(g, "battle_day", args)
+		assert_eq(changed, ["luck", "action_log"] as Array[String], "a round before the last writes the luck and the log")
+		_act(g, "march", {"army": (s["attacker"] as Army).id, "goal": s["stand"], "tag": g.player})  # refused
+		if auto:
+			changed = _act(g, "battle_auto", args)
+		else:
+			for n: int in g.defs.war.battle_days:
+				if g.live_battle != null:
+					changed = _act(g, "battle_day", args)
+		assert_null(g.live_battle, "fought to its end")
+		assert_true(changed.has("armies") and changed.has("battles"), "the end settles the battle: %s" % str(changed))
 
 
 ## RQ7: the sieges phase that takes a settlement ends its queue, and writes nothing outside its owners.

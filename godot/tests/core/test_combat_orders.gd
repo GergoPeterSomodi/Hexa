@@ -95,7 +95,7 @@ func test_each_refusal_names_itself() -> void:
 	assert_eq(CombatOrders.check(dawn_one, 1, WITHDRAW),
 			{"ok": false, "reason": "you can withdraw from the second round"})
 	var cornered := _at(war, _long(war, true, false), 1)
-	assert_eq(CombatOrders.check(cornered, 1, WITHDRAW), {"ok": false, "reason": "no hex to fall back to"})
+	assert_eq(CombatOrders.check(cornered, 1, WITHDRAW), {"ok": false, "reason": "no hex of your own to fall back to"})
 	assert_true(bool(CombatOrders.check(cornered, 0, WITHDRAW)["ok"]), "the other side still has its retreat")
 	assert_eq(CombatOrders.check(dawn_two, 2, WITHDRAW), {"ok": false, "reason": "no such side"})
 	var over := _at(war, _long(war), war.battle_days)
@@ -139,17 +139,65 @@ func test_withdraw_leaves_at_the_end_of_the_round_it_is_ordered_in() -> void:
 
 
 ## R5: the round is fought on the withdraw stance's numbers, and the price is the side's (the attacker pays more).
+## P: hits of the ordered round that still use the old stance (every hit's own stance factors, and the men it takes). The
+## test's war gives Withdraw numbers no other stance has, so each factor names the stance it was made with.
 func test_the_round_is_fought_on_the_withdraw_stance() -> void:
 	var war := CombatFixture.war()
+	war.stance_dealt = war.stance_dealt.duplicate()
+	war.stance_taken = war.stance_taken.duplicate()
+	war.stance_dealt[&"withdraw"] = 500
+	war.stance_taken[&"withdraw"] = 1700
 	for side: int in 2:
+		var plain := _at(war, _long(war), 2, CombatFixture.FlatRng.new())
 		var st := _at(war, _long(war), 2, CombatFixture.FlatRng.new())
+		plain.tracing = true
+		st.tracing = true
 		var given: Array = [{}, {}]
 		given[side] = WITHDRAW
+		Combat.play_day(plain, [{}, {}])
 		Combat.play_day(st, given)
 		assert_eq(st.stance[side], "withdraw")
+		var old := "attack" if side == 0 else "hold"
 		assert_eq(st.stance[1 - side], "attack" if side == 1 else "hold", "the other side keeps its stance")
+		var dealt := _stance_factors(st, side, &"stance")
+		var taken := _stance_factors(st, side, &"stance_taken")
+		assert_gt(dealt.size(), 0, "side %d struck in the round" % side)
+		assert_gt(taken.size(), 0, "side %d was struck in the round" % side)
+		assert_eq(dealt.count(500), dealt.size(), "side %d strikes on the withdraw number, not %s's: %s" % [side, old, dealt])
+		assert_eq(taken.count(1700), taken.size(), "side %d is struck on the withdraw number, not %s's: %s" % [side, old, taken])
+		# The men, before the price: on these numbers the ordered side loses more to hits and takes less off the other.
+		var struck := _lost_to_hits(st, side)
+		var struck_plain := _lost_to_hits(plain, side)
+		assert_gt(struck, struck_plain, "side %d loses more to hits on 1,700 than on %s" % [side, old])
+		assert_lt(_lost_to_hits(st, 1 - side), _lost_to_hits(plain, 1 - side),
+				"side %d takes less off the other on 500 than on %s" % [side, old])
 		for key: int in st.live_keys(side):
 			assert_eq(int(st.fighter(key)["morale"]), war.withdraw_morale)
+
+
+## The permille of the stance factor `kind` in every traced hit a side deals (&"stance") or takes (&"stance_taken"); a
+## factor of 1,000 is left out of a hit's list and counts as 1,000.
+func _stance_factors(st: CombatState, side: int, kind: StringName) -> Array:
+	var out: Array = []
+	for hit: Dictionary in st.hits_traced:
+		var key := int(hit["striker"] if kind == &"stance" else hit["target"])
+		if st.side_of(key) != side:
+			continue
+		var found := 1000
+		for factor: Dictionary in hit["factors"]:
+			if factor["kind"] == kind:
+				found = int(factor["permille"])
+		out.append(found)
+	return out
+
+
+## The men the traced hits took from a side.
+func _lost_to_hits(st: CombatState, side: int) -> int:
+	var total := 0
+	for hit: Dictionary in st.hits_traced:
+		if st.side_of(int(hit["target"])) == side:
+			total += int(hit["men"])
+	return total
 
 
 ## Both sides on one dawn: one leaves, the one with the lower front morale (the attacker on a tie).
@@ -199,6 +247,61 @@ func test_no_day_is_fought_after_the_end() -> void:
 	assert_eq(rng.get_state(), luck, "nothing drawn")
 	assert_eq(Combat.finish(st), end)
 	assert_eq(st.day, 2)
+
+
+## Two orders of one side before a day are one order, and the list keeps the record's order whoever is ordered first. P: a
+## list with two entries of a side, or the defender's before the attacker's (BattleRecord refuses both).
+func test_a_second_order_of_a_day_takes_the_firsts_place() -> void:
+	var war := CombatFixture.war()
+	var st := _at(war, _long(war), 1)
+	CombatOrders.give(st, 1, WITHDRAW)
+	CombatOrders.give(st, 1, WITHDRAW)
+	assert_eq(st.orders_played, [{"day": 2, "side": 1, "orders": WITHDRAW}] as Array[Dictionary])
+	CombatOrders.give(st, 0, WITHDRAW)
+	CombatOrders.give(st, 1, WITHDRAW)
+	CombatOrders.give(st, 0, WITHDRAW)
+	var both: Array[Dictionary] = [{"day": 2, "side": 0, "orders": WITHDRAW}, {"day": 2, "side": 1, "orders": WITHDRAW}]
+	assert_eq(st.orders_played, both)
+	Combat.play_day(st, [WITHDRAW, WITHDRAW])
+	assert_eq(st.orders_played, both, "play_day's orders add no third")
+
+
+## A battle that is not over has no end and no result. P: an end made of a battle in the middle.
+func test_an_unfinished_battle_has_no_end() -> void:
+	var war := CombatFixture.war()
+	for days: int in [0, 1, war.battle_days - 1]:
+		var st := _at(war, _long(war), days)
+		assert_false(st.is_over())
+		assert_eq(Combat.finish(st), {}, "day %d" % days)
+		assert_eq(Combat.result(st, []), {}, "day %d" % days)
+	var over := _at(war, _long(war), war.battle_days)
+	assert_eq(Combat.result(over, []).keys(), ["frames", "end", "orders"])
+
+
+## The owner (2026-12-01): an ordered Withdraw needs a hex of the side's own land. P: a side that can flee but not home
+## given the order; the default for an input without the key changed.
+func test_an_ordered_withdrawal_needs_a_hex_of_its_own() -> void:
+	var war := CombatFixture.war()
+	var input := _long(war)
+	input["own_retreat"] = {"att": false, "def": true}
+	assert_eq(CombatInput.validate(war, input), [] as Array[String])
+	var st := _at(war, input, 1)
+	assert_eq(CombatOrders.check(st, 0, WITHDRAW), {"ok": false, "reason": "no hex of your own to fall back to"})
+	assert_true(bool(CombatOrders.check(st, 1, WITHDRAW)["ok"]))
+	var cornered := _long(war, false, true)
+	cornered["own_retreat"] = {"att": true, "def": true}
+	assert_false(bool(CombatOrders.check(_at(war, cornered, 1), 0, WITHDRAW)["ok"]), "no retreat at all")
+	var plain := _at(war, _long(war), 1)
+	assert_eq(plain.own_retreat, [true, true], "no key: the retreat flags")
+	assert_eq(Combat.fight(war, input, _rng(4)), Combat.fight(war, _long(war), _rng(4)), "the key moves no day")
+
+
+func test_a_damaged_own_retreat_is_refused() -> void:
+	var war := CombatFixture.war()
+	for value: Variant in [null, true, [], {}, {"att": true}, {"att": 1, "def": true}, {"att": true, "def": "no"}]:
+		var input := _long(war)
+		input["own_retreat"] = value
+		assert_ne(CombatInput.validate(war, input), [] as Array[String], "refused: %s" % [value])
 
 
 # --- the record (R7) -------------------------------------------------------------------------------------------------

@@ -9,7 +9,8 @@
 ## storm {army, goal, tag}, set_standing {army, standing, tag}. MV19: with `stops`, a march now and then carries `via` (one to
 ## three stops: near land, any land, the army's own hex or the stop before it again), so refusals and successes both occur.
 ## RQ2 (recruitment-queue.md 12): the list is fixed, so an action added to Actions.NAMES shifts no older test's stream; a test
-## that wants a newer one passes it in `extra` (ADDED): build_barracks {hex, tag}, withdraw {muster, tag} (RQ6).
+## that wants a newer one passes it in `extra` (ADDED): build_barracks {hex, tag}, withdraw {muster, tag} (RQ6),
+## battle_day {hex, stance, tag} and battle_auto {hex, tag} (BB4: mostly the live battle's hex, a stance now and then).
 class_name RandomPlayer
 extends RefCounted
 
@@ -18,7 +19,7 @@ const NAMES: Array[String] = ["build", "upgrade", "clear", "cancel_work", "choos
 	"split_army", "merge_armies", "disband", "march", "halt", "continue_march", "declare_war", "make_peace", "storm",
 	"set_standing"]
 ## The actions added since, picked only when a test asks (`extra`).
-const ADDED: Array[String] = ["build_barracks", "withdraw"]
+const ADDED: Array[String] = ["build_barracks", "withdraw", "battle_day", "battle_auto"]
 
 ## Land hexes tried for a random pick before a random one is taken as it is.
 const TRIES := 12
@@ -82,7 +83,21 @@ static func _args(game: Game, tag: StringName, action: String, luck: Rng) -> Dic
 			return _storm_args(game, tag, luck)
 		"set_standing":
 			return {"army": _army_id(game, tag, luck), "standing": _standing(luck), "tag": tag}
+		"battle_day":
+			var out := {"hex": _battle_hex(game, tag, luck), "tag": tag}
+			if luck.randi_range(0, 2) == 0:
+				out["stance"] = ["withdraw", "withdraw", "", "hold"][luck.randi_range(0, 3)]
+			return out
+		"battle_auto":
+			return {"hex": _battle_hex(game, tag, luck), "tag": tag}
 	return {}
+
+
+## The hex of a battle (most picks, when there is one), else any land hex.
+static func _battle_hex(game: Game, _tag: StringName, luck: Rng) -> Vector2i:
+	if not game.battles.is_empty() and luck.randi_range(0, STRAY - 1) != 0:
+		return game.battles[0].hex
+	return _any_land(game, luck)
 
 
 ## A fortress of the game (most picks: a storm's goal; a hostile one, held by a country at war with the country, first) or

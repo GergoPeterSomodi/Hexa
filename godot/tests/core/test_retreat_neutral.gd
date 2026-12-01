@@ -288,6 +288,40 @@ func test_a_beaten_side_away_from_home_with_only_a_neutral_way_out_surrenders() 
 	assert_null(Armies.by_id(_g, ids[1]))
 
 
+## BB4: an ordered Withdraw allowed on the trapped walk (the only way home, through neutral land) still goes home when a
+## company lost in the fight makes room on another hex, so that the side is trapped no longer. P: that side surrendering.
+func test_an_ordered_withdrawal_still_goes_home_when_a_loss_opens_another_way() -> void:
+	_own(_h, _a)
+	_own(_via, &"")
+	_own(_t, _a)
+	var war := _g.defs.war
+	for field: String in ["morale_per_loss", "front_drain", "reserve_drain", "hunger_drain", "flank_morale", "centre_shock",
+			"flee_morale"]:
+		war.set(field, 0)
+	WarFixture.army_at(_g, _a, _via, _g.defs.stack_limit - 1)  # room for one company there
+	var defenders := _beaten(2)
+	var attacker := WarFixture.army_at(_g, _b, _m, 2)
+	assert_true(Battles.engage(_g, attacker, _h, 1, -1))
+	assert_eq(_g.player, _a, "precondition: the side is the player's")
+	assert_true(BattleLive.open(_g, _g.battles[0]))
+	BattleLive.play_day(_g, {})
+	# The company on a flank falls in the fight (the centre's holds the line).
+	var st := _g.live_battle.state
+	var centre: int = (st.lanes[1] as Array)[st.centre()]
+	var survivor := defenders[0] if defenders[0].units[0].id == centre else defenders[1]
+	var fallen := defenders[1] if survivor == defenders[0] else defenders[0]
+	st.fighter(fallen.units[0].id)["men"] = 0
+	var alone: Array[Army] = [survivor]
+	assert_eq(_path(alone, true), _hexes([]), "premise: one company fits the open hex, and no walk from there leads home")
+	var said := BattleLive.day_check(_g, {"hex": _h, "stance": "withdraw", "tag": _a})
+	assert_true(bool(said["ok"]), str(said["reason"]))
+	var out := BattleLive.play_day(_g, {"stance": "withdraw"})
+	var rec := Battles.record(_g, int(out["record"]))
+	assert_eq(str(rec.end["how"]), "withdrew")
+	assert_eq(rec.end["retreat"], {survivor.id: _t}, "home, through the neutral hex")
+	assert_eq(survivor.hex, _t)
+
+
 func test_a_beaten_side_walks_the_way_around() -> void:
 	_own(_h, _a)
 	_own(_via, &"")

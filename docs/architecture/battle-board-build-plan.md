@@ -35,6 +35,15 @@ mockups folder): a window centred over the map, company tiles with type signs an
 other, reserve strips; "No need to add the projectile but rather for the cannons like a gunpowder thing when it's fired"
 (that last wish is withdrawn: **the owner decided on 30 November 2026 that cannons have no effect**).
 Defaults the owner did not object to: Save waits until a battle ends; End season stops at the player's battles.
+**Added on 2026-12-01:** an ordered withdrawal is allowed only when the army can reach a hex of its own land to fall back
+to (the owner: "Your own land"). So Withdraw is greyed also deep in enemy land, with the reason "no hex of your own to
+fall back to"; the computer's pull-out (BB16) takes the same check. Standing Withdraw orders and beaten armies are as
+before (spec, the amendment of 2026-12-01).
+
+**As built, BB4** (what BB6, BB9 and BB9b build on): the window sets `Game.hosts_battles`; a walk that opens a live
+battle says `live` and emits `battle_live`; `battle_day {hex, stance?}` and `battle_auto {hex}` fight it and answer
+`{day, ended, record}`; each round emits `battle_day`; `BattleLive.live`, `blocked` (the guard's words) and
+`record_so_far` are the reads.
 
 **Main choices.**
 1. **One new window, `BattleWindow`** (a `Screen`, centred over the shaded map, the mockup's layout), for live battles

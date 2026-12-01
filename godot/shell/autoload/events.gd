@@ -57,6 +57,10 @@ signal peace_made(tag: StringName, target: StringName, terms: StringName)
 signal battle_started(hex: Vector2i, attacker: StringName, defender: StringName)
 ## An army joined the battle at `hex`; `tag` is its country.
 signal battle_joined(hex: Vector2i, tag: StringName)
+## The player's walk opened the battle at `hex` to be fought round by round (BattleLive; only where Game.hosts_battles).
+signal battle_live(hex: Vector2i)
+## Round `day` of the live battle at `hex` was fought; the last one's battle_fought and battle_ended follow it.
+signal battle_day_fought(hex: Vector2i, day: int)
 ## The battle at `hex` was fought this season (its losses are in the event; a ribbon shows them).
 signal battle_fought(hex: Vector2i)
 ## A battle at `hex` ended; `record` is its battle record id, `winner` the side that won (&"" for a draw).

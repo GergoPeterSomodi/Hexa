@@ -1,9 +1,10 @@
 @warning_ignore_start("integer_division")
 ## A battle's life (docs/architecture/m7-build-spec.md 4.6, 4.7, 5.3; M7 plan B8): a battle starts when an army attacks, joins or
-## storms (engage, from the movement phase), is fought in the battles phase (season) by Combat.fight on the live ground, and is
-## settled by BattleEnd. The only writer of game.battles, battle_records, next_record_id and battle_names. Every army, unit and
-## fortress change goes through its door (Armies, Occupation, Wars, People). Luck: game.luck.world, through the fight alone.
-## Integer maths; no engine calls. The save body (to_dict, from_dict) cross-checks every id it holds.
+## storms (engage, from the movement phase), is fought in the battles phase (season) by Combat.fight on the live ground (at
+## once for a walk: fight_now; round by round for the player's own walk where the shell hosts it: BattleLive, end_live), and
+## is settled by BattleEnd. The only writer of game.battles, battle_records, next_record_id and battle_names. Every army,
+## unit and fortress change goes through its door (Armies, Occupation, Wars, People). Luck: game.luck.world, through the
+## fight alone. Integer maths; no engine calls. The save body (to_dict, from_dict) cross-checks every id it holds.
 ## Engage is called with the army still on its stand hex: when it takes the step it moves the army onto the battle hex
 ## (Armies.set_hex) and returns true; a false return changes nothing.
 class_name Battles
@@ -449,8 +450,19 @@ static func armies_of(game: Game, battle: Battle) -> Array[Army]:
 	return out
 
 
-## Fights one battle and keeps its record (the oldest records go past battle_records_kept). Returns the record's id, -1 when no
-## day was fought. The one private path of the phase and of fight_now.
+## The end of a battle fought round by round (BattleLive): it leaves game.battles and is settled, with the occupation flushed
+## and the sight refreshed, as fight_now does a battle fought at once. input, result (Combat.result) and luck_before are those
+## of the rounds fought. Returns the record's id.
+static func end_live(game: Game, battle: Battle, input: Dictionary, result: Dictionary, luck_before: int) -> int:
+	game.battles.erase(battle)
+	var id := _settle(game, battle, input, result, luck_before, true)
+	Occupation.flush(game)
+	Sight.refresh(game)
+	return id
+
+
+## Fights one battle and settles it. Returns the record's id, -1 when no day was fought. The one private path of the phase
+## and of fight_now.
 static func _fight(game: Game, b: Battle, now: bool = false) -> int:
 	var war := _war(game)
 	var input := input_of(game, b)
@@ -461,7 +473,13 @@ static func _fight(game: Game, b: Battle, now: bool = false) -> int:
 		BattleEnd.peace(game, b)
 		return -1
 	var luck_before := game.luck.world.get_state()
-	var result := Combat.fight(war, input, game.luck.world)
+	return _settle(game, b, input, Combat.fight(war, input, game.luck.world), luck_before, now)
+
+
+## Settles a fought battle (BattleEnd.apply), ends the season of its armies and keeps its record (the oldest records go past
+## battle_records_kept). Returns the record's id.
+static func _settle(game: Game, b: Battle, input: Dictionary, result: Dictionary, luck_before: int, now: bool) -> int:
+	var war := _war(game)
 	var id := game.next_record_id
 	game.next_record_id += 1
 	var rec := BattleEnd.apply(game, b, input, result, luck_before, id, Battles.retreat_path, now)

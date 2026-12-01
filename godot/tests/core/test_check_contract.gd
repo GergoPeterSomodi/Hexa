@@ -5,8 +5,8 @@
 ## Moves in the month (moves-build-spec.md 8.2, MV4): march, Continue and storm now walk (and may fight) in their do half; the pair
 ## rule must still hold, so the picks weight Continue and storm up (RandomPlayer.next's `moves`). The contract is unchanged.
 ## Multi-leg marches (MV19, R63): marches with random stops (RandomPlayer.next's `stops`) keep the pair rule too.
-## RQ2: the 3,000 picks cover RandomPlayer's fixed list; build_barracks is asked for by its own run, and the two lists
-## together are Actions.NAMES, so no action goes without the contract.
+## RQ2: the 3,000 picks cover RandomPlayer's fixed list; each action added since is asked for by a run of its own, and the
+## two lists together are Actions.NAMES, so no action goes without the contract.
 extends GutTest
 
 const ACTIONS := 3000
@@ -130,7 +130,7 @@ func test_building_a_barracks_keeps_its_check() -> void:
 	var problems: Array[String] = []
 	for n: int in 1500:
 		var tag := g.countries[_luck.randi_range(0, g.countries.size() - 1)].tag
-		var pick: Dictionary = RandomPlayer.next(g, tag, _luck, false, false, RandomPlayer.ADDED)
+		var pick: Dictionary = RandomPlayer.next(g, tag, _luck, false, false, ["build_barracks", "withdraw"] as Array[String])
 		var action := str(pick["action"])
 		if action == "build_barracks" or action == "cancel_work":
 			var logged := g.action_log.size()
@@ -172,6 +172,36 @@ func test_withdrawing_keeps_its_check() -> void:
 	assert_eq(problems.size(), 0, "the contract holds: %s" % str(problems.slice(0, 5)))
 	assert_gt(int(counts["ok"]), 0, "a company was withdrawn: %s" % str(counts))
 	assert_gt(int(counts["refused"]), 0, "a withdrawal was refused: %s" % str(counts))
+
+
+## BB4: the two actions of a live battle keep their checks, and while one is live every other pick is refused by the
+## same pair (the guard), changing nothing.
+func test_fighting_round_by_round_keeps_the_checks() -> void:
+	var counts := {}
+	var problems: Array[String] = []
+	var extra: Array[String] = ["battle_day", "battle_auto"]
+	var g: Game = null
+	for n: int in 600:
+		if g == null or g.live_battle == null:
+			g = BoardFixture.opened(BoardFixture.scene(n % 2 == 0))
+		var pick: Dictionary = RandomPlayer.next(g, g.player, _luck, false, false, extra)
+		if _luck.randi_range(0, 2) == 0:
+			var action: String = extra[0 if _luck.randi_range(0, 3) != 0 else 1]
+			pick = {"action": action, "args": RandomPlayer._args(g, g.player, action, _luck)}
+		var logged := g.action_log.size()
+		var live := g.live_battle != null
+		var problem := contract_problem(g, str(pick["action"]), pick["args"] as Dictionary)
+		if problem != "":
+			problems.append(problem)
+		var ran := g.action_log.size() > logged
+		if live and ran and not extra.has(str(pick["action"])):
+			problems.append("%s ran during a live battle" % pick["action"])
+		var key := "%s %s" % [pick["action"], "ok" if ran else "refused"]
+		counts[key] = int(counts.get(key, 0)) + 1
+	assert_eq(problems.size(), 0, "the contract holds: %s" % str(problems.slice(0, 5)))
+	for action: String in extra:
+		for outcome: String in ["ok", "refused"]:
+			assert_gt(int(counts.get("%s %s" % [action, outcome], 0)), 0, "%s %s: %s" % [action, outcome, counts])
 
 
 func test_marches_with_random_stops_keep_their_checks() -> void:

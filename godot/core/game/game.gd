@@ -30,7 +30,13 @@ var next_muster_id: int = 1
 ## The war state (docs/architecture/m7-build-spec.md 5.2); the writers are named beside each field.
 var wars: Array[War] = []                     # Wars; id order
 var next_war_id: int = 1                      # Wars
-var battles: Array[Battle] = []               # Battles; hex index order; empty at idle
+var battles: Array[Battle] = []               # Battles; hex index order; empty at idle but for the live battle
+## The shell can host a battle fought round by round (BattleLive): set by the shell, and by the replay for a record that
+## opened one. Off by default: every battle is then fought at once or in the season. Not saved, not in the digest.
+var hosts_battles := false
+## The battle being fought round by round, or null (BattleLive alone writes it): not saved, not in the digest. While it is
+## held, check, act, the season's end, a save and the developer's changes are refused (BattleLive.guard).
+var live_battle: LiveBattle = null
 var battle_records: Array[BattleRecord] = []  # Battles; id order, the newest kept
 var next_record_id: int = 1                   # Battles
 var battle_names: Dictionary = {}             # Battles: place (String) -> battles named there
@@ -144,6 +150,11 @@ func has_countries() -> bool:
 	return scenario != null
 
 
+## True while a battle of `battles` is being fought round by round.
+func battle_held() -> bool:
+	return live_battle != null and battles.has(live_battle.battle)
+
+
 ## Queues an event for the shell, stamps it with the turn, and chronicles it when it is notable. Rules call this and
 ## never append to `events` themselves.
 func emit(event: Dictionary) -> void:
@@ -173,7 +184,8 @@ func date_text() -> String:
 
 
 ## Makes the game AI-only (the developer's Watch, tools and tests): only during the pick (no player yet), in a game with
-## countries, once. Logged for the replay; false (nothing changed or logged) otherwise.
+## countries, once. Logged for the replay; false (nothing changed or logged) otherwise. (A battle is live only after the
+## pick, so it needs no guard.)
 func watch() -> bool:
 	if not has_countries() or player != &"" or ai_only:
 		return false
@@ -185,8 +197,10 @@ func watch() -> bool:
 
 ## Developer transfer of land (logged for the replay): Territory.transfer plus its action log record. As at a peace, the
 ## sieges it leaves without a war with the owner lift first (Sieges.end_for_transfer), and armies on land it closes to
-## them go home (Wars.send_armies_home).
+## them go home (Wars.send_armies_home). As every developer change below, refused (nothing changed) while a battle is live.
 func dev_transfer(hexes: Array[Vector2i], to_id: int) -> int:
+	if battle_held():
+		return 0
 	# M7 (5.4): the land that will change owner is released from any occupation first (one controllers_changed); a refused
 	# or no-op transfer releases nothing.
 	var moving: Array[Vector2i] = Occupation.changing_hexes.call(self, hexes, to_id)
@@ -210,7 +224,7 @@ func dev_transfer(hexes: Array[Vector2i], to_id: int) -> int:
 ## Developer transfer of ducats (logged for the replay): Treasury.move with the reason `dev`; the amount is cut to
 ## plus or minus DEV_LIMIT. False in a map-only game, for an unknown tag or when the treasury would pass its limit.
 func dev_money(tag: StringName, amount: int) -> bool:
-	if not has_countries():
+	if not has_countries() or battle_held():
 		return false
 	var cut := clampi(amount, -DEV_LIMIT, DEV_LIMIT)
 	var done: bool = Treasury.move.call(self, tag, cut, &"dev")
@@ -225,7 +239,7 @@ func dev_money(tag: StringName, amount: int) -> bool:
 ## map-only game, a result over People.PEOPLE_MAX).
 func dev_people(hex: Vector2i, people_value: int) -> bool:
 	var i := map.index_of(hex) if map != null else -1
-	if i < 0 or state == null or people_value < 0 or i >= state.people.size():
+	if i < 0 or state == null or people_value < 0 or i >= state.people.size() or battle_held():
 		return false
 	var done: bool = People.move.call(self, hex, people_value - state.people[i], &"dev")
 	if done:
@@ -237,7 +251,7 @@ func dev_people(hex: Vector2i, people_value: int) -> bool:
 ## Developer transfer of goods (logged for the replay): Stores.move with the flow `dev`; the amount is cut to plus or
 ## minus DEV_LIMIT and a take to what the stores hold. False in a map-only game, for an unknown tag or good.
 func dev_goods(tag: StringName, good: int, amount: int) -> bool:
-	if not has_countries():
+	if not has_countries() or battle_held():
 		return false
 	var cut := clampi(amount, -DEV_LIMIT, DEV_LIMIT)
 	var held: Country = Countries.by_tag.call(self, tag)
@@ -253,7 +267,7 @@ func dev_goods(tag: StringName, good: int, amount: int) -> bool:
 ## Developer barracks (logged for the replay, recruitment-queue.md 6): Recruiting.finish on a settlement, whatever its
 ## size and owner. False (nothing logged) in a map-only game, on a hex with no settlement or one with a barracks.
 func dev_barracks(hex: Vector2i) -> bool:
-	if not has_countries():
+	if not has_countries() or battle_held():
 		return false
 	var verdict: Dictionary = Recruiting.finish.call(self, hex)
 	if bool(verdict["ok"]):
@@ -266,7 +280,7 @@ func dev_barracks(hex: Vector2i) -> bool:
 ## at once (Recruiting.dev_finish), their army with no move points left this season. The ids placed, in order; none placed:
 ## nothing logged.
 func dev_muster(ids: Array[int]) -> Array[int]:
-	if not has_countries():
+	if not has_countries() or battle_held():
 		return [] as Array[int]
 	var placed: Array[int] = Recruiting.dev_finish.call(self, ids)
 	if not placed.is_empty():
@@ -280,17 +294,28 @@ func check(action: String, args: Dictionary) -> Dictionary:
 	var pair := Actions.pair_of(action)
 	if pair.is_empty():
 		return {"ok": false, "reason": "unknown action: " + action}
+	var held: Dictionary = BattleLive.guard.call(self, action)  # by reference, as above
+	if not bool(held["ok"]):
+		return held
 	return pair[0].call(self, args)
 
 
-## Does the action (after checking again): {ok, reason}. A refused action changes nothing and queues nothing.
+## Does the action (after checking again): {ok, reason}. A refused action changes nothing and queues nothing. The log's
+## record of an action that opened a live battle says `live`, so the replay opens it too.
 func act(action: String, args: Dictionary) -> Dictionary:
 	var pair := Actions.pair_of(action)
 	if pair.is_empty():
 		return {"ok": false, "reason": "unknown action: " + action}
+	var held: Dictionary = BattleLive.guard.call(self, action)
+	if not bool(held["ok"]):
+		return held
+	var before := live_battle
 	var verdict: Dictionary = pair[1].call(self, args)
 	if bool(verdict.get("ok", false)):
-		action_log.append({"turn": turn, "action": action, "args": Chronicle.plain(args)})
+		var record := {"turn": turn, "action": action, "args": Chronicle.plain(args)}
+		if live_battle != null and live_battle != before:
+			record["live"] = true
+		action_log.append(record)
 		version += 1
 	return verdict
 

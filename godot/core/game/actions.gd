@@ -9,13 +9,15 @@
 ##   declare_war {target, tag}   (Wars, M7 B5)
 ##   make_peace {target, terms, tag}   (Wars, M7 B11)
 ##   storm {army, goal, tag}   (Movement, M7 B12)   set_standing {army, standing, tag}   (Military, M7 B12)
+##   battle_day {hex, stance, tag} fights one round of the live battle, battle_auto {hex, tag} the rest (BattleLive, BB4);
+##   while a battle is live they are the only actions Game allows.
 ## build, upgrade, clear and build_barracks begin a work (Works); the works phase puts the piece or the barracks.
 class_name Actions
 extends RefCounted
 
 const NAMES: Array[String] = ["build", "upgrade", "clear", "cancel_work", "choose_country", "set_tax", "raise",
 	"split_army", "merge_armies", "disband", "march", "halt", "continue_march", "declare_war", "make_peace", "storm",
-	"set_standing", "build_barracks", "withdraw"]
+	"set_standing", "build_barracks", "withdraw", "battle_day", "battle_auto"]
 
 static var _test_pairs: Dictionary[String, Array] = {}
 
@@ -61,6 +63,10 @@ static func pair_of(action: String) -> Array[Callable]:
 			return [Movement.storm_check, Movement.storm]
 		"set_standing":
 			return [Military.standing_check, Military.set_standing]
+		"battle_day":
+			return [BattleLive.day_check, BattleLive.battle_day]
+		"battle_auto":
+			return [BattleLive.auto_check, BattleLive.battle_auto]
 	if _test_pairs.has(action):
 		var raw: Array = _test_pairs[action]
 		var typed: Array[Callable] = [raw[0] as Callable, raw[1] as Callable]

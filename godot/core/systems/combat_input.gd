@@ -58,6 +58,7 @@ static func validate(war: WarDef, input: Dictionary, unit_count: int = -1) -> Ar
 	_check_ground(errors, input["ground"])
 	_check_width(errors, input)
 	_check_stance(errors, input["stance"], input["can_retreat"])
+	_check_own_retreat(errors, input)
 	_check_fighters(errors, war, input["fighters"], assault, unit_count)
 	_check_garrison(errors, war, input["garrison"], assault)
 	return errors
@@ -120,6 +121,21 @@ static func _check_stance(errors: Array[String], stance: Variant, retreat: Varia
 		if typeof(st[side]) != TYPE_STRING or not ["attack", "hold", "withdraw"].has(str(st[side])):
 			errors.append("input: stance %s must be attack, hold or withdraw" % side)
 		_check_flag(errors, rt[side], "can_retreat %s" % side)
+
+
+## `own_retreat` is optional (can_retreat's flags when absent): a flag a side, a hex of its own land to fall back to.
+static func _check_own_retreat(errors: Array[String], input: Dictionary) -> void:
+	if not input.has("own_retreat"):
+		return
+	var value: Variant = input["own_retreat"]
+	if not (value is Dictionary):
+		errors.append("input: own_retreat must be a dictionary")
+		return
+	for side: String in ["att", "def"]:
+		if not (value as Dictionary).has(side):
+			errors.append("input: own_retreat needs '%s'" % side)
+			continue
+		_check_flag(errors, (value as Dictionary)[side], "own_retreat %s" % side)
 
 
 static func _check_fighters(errors: Array[String], war: WarDef, value: Variant, assault: bool, unit_count: int) -> void:
@@ -228,9 +244,11 @@ static func state(war: WarDef, input: Dictionary, rng: Rng) -> CombatState:
 	st.river = bool(input["river"])
 	var sd: Dictionary = input["stance"]
 	var rt: Dictionary = input["can_retreat"]
+	var own: Dictionary = input.get("own_retreat", rt)
 	for side: int in 2:
 		var side_name: String = "att" if side == 0 else "def"
 		st.can_retreat[side] = bool(rt[side_name])
+		st.own_retreat[side] = bool(own[side_name])
 		var s: String = str(sd[side_name])
 		if s == "withdraw" and not bool(rt[side_name]):
 			s = "hold"

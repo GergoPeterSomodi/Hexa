@@ -15,11 +15,12 @@ const CAUSE_WORDS: Dictionary = {"stance": "order", "timer": "cap", "centre": "c
 
 @warning_ignore_start("integer_division")
 ## Settles a fought battle and returns its record (id `id`). input is the Combat input (the record keeps its plain form), result
-## Combat.fight's output, luck_before the luck state before its first day. Writes the armies through Armies, the fortress through
-## Occupation, the war through Wars, and queues battle_fought and battle_ended.
+## Combat.fight's or Combat.result's (its orders are kept in the record), luck_before the luck state before its first day.
+## Writes the armies through Armies, the fortress through Occupation, the war through Wars, and queues battle_fought and
+## battle_ended.
 static func apply(game: Game, battle: Battle, input: Dictionary, result: Dictionary, luck_before: int, id: int,
 		retreat_fn: Callable, now: bool = false) -> BattleRecord:
-	var rec := _record(game, battle, input, result, luck_before, id)
+	var rec := record_of(game, battle, input, result, luck_before, id)
 	var raw: Dictionary = result["end"]
 	var loser := _loser_side(raw)
 	var defender_field := _field_count(input)
@@ -27,7 +28,7 @@ static func apply(game: Game, battle: Battle, input: Dictionary, result: Diction
 	var retreat := Army.NO_HEX
 	var surrendered := false
 	if loser >= 0 and not _side_armies(game, battle, loser).is_empty():
-		var path: Array = _beaten(game, battle, loser, raw, rec.end, retreat_fn, now)
+		var path: Array = _beaten(game, battle, loser, rec, raw, retreat_fn, now)
 		if path.is_empty():
 			_surrender(game, battle, loser, rec.end)
 			surrendered = true
@@ -84,8 +85,10 @@ static func _id_of(game: Game, tag: String) -> int:
 # --- the record and the fight's losses -------------------------------------------------------------------------------
 
 
-## The record of the battle as the fight left it (the end's words mapped in apply).
-static func _record(game: Game, battle: Battle, input: Dictionary, result: Dictionary, luck_before: int, id: int) -> BattleRecord:
+## The record of the battle as the fight left it, with the orders it was fought with (the end's words mapped in apply). A
+## battle still being fought gives its record so far from an empty end (BattleLive.record_so_far). A new object.
+static func record_of(game: Game, battle: Battle, input: Dictionary, result: Dictionary, luck_before: int,
+		id: int) -> BattleRecord:
 	var rec := BattleRecord.new()
 	rec.id = id
 	rec.turn = game.turn
@@ -98,6 +101,7 @@ static func _record(game: Game, battle: Battle, input: Dictionary, result: Dicti
 	rec.luck_before = luck_before
 	rec.frames.assign(result["frames"])
 	rec.end = (result["end"] as Dictionary).duplicate(true)
+	rec.orders.assign((result.get("orders", []) as Array).duplicate(true))
 	return rec
 
 
@@ -154,14 +158,19 @@ static func _book_fight_losses(game: Game, battle: Battle, end: Dictionary) -> v
 
 
 ## The retreat of the beaten side: its walk (Battles.retreat_path) when it has a spot; the walk is applied and [] is returned
-## when it has none (the caller surrenders the side). A Withdraw (stance) goes only to its own land.
-static func _beaten(game: Game, battle: Battle, loser: int, raw: Dictionary, end: Dictionary, retreat_fn: Callable,
+## when it has none (the caller surrenders the side). A Withdraw (stance) goes only to its own land. An ordered one was
+## allowed only with such a hex (CombatOrders.check), so it still finds it when the companies the fight took have opened a
+## nearer way that does not lead home (BattleRetreat.trapped_own_path).
+static func _beaten(game: Game, battle: Battle, loser: int, rec: BattleRecord, raw: Dictionary, retreat_fn: Callable,
 		now: bool = false) -> Array:
 	var armies := _side_armies(game, battle, loser)
+	var tag := _tag_of(battle, loser)
 	var own := str(raw["how"]) == "withdraw" and str(raw["cause"]) == "stance"
-	var path: Array = retreat_fn.call(game, _tag_of(battle, loser), armies, battle.hex, own)
+	var path: Array = retreat_fn.call(game, tag, armies, battle.hex, own)
+	if path.is_empty() and own and rec.orders.any(func(o: Dictionary) -> bool: return int(o["side"]) == loser):
+		path = BattleRetreat.trapped_own_path(game, tag, armies, battle.hex)
 	if not path.is_empty():
-		_retreat(game, battle, loser, armies, path, end, now)
+		_retreat(game, battle, loser, armies, path, rec.end, now)
 	return path
 
 

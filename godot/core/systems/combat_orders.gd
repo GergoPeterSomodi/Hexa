@@ -2,7 +2,9 @@
 ## default (the stance of the day before, or the input's on day 1), {stance: "withdraw"} the one order of this version.
 ## check() says in words why an order is refused, normal() gives the form a record keeps, and give() is the one place an
 ## order changes a fight. A Withdraw once given stands: the side leaves at the end of the first day from withdraw_day that
-## it does not break or die on (CombatDay.finish). Pure: no luck, no engine calls.
+## it does not break or die on (CombatDay.finish). An ordered Withdraw needs a hex of the side's own land to fall back to
+## (the owner, 2026-12-01: CombatState.own_retreat, from the input's `own_retreat`); the computer's pull-out will take the
+## same check. Pure: no luck, no engine calls.
 class_name CombatOrders
 extends RefCounted
 
@@ -14,8 +16,9 @@ const OVER := "the battle is over"
 const NOT_YET := "not in this version"
 const TOO_EARLY := "you can withdraw from the second round"
 const TOO_EARLY_ROUND := "you can withdraw from round %d"
-## The caller adds the place's name ("from Cerano").
-const NO_RETREAT := "no hex to fall back to"
+## No hex of the side's own land to fall back to (no hex at all among them). The caller adds the place's name ("from
+## Cerano").
+const NO_RETREAT := "no hex of your own to fall back to"
 
 
 ## Whether a side (0 attacker, 1 defender) may be given these orders for the next day of the fight: {ok, reason}, the reason
@@ -35,7 +38,7 @@ static func check(st: CombatState, side: int, orders: Dictionary) -> Dictionary:
 	if st.day + 1 < st.war.withdraw_day:
 		var from: int = st.war.withdraw_day
 		return _refused(TOO_EARLY if from == 2 else TOO_EARLY_ROUND % from)
-	if not bool(st.can_retreat[side]):
+	if not bool(st.can_retreat[side]) or not bool(st.own_retreat[side]):
 		return _refused(NO_RETREAT)
 	return {"ok": true, "reason": ""}
 
@@ -58,13 +61,28 @@ static func normal(orders: Dictionary) -> Dictionary:
 
 
 ## Gives a side its orders for the next day, before the day is fought: an allowed order that is not the default changes the
-## side's stance and is noted in st.orders_played. A refused order changes nothing (a caller that must say why asks check).
+## side's stance and is noted in st.orders_played. A second order of a side for the same day takes the first one's place,
+## and the list stays in the record's order (by day, the attacker before the defender). A refused order changes nothing (a
+## caller that must say why asks check).
 static func give(st: CombatState, side: int, orders: Dictionary) -> void:
 	var order := normal(orders)
 	if order.is_empty() or not bool(check(st, side, order)["ok"]):
 		return
 	st.stance[side] = str(order[STANCE])
-	st.orders_played.append({"day": st.day + 1, "side": side, "orders": order})
+	_note(st.orders_played, {"day": st.day + 1, "side": side, "orders": order})
+
+
+## Puts an order of the next day into the list: in place of the side's order of that day, or where the record keeps it.
+static func _note(played: Array[Dictionary], entry: Dictionary) -> void:
+	var at := played.size()
+	while at > 0 and int(played[at - 1]["day"]) == int(entry["day"]):
+		if int(played[at - 1]["side"]) == int(entry["side"]):
+			played[at - 1] = entry
+			return
+		if int(played[at - 1]["side"]) < int(entry["side"]):
+			break
+		at -= 1
+	played.insert(at, entry)
 
 
 static func _empty(value: Variant) -> bool:

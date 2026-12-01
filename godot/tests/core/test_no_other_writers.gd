@@ -38,6 +38,8 @@ const START_TURN_FIELDS: Array[String] = ["start_turn"]
 const BATTLE_FIELDS: Array[String] = ["battles", "battle_records", "next_record_id", "battle_names"]
 const BATTLE_VALUE_FIELDS: Array[String] = ["tick", "assault", "storm_from", "storm_cut", "crossing", "uphill", "river"]
 const BATTLE_RECORD_FIELDS: Array[String] = ["attacker", "defender"]
+## BB4: the live battle, held in memory on the game.
+const LIVE_FIELDS: Array[String] = ["live_battle"]
 const SIEGE_FIELDS: Array[String] = ["sieges", "siege_names"]
 const SIEGE_VALUE_FIELDS: Array[String] = ["progress", "besieger"]
 const OCCUPATION_FIELDS: Array[String] = ["occupier", "garrison", "unsupported"]
@@ -84,6 +86,7 @@ func _guards() -> Array:
 		[BATTLE_FIELDS, _door("battles", "battle battle_record")],
 		[BATTLE_VALUE_FIELDS, _door("battles", "battle")],
 		[BATTLE_RECORD_FIELDS, _door("battles", "battle battle_record")],
+		[LIVE_FIELDS, _door("battle_live", "")],
 		[SIEGE_FIELDS, _door("sieges", "siege")],
 		[SIEGE_VALUE_FIELDS, _door("sieges", "siege")],
 		[OCCUPATION_FIELDS, _door("occupation", "map_state")],

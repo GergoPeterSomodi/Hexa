@@ -23,6 +23,10 @@ const ORDERS_A_SEASON := 2
 const SLOT := "1"
 
 var _dir := ""
+## The shell hosts battles (BB4): the player's are then fought round by round through battle_day and battle_auto.
+var _hosted := false
+## The game as it was inside a live battle, the first time: {log, digest, ai (the AI's luck state)}.
+var _inside := {}
 
 
 func before_each() -> void:
@@ -39,6 +43,7 @@ func after_each() -> void:
 ## The game at its start, everything after it logged: Savoy chosen and given money and goods (logged developer moves).
 func _start(defs: GameDefs) -> Game:
 	var g := Game.new_scenario(EconomyFixture.map(), defs, defs.scenarios[defs.scenarios.size() - 1], SEED)
+	g.hosts_battles = _hosted
 	assert_true(bool(g.act("choose_country", {"tag": S})["ok"]))
 	return g
 
@@ -75,6 +80,31 @@ func _order(g: Game, action: String, args: Dictionary, counts: Dictionary) -> vo
 	if not walk.is_empty():
 		_count(counts, "player walks", 1 if int(walk["steps"]) > 0 else 0)
 		_count(counts, "player battles at once", 1 if int(walk["battle"]) >= 0 else 0)
+	if g.live_battle != null:
+		_fight_live(g, counts)
+
+
+## Fights the live battle with the player's actions, drawn from the battle's own seed: rounds, now and then a withdrawal
+## (when allowed) or Auto.
+func _fight_live(g: Game, counts: Dictionary) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = SEED * 100000 + g.next_record_id
+	_count(counts, "live battles")
+	var hex := g.live_battle.battle.hex
+	assert_false(bool(Season.run(g)["ok"]), "no season ends in a live battle")
+	while g.live_battle != null:
+		var args := {"hex": hex, "tag": S}
+		var action := "battle_day"
+		var roll := rng.randi_range(0, 9)
+		if roll < 2:
+			action = "battle_auto"
+		elif roll < 7 and bool(g.check("battle_day", {"hex": hex, "tag": S, "stance": "withdraw"})["ok"]):
+			args["stance"] = "withdraw"
+			_count(counts, "withdrawals")
+		assert_true(bool(g.act(action, args)["ok"]), action)
+		_count(counts, action)
+		if _inside.is_empty() and g.live_battle != null:
+			_inside = {"log": g.action_log.duplicate(true), "digest": g.digest(), "ai": g.luck.ai.get_state()}
 
 
 ## The places an army of Savoy may go: enemy armies in sight first, then the enemies' land nearest to it, then its own land.
@@ -191,6 +221,14 @@ func _replayed(g: Game, log: Array[Dictionary]) -> Game:
 ## The whole game: {game, counts, loaded (the game saved mid-season and played on), digests, loaded_digests, saved_turn}.
 func _play() -> Dictionary:
 	var defs := EconomyFixture.defs(false, false)
+	if _hosted:
+		# Slower battles (a test's numbers, on a copy of the war), so that rounds follow each other and some are withdrawn from.
+		defs.war = EconomyFixture.war_copy(defs.war)
+		defs.war.morale_per_loss = 1
+		defs.war.front_drain = 0
+		defs.war.reserve_drain = 0
+		defs.war.centre_shock = 0
+		defs.war.flank_morale = 0
 	var g := _start(defs)
 	var counts := {}
 	var hook := _attach(g, counts)
@@ -204,6 +242,7 @@ func _play() -> Dictionary:
 			_play_orders(loaded, {})
 		elif n + 1 >= SAVE_FROM and _mid_season(g):
 			loaded = _through_a_file(g)
+			loaded.hosts_battles = _hosted
 			assert_eq(loaded.digest(), g.digest(), "the mid-season save loads to the same digest")
 			assert_eq(var_to_bytes(Snapshot.of(loaded)), var_to_bytes(Snapshot.of(g)), "save, load, save: byte-equal")
 			for a: Army in g.armies:
@@ -238,6 +277,41 @@ func test_twenty_seasons_replay_and_a_mid_season_save_plays_on_alike() -> void:
 	assert_eq(after, digests.slice(digests.size() - after.size()), "the loaded game plays on alike")
 	assert_eq(_replayed(g, g.action_log).digest(), g.digest(), "the replay of the log gives the live digest")
 	assert_eq(var_to_bytes(Snapshot.of(_through_a_file(g))), var_to_bytes(Snapshot.of(g)), "the last save is byte-equal")
+
+
+## BB4: the same twenty seasons with the shell hosting battles: the player's are fought round by round, the computer's
+## at once as ever; the log replays to the same digest, as does a log that ends inside a battle. P: the log without a
+## march's `live` mark.
+func test_battles_fought_round_by_round_replay_to_the_same_digest() -> void:
+	_hosted = true
+	var got := _play()
+	var g := got["game"] as Game
+	var counts := got["counts"] as Dictionary
+	gut.p("hosted: counts %s" % [str(counts)])
+	assert_eq(g.turn, SEASONS + 1)
+	for key: String in ["live battles", "battle_day", "battle_auto", "withdrawals", "ai battles at once"]:
+		assert_gt(int(counts.get(key, 0)), 0, "the run has %s" % key)
+	assert_eq(int(counts.get("player battles at once", 0)), 0, "every battle of the player's was fought round by round")
+	var after := got["loaded_digests"] as Array[String]
+	var digests := got["digests"] as Array[String]
+	assert_eq(after, digests.slice(digests.size() - after.size()), "the loaded game plays on alike")
+	var again := _replayed(g, g.action_log)
+	assert_eq(again.digest(), g.digest(), "the replay of the log gives the live digest")
+	assert_eq(again.action_log, g.action_log, "the replay writes the same log, its live marks too")
+	assert_false(again.hosts_battles, "the replay leaves the game hosting none")
+	assert_false(_inside.is_empty(), "a battle was seen from inside")
+	var head: Array[Dictionary] = []
+	head.assign(_inside["log"] as Array)
+	var halfway := Replay.run(g.map, g.defs, g.scenario.id, g.seed_value, head)
+	halfway.luck.ai.set_state(int(_inside["ai"]))
+	assert_not_null(halfway.live_battle, "the log ends inside a battle: it is live")
+	assert_eq(halfway.digest(), str(_inside["digest"]))
+	var unmarked: Array[Dictionary] = []
+	for record: Dictionary in g.action_log:
+		var copy := record.duplicate(true)
+		copy.erase("live")
+		unmarked.append(copy)
+	assert_ne(_replayed(g, unmarked).digest(), g.digest(), "P: without the marks the battles are fought at once")
 
 
 ## P: one march's goal changed in the log, and the replay's digest is another one.

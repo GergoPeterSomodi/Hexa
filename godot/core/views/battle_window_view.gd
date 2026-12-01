@@ -231,6 +231,8 @@ static func _side(ctx: Dictionary, side: int) -> Dictionary:
 	var known: Dictionary = ctx["known"]
 	var keys := BattleTiles.side_keys(known, side)
 	var last := not line_up and idx == r.frames.size() - 1
+	# The round shown: 0 at the line-up, before any order.
+	var day := 0 if line_up else BattleView.int_of(now["day"])
 	# The moment the header counts: after the last round, without those who surrendered.
 	var held := _without_taken(r, now) if last else now
 	var routed: PackedInt32Array = held["routed"]
@@ -268,7 +270,8 @@ static func _side(ctx: Dictionary, side: int) -> Dictionary:
 		"is_viewer": base["viewer_side"] == ROLES[side],
 		# The place for the side's general: none exists yet.
 		"general": {},
-		"stance": &"" if seen else _stance(r, side), "stance_text": shown["stance_text"],
+		"stance": &"" if seen else _stance(r, side, day),
+		"stance_text": "" if seen else BattleView.stance_text(r, side, day),
 		"pulled_out": not line_up and BattleView.int_of(now["withdrew"]) == side + 1,
 		"men": men, "start": shown["start"], "companies": -1 if seen else standing, "ran_count": -1 if seen else ran,
 		"families": [] if seen else _families(known, keys, held),
@@ -302,8 +305,12 @@ static func _losses(r: BattleRecord, side: int, first: int, last: int) -> Dictio
 	return {"killed": killed, "wounded": wounded, "captured": 0, "lost": killed + wounded}
 
 
-## The stance a side's hits were fought with: the input's, a withdraw with no hex to fall back to being a hold.
-static func _stance(r: BattleRecord, side: int) -> StringName:
+## The stance a side's hits of a round were fought with: its latest order up to the round, else the input's, a withdraw
+## with no hex to fall back to being a hold.
+static func _stance(r: BattleRecord, side: int, day: int) -> StringName:
+	var ordered := BattleView.ordered_stance(r, side, day)
+	if not ordered.is_empty():
+		return StringName(ordered)
 	var key := "att" if side == BattleView.SIDE_ATTACKER else "def"
 	var stances: Variant = r.input.get("stance", {})
 	var retreats: Variant = r.input.get("can_retreat", {})

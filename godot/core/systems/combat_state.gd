@@ -28,6 +28,9 @@ var river := false
 ## retreat being a hold, until an order changes it).
 var stance: PackedStringArray = PackedStringArray(["attack", "hold"])
 var can_retreat: Array = [false, false]
+## Per side: whether it has a hex of its own land to fall back to, which an ordered Withdraw needs (CombatOrders.check);
+## can_retreat's value where the input names none. It changes no day of the fight.
+var own_retreat: Array = [false, false]
 ## Every fighter, the garrison last; each is a dictionary with key, side, branch, men, full, attack, defence, fire, rank,
 ## morale, hungry.
 var fighters: Array[Dictionary] = []

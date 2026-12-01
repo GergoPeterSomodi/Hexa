@@ -32,6 +32,23 @@ phase and in the `march_on` phase (both through `Battles.fight_all`), so the End
 computer's at-once walks into the player's army wait for the battles phase (task BB18). The rest of this page holds where
 the plan's section 0 does not say otherwise.
 
+**Amended on 2026-12-01: where an ordered withdrawal may go, and the live battle as built (BB4).**
+
+- **The owner: an ordered Withdraw needs a hex of the side's "own land" to fall back to.** A side that could only flee to
+  unowned or enemy land is refused: "no hex of your own to fall back to" (the action adds the place: "... from Cerano").
+  Combat's input carries it as `own_retreat {att, def}` (optional; `can_retreat`'s flags when absent), and
+  `CombatOrders.check` reads both. This replaces R5's "a side that has a retreat" and R6's "Withdraw with no retreat" for
+  orders; **the computer's pull-out (R49) takes the same check** (BB16 must put the key into the input of every battle it
+  is asked for). A defender's standing Withdraw and beaten armies are unchanged. An allowed order never ends in surrender:
+  where the fight's losses open a nearer way that does not lead home, the walk through neutral land is still taken.
+- **R9, R10, R14 to R17 as built.** `Game.hosts_battles` (off by default, not saved) says the shell can show a live
+  battle; only then does the player's own march or storm open one instead of fighting it at once. It is held in
+  `Game.live_battle` (`LiveBattle`: input, luck before round 1, fight state, frames), never saved or digested. The
+  action log's record of the opening act says `live`, and `Replay` hosts exactly those. `BattleLive.record_so_far` gives
+  the transient record R28 reads. A tag that is not the player's is refused ("not your battle").
+- **R28 needs more than `of_live`:** `Combat.replay_traced` fights a record to the battle's end, so a view of a battle
+  still being fought must trace only the rounds in its record.
+
 **What it is, in one paragraph.** A battle the player is a side of is no longer fought out of sight: it is shown on a
 **board**, one **round** (a day of the fight) at a time. **Version 1 is watch only.** The line-up, the refills, the stances
 and the fire of guns and crossbows are automatic, as today. At each dawn the player sees both armies exactly, the lanes, the
@@ -546,11 +563,13 @@ D24). Q5, Q8, Q9 and Q10 were not asked: their recommended answers stand as defa
 - **R4** **Targets.** Not in v1 (D1): guns and crossbows fire as today (bombards at the centre, crossbowmen at
   `FILL_ORDER[k mod 3]`). Later (Appendix C).
 - **R5** **Stance and Withdraw.** The day's stance of each side is used for that day's hits (`stance_dealt`, `stance_taken`).
-  A side whose stance is Withdraw and that has a retreat leaves at the end of the **first** day `>= withdraw_day` (today:
-  `==`); both sides on Withdraw: the lower front morale, as today. The player's only stance change in v1 is to Withdraw
-  (either side, attacker included), from the second round; the computer's is the same order, by R49. The check refuses it for a side with no retreat ("no hex to fall
-  back to from Cerano"); the input's silent "withdraw without retreat is hold" stays for the computer's input. P: a Withdraw
-  on day 3 that does not leave; a standing day-1 Withdraw that leaves on another day than M7's.
+  A side whose stance is Withdraw and that has a retreat (an ordered one: a hex of its own land, the amendment of
+  2026-12-01) leaves at the end of the **first** day `>= withdraw_day` (today: `==`); both sides on Withdraw: the lower
+  front morale, as today. The player's only stance change in v1 is to Withdraw (either side, attacker included), from the
+  second round; the computer's is the same order, by R49. The check refuses it for a side with no hex of its own land to
+  fall back to ("no hex of your own to fall back to from Cerano"); the input's silent "withdraw without retreat is hold"
+  stays for the computer's input. P: a Withdraw on day 3 that does not leave; a standing day-1 Withdraw that leaves on
+  another day than M7's.
 - **R6** **`CombatOrders.check(st, side, orders) -> {ok, reason}`** is pure and names every refusal in words: an order other
   than Withdraw ("not in this version"); Withdraw before the second round ("you can withdraw from the second round");
   Withdraw with no retreat. P: each refusal planted once.
