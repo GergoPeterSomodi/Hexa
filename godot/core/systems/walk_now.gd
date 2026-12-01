@@ -5,9 +5,10 @@
 ## refreshed. A step onto an enemy army (or a storm's fortress) opens the battle, which is fought at once (Battles.fight_now): every
 ## army of both sides that fought ends its season (R27). The player's own walk, where the shell hosts battles (BattleLive.hosts,
 ## battle-board-build-plan.md BB4), leaves it open instead, to be fought round by round: the army stands on the battle hex with no
-## move points left, nothing is drawn, and the walk says `live`. An order that cannot walk now (no points left, a winter wait at
-## the first step) is kept as a standing march, which the movement phase walks (R20, R22). Luck: only the fight's, through
-## game.luck.world in act order (D23). Integer maths. Armies are written only through Armies.
+## move points left, nothing is drawn, and the walk says `live`. In a hosted season (SeasonBattles) the computer's walk
+## into a battle with the player leaves it for the battles phase, and the walk says `waits`. An order that cannot walk now
+## (no points left, a winter wait at the first step) is kept as a standing march, which the movement phase walks (R20, R22).
+## Luck: only the fight's, through game.luck.world in act order (D23). Integer maths. Armies are written only through Armies.
 class_name WalkNow
 extends RefCounted
 
@@ -15,8 +16,8 @@ const OWNS: Array[String] = []
 ## The reasons a walk stops (`stopped`): "" arrived; points: the season's points are spent, the rest of the route stands; room:
 ## the hex ahead is full of the country's companies, the rest stands; no_points: nothing walked, the order stands;
 ## winter: it waits at a closed pass; zoc: it stands beside an enemy and its season is over; battle: a battle was fought (`battle`
-## the record id, or `live` true and -1 for one opened to be fought round by round) or, with `battle` -1 and no `live`, a
-## battle of others is fought on the hex ahead; fog: a deep-fog step took the season's
+## the record id, or `live` true and -1 for one opened to be fought round by round, or `waits` true and -1 for one left for
+## the battles phase) or, with `battle` -1 and neither, a battle of others is fought on the hex ahead; fog: a deep-fog step took the season's
 ## points, or the next step is one and the army has walked (R36: the rest stands); the halt words of Movement (no_way, blocked,
 ## shaken, enemy, sighted: an enemy army it did not see when the walk began came into sight, the points kept, R32): the march
 ## halted; warned: the next hex is land of a country declared war on this season (FairWarning, R73): the points kept, the march
@@ -36,7 +37,7 @@ const SIGHTED := Movement.WHY_SIGHTED
 ## Walks the army's order now. {steps (taken), from, to (where the army stands after the act; its last hex when it is gone),
 ## stopped (see above), text (the halt's or the stop's words), points (left), full, standing (a march or storm order is left),
 ## battle (the record id of a battle fought, -1), via (the stops left, hex indices, R65)}, and live (true) only when the walk
-## opened a live battle.
+## opened a live battle, waits (true) only when it left one for the battles phase.
 static func walk(game: Game, army: Army) -> Dictionary:
 	var out := {"steps": 0, "from": army.hex, "to": army.hex, "stopped": ARRIVED, "text": "", "points": army.points,
 		"full": Allowance.full(game, army), "standing": _standing(army), "battle": -1,
@@ -77,16 +78,20 @@ static func _storm_here(game: Game, army: Army, out: Dictionary) -> Dictionary:
 	return _ended(game, army, out, army.hex)
 
 
-## The battle a walk of `army` opened: left open to be fought round by round where BattleLive hosts it (out.live; the army's
-## season is over from the opening, a storm's too; the sight refreshed as after a plain walk), else fought at once
-## (out.battle).
+## The battle a walk of `army` opened: left open to be fought round by round where BattleLive hosts it (out.live); in a
+## hosted season, a battle with the player left for the battles phase (out.waits: the computer's attack, BB18); either way
+## the army's season is over from the opening, a storm's too, and the sight refreshed as after a plain walk. Else fought at
+## once (out.battle).
 static func _open_or_fight(game: Game, army: Army, battle: Battle, out: Dictionary) -> void:
 	if BattleLive.hosts(game, army.tag) and BattleLive.open(game, battle):
 		out["live"] = true
-		Armies.set_points(game, army, 0)
-		Sight.refresh(game)
+	elif SeasonBattles.defers(game, battle):
+		out["waits"] = true
 	else:
 		out["battle"] = Battles.fight_now(game, battle)
+		return
+	Armies.set_points(game, army, 0)
+	Sight.refresh(game)
 
 
 ## The walk's stop word (see the header).

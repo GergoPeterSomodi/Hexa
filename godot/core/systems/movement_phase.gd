@@ -50,9 +50,10 @@ static func season(game: Game) -> void:
 ## above 0 and took no step in this End turn's movement phase walks one leg with the next season's full points and winter; a storm
 ## standing on its fortress waits for the battles phase (R29). The battles its walks open are fought now. The armies it walked
 ## and every army of those battles are marked MARK_NEXT (ready_units keeps their points); the MARK_PHASE marks are dropped.
-static func next_leg(game: Game) -> void:
+## False when a hosted season stops at one of its battles (Battles.fight_all): go on with fight_all, never with this again.
+static func next_leg(game: Game) -> bool:
 	if game == null:
-		return
+		return true
 	var done := game.leg_marks
 	game.leg_marks = {}
 	var pick := func(army: Army) -> bool:
@@ -64,11 +65,11 @@ static func next_leg(game: Game) -> void:
 	for w: MarchLeg in walks:
 		game.leg_marks[w.army.id] = MARK_NEXT
 	if game.battles.is_empty():
-		return
+		return true
 	for b: Battle in game.battles:
 		for a: Army in Battles.armies_of(game, b):
 			game.leg_marks[a.id] = MARK_NEXT  # R27: the battle ends their next season too
-	Battles.fight_all(game)
+	return Battles.fight_all(game)
 
 
 ## Plans the leg of every army with a march or storm order that `pick` takes, with the points it has left (`full` false) or its

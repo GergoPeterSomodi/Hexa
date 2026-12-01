@@ -2,11 +2,12 @@
 ## R12 to R17, as the amendments of its head leave them). The player's own march or storm opens it instead of fighting it
 ## at once (WalkNow), only while the shell says it can host one (Game.hosts_battles). Nothing is fought or drawn at the
 ## opening: each battle_day fights one round, battle_auto the rest, and the last round settles the battle as one fought at
-## once is (Battles.end_live). While it is live, every other action, End season, Save and the developer's changes are
-## refused (guard), so its luck draws follow one another on the world's stream and with default orders it is the battle
-## Battles.fight_now fights. It is held in memory (LiveBattle): never saved, never digested. A replay opens it where the
-## action log's record says `live` (Replay). The computer's side gives no order in this version. Integer maths; no engine
-## calls; the only luck is the fight's.
+## once is (Battles.end_live). A hosted End season opens the player's battles the same way (SeasonBattles). While it is
+## live, every other action, End season, Save and the developer's changes are refused (guard), so its luck draws follow
+## one another on the world's stream and with default orders it is the battle Battles.fight_now fights. It is held in
+## memory (LiveBattle): never saved, never digested. A replay opens it where the action log's record says `live`
+## (Replay). The computer's side gives no order in this version. Integer maths; no engine calls; the only luck is the
+## fight's.
 class_name BattleLive
 extends RefCounted
 
@@ -58,10 +59,11 @@ static func live(game: Game) -> Battle:
 	return game.live_battle.battle if game != null and game.battle_held() else null
 
 
-## "" when no battle is live, else the words that refuse whatever must wait for its end.
+## "" when nothing waits, else the words that refuse whatever must wait: for the live battle's end, or for a stopped
+## season to go on (SeasonBattles).
 static func blocked(game: Game) -> String:
 	var battle := live(game)
-	return HELD_WORDS % battle.name if battle != null else ""
+	return HELD_WORDS % battle.name if battle != null else SeasonBattles.blocked(game)
 
 
 ## Game's check of an action while a battle may be live: {ok, reason}. Only battle_day and battle_auto pass one.

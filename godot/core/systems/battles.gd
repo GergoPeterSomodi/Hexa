@@ -1,9 +1,9 @@
 @warning_ignore_start("integer_division")
 ## A battle's life (docs/architecture/m7-build-spec.md 4.6, 4.7, 5.3; M7 plan B8): a battle starts when an army attacks, joins or
 ## storms (engage, from the movement phase), is fought in the battles phase (season) by Combat.fight on the live ground (at
-## once for a walk: fight_now; round by round for the player's own walk where the shell hosts it: BattleLive, end_live), and
-## is settled by BattleEnd. The only writer of game.battles, battle_records, next_record_id and battle_names. Every army,
-## unit and fortress change goes through its door (Armies, Occupation, Wars, People). Luck: game.luck.world, through the
+## once for a walk: fight_now; round by round for the player's own walk where the shell hosts it, and for a battle a hosted
+## season waits at: BattleLive, end_live, SeasonBattles), and is settled by BattleEnd. The only writer of game.battles,
+## battle_records, next_record_id and battle_names. Every army, unit and fortress change goes through its door (Armies, Occupation, Wars, People). Luck: game.luck.world, through the
 ## fight alone. Integer maths; no engine calls. The save body (to_dict, from_dict) cross-checks every id it holds.
 ## Engage is called with the army still on its stand hex: when it takes the step it moves the army onto the battle hex
 ## (Armies.set_hex) and returns true; a false return changes nothing.
@@ -393,35 +393,47 @@ static func _place_text(game: Game, hex: Vector2i, seen: bool = true) -> String:
 
 ## The battles phase: first every storm order standing on its goal starts its assault; then every battle, in hex index order, is
 ## fought (Combat.fight on input_of, luck from game.luck.world) and settled (BattleEnd.apply). game.battles is empty after it.
-static func season(game: Game) -> void:
+## False when a hosted season stops at a battle (fight_all): go on with fight_all, never with this again.
+static func season(game: Game) -> bool:
 	if game == null or game.map == null or game.defs == null or game.defs.war == null:
 		game.battles.clear()
-		return
+		return true
 	var armies: Array[Army] = []
 	armies.assign(game.armies)
 	for a: Army in armies:
 		if a.order == Army.ORDER_STORM and a.hex == a.goal and at(game, a.hex) == null:
 			engage(game, a, a.hex, 0, -1)
-	fight_all(game)
+	return fight_all(game)
 
 
 ## Fights every open battle, in hex index order, as the battles phase does (Combat.fight on input_of, BattleEnd.apply, the
 ## retreats as phase walks), then flushes the occupation and refreshes the sight. game.battles is empty after it. The battles
 ## phase calls it after the storms' assaults; the End-turn leg (MovementPhase.next_leg, moves-build-spec.md R22a) for the
-## battles its walks opened.
-static func fight_all(game: Game) -> void:
+## battles its walks opened. A hosted season (SeasonBattles) stops at a battle its hook wants: false, with that battle live
+## and it and the later ones still in game.battles; called again once it is fought, it goes on. True when none is left.
+static func fight_all(game: Game) -> bool:
 	if game.map == null or game.defs == null or game.defs.war == null:
 		game.battles.clear()
-		return
+		return true
+	if SeasonBattles.waiting(game) != null:
+		return false
 	var list: Array[Battle] = []
 	list.assign(game.battles)
 	list.sort_custom(func(x: Battle, y: Battle) -> bool: return game.map.index_of(x.hex) < game.map.index_of(y.hex))
-	game.battles.clear()
 	for b: Battle in list:
+		if SeasonBattles.hosted(game) and not SeasonBattles.stands(game, b):
+			game.battles.erase(b)
+			BattleEnd.peace(game, b)  # its army was sent away, or the fortress changed hands, before the phase (BB18)
+			continue
+		if SeasonBattles.stop_at(game, b):
+			return false
+		game.battles.erase(b)
 		_fight(game, b)
-	if not list.is_empty():
+	if not list.is_empty() or SeasonBattles.owes_flush(game):
 		Occupation.flush(game)
 		Sight.refresh(game)
+		SeasonBattles.flushed(game)
+	return true
 
 
 ## Fights one battle at once (moves-build-spec.md R26, D10), as a march or a storm does in the act: the battle leaves
@@ -451,13 +463,16 @@ static func armies_of(game: Game, battle: Battle) -> Array[Army]:
 
 
 ## The end of a battle fought round by round (BattleLive): it leaves game.battles and is settled, with the occupation flushed
-## and the sight refreshed, as fight_now does a battle fought at once. input, result (Combat.result) and luck_before are those
-## of the rounds fought. Returns the record's id.
+## and the sight refreshed, as fight_now does a battle fought at once; one a season waited at is settled as a battle of its
+## phase, which flushes and refreshes after its last (fight_all). input, result (Combat.result) and luck_before are those of
+## the rounds fought. Returns the record's id.
 static func end_live(game: Game, battle: Battle, input: Dictionary, result: Dictionary, luck_before: int) -> int:
 	game.battles.erase(battle)
-	var id := _settle(game, battle, input, result, luck_before, true)
-	Occupation.flush(game)
-	Sight.refresh(game)
+	var waited := SeasonBattles.release(game, battle)
+	var id := _settle(game, battle, input, result, luck_before, not waited)
+	if not waited:
+		Occupation.flush(game)
+		Sight.refresh(game)
 	return id
 
 

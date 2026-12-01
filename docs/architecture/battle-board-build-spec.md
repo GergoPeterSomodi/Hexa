@@ -49,6 +49,26 @@ the plan's section 0 does not say otherwise.
 - **R28 needs more than `of_live`:** `Combat.replay_traced` fights a record to the battle's end, so a view of a battle
   still being fought must trace only the rounds in its record.
 
+**R18 to R23 and R46 as built (BB2, BB18).** These replace the interfaces of R19, R20, R22 and R23.
+
+- **A hosted season** is one begun with `Game.battle_hook` set (a `BattleHook`; off by default, not saved), a player and
+  no AI-only game. `BattleHook.wants(game, battle)` says whether to stop at a battle; its `automatic` field is "fight
+  all automatically". Every battle the player is a side of is asked about, a lone garrison included (D17 is cut).
+- **The stop.** `Battles.fight_all` (the battles and `march_on` phases) stops before a wanted battle, which becomes the
+  live battle of BB4 (`battle_live` emitted, `battle_day` and `battle_auto`, the same `own_retreat` rule); it and the
+  later ones stay in `game.battles`. It is settled as a battle of its phase: the occupation is flushed and the sight
+  refreshed once, after the phase's last battle. `Season.run_phase` answers false and `Season.run` `waiting`;
+  `Season.resume`, or `run_phase` of the same phase, goes on. There is no `season_stage` and nothing of the wait is
+  saved or digested. From the stop until the season goes on, every other action, End season, Save and the developer's
+  changes are refused. `SeasonBattles` has the queries (`paused`, `waiting`, `count`).
+- **BB18, in a hosted season only** (with no hook the season is bit for bit as before): the computer's march or storm
+  at once into a battle with the player leaves it to the battles phase, where it is fought in hex order. Armies of the
+  same side may join it until then. A peace of others that sends one of its armies away, or hands the fortress over,
+  ends it unfought (how `peace`).
+- **The log** says `hosted` on `end_season` and records `battle_wait {hex, name}` at each stop and `battle_go_on` at
+  each way on. `Replay` stops where the log did (`LogBattleHook`); a log that ends inside a stopped season gives the
+  game stopped there, not a season played to its end with defaults.
+
 **What it is, in one paragraph.** A battle the player is a side of is no longer fought out of sight: it is shown on a
 **board**, one **round** (a day of the fight) at a time. **Version 1 is watch only.** The line-up, the refills, the stances
 and the fire of guns and crossbows are automatic, as today. At each dawn the player sees both armies exactly, the lanes, the

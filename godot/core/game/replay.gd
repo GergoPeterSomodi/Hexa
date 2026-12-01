@@ -3,7 +3,10 @@
 ## through a LogOrders (no AI runs), and a watch record through Game.watch. It needs a whole log (a trimmed save's is not).
 ## BB4: a record marked `live` opened a battle fought round by round, so it is played with the game hosting battles and the
 ## battle_day and battle_auto records after it fight it; every other record is played with none hosted. A log that ends
-## inside such a battle gives a game with that battle live.
+## inside such a battle gives a game with that battle live. BB2: an end_season record marked `hosted` is played with a
+## LogBattleHook, so the season stops where the log's battle_wait records say; the battle_day and battle_auto records fight
+## each battle and a battle_go_on record goes on. A log that ends inside a stopped season gives the game stopped there
+## (no hook is left on it).
 class_name Replay
 extends RefCounted
 
@@ -30,11 +33,15 @@ static func run(map: MapData, defs: GameDefs, scenario_id: String, seed_value: i
 				# M8 (4.15): the AI's records after it are played by a LogOrders, which resumes the replay after the mark.
 				var orders := LogOrders.over(log, i)
 				game.orders = orders
+				var hosted: Variant = record.get("hosted")
+				game.battle_hook = LogBattleHook.over(log, i) if hosted is bool and bool(hosted) else null
 				Season.run(game)
 				game.orders = null
 				i = orders.index()
-			"orders_done":
+			"orders_done", Season.WAIT_RECORD:  # the replay's own season writes them again
 				pass
+			Season.GO_ON_RECORD:
+				Season.resume(game)
 			"watch":
 				game.watch()
 			"dev_money":
@@ -54,6 +61,8 @@ static func run(map: MapData, defs: GameDefs, scenario_id: String, seed_value: i
 				game.hosts_battles = live is bool and bool(live)
 				game.act(action, args)
 				game.hosts_battles = false
+	if game != null:
+		game.battle_hook = null
 	return game
 
 
