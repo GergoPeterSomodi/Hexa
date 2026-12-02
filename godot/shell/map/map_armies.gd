@@ -663,6 +663,13 @@ func _show_route() -> void:
 			_stored.show_route(_with_beyond(stored, here), true)
 
 
+## The settings the armies read: map/path_look and accessibility/reduce_motion (the figures' motion).
+func read_settings(settings: Settings) -> void:
+	set_path_look(str(settings.get_value("map/path_look")))
+	if _tokens != null:
+		_tokens.set_reduce_motion(bool(settings.get_value("accessibility/reduce_motion")))
+
+
 ## The setting map/path_look: the look of the cursor's route and of the stored route (PathMarks.set_look). Kept until the marks exist.
 func set_path_look(look: String) -> void:
 	_look = StringName(look)

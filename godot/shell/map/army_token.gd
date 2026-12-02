@@ -66,6 +66,19 @@ const RIM_FOREIGN := Color("#3a3f46")
 const POLE_WOOD := Color("#6b4a2b")
 const FIGURE_FALLBACK := &"fig_infantry"
 const ELLIPSE_POINTS := 40
+## The figure's motion (display only, on the figure's own sprites: the cached drawing, the badge, the ring and the click areas
+## never move). Idle: it breathes up IDLE_BOB px with a period of IDLE_PERIOD s and sways IDLE_SWAY rad with IDLE_SWAY_PERIOD s,
+## each army at its own phase. Walking: GAIT_STEPS bounces of GAIT_BOUNCE px and a lean of GAIT_LEAN rad over one hex's walk
+## (the walker's pose fraction t), so it stands at rest at both ends of the hex.
+const IDLE_BOB := 1.5
+const IDLE_PERIOD := 2.6
+const IDLE_SWAY := 0.022
+const IDLE_SWAY_PERIOD := 4.1
+const GAIT_STEPS := 2.0
+const GAIT_BOUNCE := 3.0
+const GAIT_LEAN := 0.05
+## The foot of the figure below the sprite's centre (px): the sway turns about the feet, so they stay on the disc.
+const FIGURE_FOOT := Vector2(0.0, (FIGURE_FEET - 0.5) * FIGURE_SIZE.y)
 ## The state icon of a token's flag (ArmyView's keys): marching, waiting in winter, hungry.
 const STATE_ICONS: Dictionary[StringName, StringName] = {
 	&"marching": &"march", &"waiting": &"wait_snow", &"hungry": &"supply_out",
@@ -98,6 +111,12 @@ var _points_left := -1
 var _points_full := -1
 ## What the drawing last read (colour, own, stack, form, points, ring): the token is redrawn only when it changes.
 var _drawn: Array = []
+## The motion: the phase (0 to TAU, from the army's id), the figure's rest position, the walk fraction (-1: not walking) and
+## whether the figure is off its rest now.
+var _phase := 0.0
+var _rest := Vector2.ZERO
+var _gait := -1.0
+var _moved := false
 
 
 func _init() -> void:
@@ -147,6 +166,7 @@ func show_token(token: Dictionary, colour: Color) -> void:
 	var figure := StringName(token.figure)
 	_figure_name = figure if figure != &"" else FIGURE_FALLBACK
 	_extra = token.get("extra", []) as Array
+	_phase = phase_of(armies[0] if not armies.is_empty() else hash([hex, tag]))
 	_text.text = str(token.text)
 	_set_icon(_state, _state_icon(token), STATE_SIZE)
 	_state.visible = _state.texture != null
@@ -212,6 +232,8 @@ func figure_name() -> StringName:
 ## Takes the form's pieces: which sprites show and which textures they hold, then the redraw check.
 func _apply_form() -> void:
 	var far := _form == FORM_FAR
+	if far:
+		rest_figure()  # the far token has no figure to move
 	var level := String(_form) if not far else "simple"
 	var base := String(_figure_name)
 	_tint.visible = not far
@@ -221,8 +243,10 @@ func _apply_form() -> void:
 		_set_icon(_tint, StringName("%s_%s_tint" % [base, level]), FIGURE_SIZE)
 		_set_icon(_figure, StringName("%s_%s" % [base, level]), FIGURE_SIZE)
 		var at := Vector2(0.0, FIGURE_GROUND - (FIGURE_FEET - 0.5) * FIGURE_SIZE.y)
-		_tint.position = at
-		_figure.position = at
+		_rest = at
+		if not _moved:  # a token that moves keeps its motion across a redraw of its picture
+			_tint.position = at
+			_figure.position = at
 		_tint.modulate = _colour
 	else:
 		_set_icon(_sign, _sign_of(_figure_name), Vector2(FAR_SIGN, FAR_SIGN))
@@ -243,6 +267,74 @@ func _apply_form() -> void:
 ## The far sign's name of a figure ("fig_cavalry" -> "sign_cavalry").
 static func _sign_of(figure_name_: StringName) -> StringName:
 	return StringName("sign_" + String(figure_name_).trim_prefix("fig_"))
+
+
+## The phase (0 to TAU) of an army from its id: the golden ratio spreads neighbouring ids apart, and the same id always gets the
+## same phase (never random).
+static func phase_of(seed_id: int) -> float:
+	return fposmod(float(seed_id) * 0.6180339887, 1.0) * TAU
+
+
+## The figure's lift (px, up is negative) and lean (rad) when idle at `clock` seconds with phase `phase`.
+static func idle_pose(clock: float, phase: float) -> Vector2:
+	var bob := -IDLE_BOB * (0.5 + 0.5 * sin(TAU * clock / IDLE_PERIOD + phase))
+	return Vector2(bob, IDLE_SWAY * sin(TAU * clock / IDLE_SWAY_PERIOD + phase * 1.7))
+
+
+## The figure's lift and lean in the walk at fraction `t` (0 to 1) of a hex: a bounce a step, a lean once a hex; both are 0 at t 0 and 1.
+static func gait_pose(t: float) -> Vector2:
+	return Vector2(-GAIT_BOUNCE * absf(sin(PI * GAIT_STEPS * t)), GAIT_LEAN * sin(TAU * t))
+
+
+## Takes the phase from `seed_id` (a walker has the id of its army, a foreign one has no ids of its own).
+func set_phase_seed(seed_id: int) -> void:
+	_phase = phase_of(seed_id)
+
+
+## Sets the walk fraction of a walker (0 to 1 over its hex; -1 for not walking: the idle motion).
+func set_gait(t: float) -> void:
+	_gait = t
+
+
+## Moves the figure for the shared clock `clock` (seconds), or puts it at rest when `on` is false or the token is the far form.
+## Only the figure's two sprites move (position and rotation), so nothing is redrawn; a token already at rest stays untouched.
+func set_motion(clock: float, on: bool) -> void:
+	if not on or _form == FORM_FAR:
+		rest_figure()
+		return
+	var pose := gait_pose(_gait) if _gait >= 0.0 else idle_pose(clock, _phase)
+	var turn := FIGURE_FOOT - FIGURE_FOOT.rotated(pose.y)
+	_tint.position = _rest + Vector2(0.0, pose.x) + turn
+	_tint.rotation = pose.y
+	_figure.position = _tint.position
+	_figure.rotation = pose.y
+	_moved = true
+
+
+## Puts the figure back exactly on its rest (offset 0, no lean).
+func rest_figure() -> void:
+	if not _moved:
+		return
+	_moved = false
+	_tint.position = _rest
+	_figure.position = _rest
+	_tint.rotation = 0.0
+	_figure.rotation = 0.0
+
+
+## How far the figure is from its rest now (px), 0 at rest (tests).
+func motion_offset() -> Vector2:
+	return _figure.position - _rest
+
+
+## The figure's lean now (rad), 0 at rest (tests).
+func motion_tilt() -> float:
+	return _figure.rotation
+
+
+## The token's motion phase (tests).
+func motion_phase() -> float:
+	return _phase
 
 
 func _redraw_if_changed() -> void:

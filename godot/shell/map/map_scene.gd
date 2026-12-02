@@ -123,7 +123,7 @@ func _ready() -> void:
 	else:
 		_on_game_started()
 	add_child(MapPeople.new()); add_child(MapArmies.new()); add_child(MapWars.new())  # after the game's first fill: the people relay the plates, the armies draw, the wars mark
-	if _settings != null: ($MapArmies as MapArmies).set_path_look(str(_settings.get_value("map/path_look")))
+	if _settings != null: ($MapArmies as MapArmies).read_settings(_settings)
 	_seasons.request_next()
 
 
@@ -181,7 +181,7 @@ func _apply_settings(settings: Settings) -> void:
 	slice_ms = clampf(float(settings.get_value("dev/slice_ms")), 2.0, 16.0)
 	_rig.configure(settings)
 	_input.configure(settings)
-	if has_node("MapArmies"): ($MapArmies as MapArmies).set_path_look(str(settings.get_value("map/path_look")))
+	if has_node("MapArmies"): ($MapArmies as MapArmies).read_settings(settings)
 	_apply_zoom()
 
 
@@ -206,7 +206,7 @@ func _on_setting_changed(key: String, value: Variant) -> void:
 			return
 		"map/parchment", "accessibility/high_contrast", "accessibility/text_size", "accessibility/reduce_motion":
 			_parchment.read_settings(_settings)
-			_apply_zoom()
+			_apply_zoom(); if has_node("MapArmies"): ($MapArmies as MapArmies).read_settings(_settings)
 			return
 	if key in [
 		"map/grid", "map/grid_opacity", "map/place_names", "map/sight_veil",

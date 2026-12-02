@@ -22,11 +22,84 @@ var _colour_blind := false
 ## army id -> ArmyToken, the walkers of the replay (none outside it).
 var _walkers: Dictionary = {}
 var _poses_up := false
+## The motion (the figures' idle breathing and the walkers' step bounce, ArmyToken.set_motion): one clock for every token, in
+## seconds of SimClock.delta; the setting accessibility/reduce_motion turns it off. Nothing moves in the far form.
+var _clock := 0.0
+var _reduce_motion := false
+var _resting := true
+## How far outside the screen (px of the map) a token still moves; the ones beyond it are left as they are.
+const MOTION_MARGIN := 90.0
 
 
 func _init() -> void:
 	z_index = LAYER_Z
 	y_sort_enabled = true
+
+
+## Moves the figures of the tokens on the screen by the shared clock. Waits while the world is paused (this node's _process
+## stops with the tree), does nothing under reduce motion or in the far form, and puts every figure back at rest once.
+func _process(delta: float) -> void:
+	advance(SimClock.delta(delta))
+
+
+## Advances the clock by `delta` seconds and moves the figures of the tokens near the screen (_process calls it each frame).
+func advance(delta: float) -> void:
+	_clock += delta
+	if not is_moving():
+		if not _resting:
+			_rest_all()
+		return
+	_resting = false
+	var area := motion_area()
+	for node: ArmyToken in tokens():
+		_move(node, area)
+	for id: Variant in _walkers.keys():
+		_move(_walkers[id] as ArmyToken, area)
+
+
+func _move(node: ArmyToken, area: Rect2) -> void:
+	if not node.visible:
+		return
+	if area.has_area() and not area.has_point(node.position):
+		node.rest_figure()  # off the screen: nothing to animate
+		return
+	node.set_motion(_clock, true)
+
+
+## The screen in this node's space, grown by MOTION_MARGIN; an empty Rect2 when it cannot be told (the tokens then all move).
+func motion_area() -> Rect2:
+	if not is_inside_tree() or get_viewport() == null:
+		return Rect2()
+	var inverse := get_global_transform_with_canvas().affine_inverse()
+	var screen := get_viewport().get_visible_rect()
+	var area := Rect2(inverse * screen.position, Vector2.ZERO)
+	area = area.expand(inverse * Vector2(screen.end.x, screen.position.y)).expand(inverse * screen.end)
+	return area.expand(inverse * Vector2(screen.position.x, screen.end.y)).grow(MOTION_MARGIN)
+
+
+func _rest_all() -> void:
+	_resting = true
+	for node: ArmyToken in tokens():
+		node.rest_figure()
+	for id: Variant in _walkers.keys():
+		(_walkers[id] as ArmyToken).rest_figure()
+
+
+## The setting accessibility/reduce_motion: on, every figure stands still at once.
+func set_reduce_motion(on: bool) -> void:
+	_reduce_motion = on
+	if on:
+		_rest_all()
+
+
+## Whether the figures move now (not under reduce motion, not in the far form).
+func is_moving() -> bool:
+	return not _reduce_motion and ArmyToken.form_for(_zoom) != ArmyToken.FORM_FAR
+
+
+## The motion clock in seconds (tests).
+func motion_clock() -> float:
+	return _clock
 
 
 ## Takes the tile view whose centres place the tokens.
@@ -136,6 +209,7 @@ func show_poses(poses: Array[Dictionary]) -> void:
 			node.position = _view.centre_of(pose["from"] as Vector2i).lerp(_view.centre_of(pose["to"] as Vector2i),
 					float(pose["t"]))
 		node.visible = bool(pose["shown"])
+		node.set_gait(clampf(float(pose["t"]), 0.0, 1.0))
 		node.set_ring(id == _selected)
 	for id: Variant in _walkers.keys():
 		if not live.has(id):
@@ -199,6 +273,7 @@ func _make_walker(id: int, tag: StringName) -> ArmyToken:
 	var node := ArmyToken.new()
 	add_child(node)
 	node.show_token(dict, _colour_of(colours, _game, tag))
+	node.set_phase_seed(id)
 	node.set_zoom(_zoom)
 	return node
 
