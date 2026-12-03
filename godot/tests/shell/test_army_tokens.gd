@@ -231,7 +231,6 @@ func test_a_stack_shows_its_count_and_a_big_army_fits_the_badge() -> void:
 	var on_mark := token.get_global_transform_with_canvas() * ArmyToken.STACK_FRAME.get_center()
 	assert_true(token.hit_screen(on_mark), "the stack mark is part of the click area")
 	assert_false(token.hit_screen(token.get_global_transform_with_canvas() * Vector2(80.0, -25.0)), "and nothing beyond it")
-	assert_lte(token.badge_text_width(), ArmyToken.STACK_FRAME.position.x + ArmyToken.BADGE_SIZE.x * 0.5 + 10.0, "the number clears the mark")
 	for men: int in [999, 6000, 12000]:
 		token._text.text = ArmyView.token_text(men)
 		assert_lte(token.badge_text_width(), ArmyToken.BADGE_SIZE.x - 8.0, "%s fits the badge" % ArmyView.token_text(men))
@@ -248,9 +247,9 @@ func test_the_small_discs_and_the_stack_mark_keep_clear_of_the_figure_and_each_o
 		if i > 0:
 			assert_gt(ArmyToken.ROUNDEL_SLOTS[i - 1].distance_to(ArmyToken.ROUNDEL_SLOTS[i]), r * 2.0, "disc %d touches the one under it" % i)
 	var badge := Rect2(ArmyToken.BADGE_OFFSET - ArmyToken.BADGE_SIZE * 0.5, ArmyToken.BADGE_SIZE)
-	var wide := Rect2(badge.position - Vector2(ArmyToken.STACK_WIDEN * 0.5, 0.0), badge.size + Vector2(ArmyToken.STACK_WIDEN, 0.0))
-	assert_true(wide.encloses(ArmyToken.STACK_FRAME), "the stack mark sits inside the widened badge")
-	assert_gt(ArmyToken.STACK_FRAME.position.x, 0.0, "and the number keeps the left part")
+	assert_true(ArmyToken.STACK_FRAME.intersects(badge), "the stack mark touches the badge")
+	assert_gt(ArmyToken.STACK_FRAME.position.x, ArmyToken.BADGE_SIZE.x * 0.5 - 4.0, "and does not cover the number")
+	assert_eq(ArmyToken.STACK_FRAME.get_center().y, badge.get_center().y, "and is level with the badge's middle")
 
 
 ## A stack that loses an army (one walked off, or was split in the panel) is redrawn at once: no mark and no tier is left.

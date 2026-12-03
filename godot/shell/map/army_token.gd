@@ -55,15 +55,15 @@ const ROUNDEL_SLOTS: Array[Vector2] = [Vector2(ROUNDEL_COLUMN, -24.0), Vector2(R
 	Vector2(ROUNDEL_COLUMN, -24.0 - 2.0 * ROUNDEL_STEP)]
 const ROUNDEL_R := 6.6
 const ROUNDEL_INK := 2.4
-## The stack mark ("x 12"): an ink pill set inside the badge's right end. On a stack the badge grows by STACK_WIDEN px
-## (the number moves left to make room), so the two read as one box. A hex holds up to 12 companies, so 12 armies at most.
-const STACK_WIDEN := 20.0
-const STACK_FRAME := Rect2(10.0, -19.0, 20.0, 16.0)
+## The stack mark ("x 12"): an ink pill at the badge's right side, outside the badge box, level with its middle (the badge
+## spans y -22..0, so the pill spans -17..-5) and overlapping its end by 1 px so the two read as one piece. A hex holds up to
+## 12 companies, so 12 armies at most.
+const STACK_FRAME := Rect2(22.0, -17.0, 24.0, 12.0)
 ## The stack's tiers: each army past the first (two at most) is a full disc one STACK_RISE px higher than the one in front,
 ## with its own lip, rim and ink, so a stack is a neat stepped platform whose edges show on both sides of the figure.
 const STACK_TIERS_MAX := 2
 const STACK_RISE := 4.0
-const STACK_FONT_SIZE := 10
+const STACK_FONT_SIZE := 11
 ## The far token: the disc, its flag, the sign inside it.
 const FAR_CENTRE := Vector2(0.0, -36.0)
 const FAR_R := 13.0
@@ -272,9 +272,6 @@ func _apply_form() -> void:
 	var stack := stack_count()
 	_stack_text.visible = stack > 1 and not far
 	_stack_text.text = "×%d" % stack
-	var widen := STACK_WIDEN if _stack_text.visible else 0.0
-	_set_icon(_badge, &"army_badge", BADGE_SIZE + Vector2(widen, 0.0))
-	_text.position = BADGE_OFFSET - BADGE_SIZE * 0.5 - Vector2(widen * 0.5, 0.0)
 	_redraw_if_changed()
 
 
