@@ -151,7 +151,7 @@ func setup(records: Array[Dictionary], speed: StringName) -> void:
 	for w: Dictionary in _walks:
 		_lay_steps(w, tick_start, step)
 	for b: Dictionary in _battles:
-		b["start"] = tick_start[int(b["tick"])]
+		b["start"] = tick_start[clampi(int(b["tick"]), 0, last_tick + 1)]  # a battle past the last tick starts at the end
 	_duration = maxf(0.0, tick_start[last_tick + 1]) if last_tick > 0 else 0.0
 	if _walks.any(func(w: Dictionary) -> bool: return bool(w["closing"]) and (w["timed"] as PackedByteArray).has(1)):
 		_duration += ARRIVE_HOLD

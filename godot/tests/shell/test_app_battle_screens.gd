@@ -394,9 +394,7 @@ func test_the_window_waits_for_help_and_find_place() -> void:
 		assert_true(await _until(func() -> bool: return not _app.requests().replay.live_active()), "the walk ends")
 		await _frames(20)
 		assert_eq([_window(), _top_id()], [null, over], "P: %s buried under the battle window" % over)
-		await _key(KEY_ESCAPE)
-		if over == &"find_place":
-			await _key(KEY_ESCAPE)  # the first leaves the text field
+		await _key(KEY_ESCAPE)  # one Esc closes either, Find place too (#518)
 		var window := await _live_window()
 		if window == null:
 			return
