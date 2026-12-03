@@ -1,6 +1,7 @@
 """Unit tests for the Studiolo UI bake (spec 4.4-4.6, 4.10, 11)."""
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import shutil
@@ -56,6 +57,15 @@ def load_country_arms_shield(gd_path: Path = COUNTRY_ARMS_GD) -> tuple[tuple[flo
         raise AssertionError(f"Parsed too few vertices ({len(pts)}) for SHIELD in {gd_path}")
     return pts
 
+
+OLD_KINDS = ("fig_infantry", "fig_missile", "fig_cavalry", "fig_artillery")
+NEW_KINDS = ("fig_arquebusiers", "fig_musketeers", "fig_lancers", "fig_hussars", "fig_culverins", "fig_demi_cannons")
+OLD_FOUR_SHA = {
+    ("unit_figures", 1): "ea636c2459395e99", ("unit_figures", 2): "b309d4cac620d54d",
+    ("unit_figures_tint", 1): "0b83158fe5bb47ca", ("unit_figures_tint", 2): "4a372aee14b19c88",
+    ("unit_signs", 1): "925f0acd8d311de8", ("unit_signs", 2): "7335f4da8bbe2f4d",
+    ("figures", 1): "065f10ed94bf6a31", ("figures", 2): "a25ce2cdba46dd9b",
+}
 
 class TestBakeUI(unittest.TestCase):
     def test_committed_check_passes(self) -> None:
@@ -160,12 +170,12 @@ class TestBakeUI(unittest.TestCase):
             "army_plate": ([56, 48], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], "stretch"),
             "army_plate_ring": ([64, 56], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], "stretch"),
             "army_badge": ([36, 18], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], "stretch"),
-            "figures": ([128, 32], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], "stretch"),
+            "figures": ([320, 32], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], "stretch"),
             "icons_army": ([192, 48], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], "stretch"),
             "path_stop": ([20, 20], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], "stretch"),
-            "unit_figures": ([256, 128], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], "stretch"),
-            "unit_figures_tint": ([256, 128], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], "stretch"),
-            "unit_signs": ([96, 24], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], "stretch"),
+            "unit_figures": ([640, 128], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], "stretch"),
+            "unit_figures_tint": ([640, 128], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], "stretch"),
+            "unit_signs": ([240, 24], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], "stretch"),
         }
         expected_slice6 = {
             "badge_battle": ([40, 40], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], "stretch"),
@@ -437,13 +447,13 @@ class TestBakeUI(unittest.TestCase):
 
         kit_dir = REPO_ROOT / "godot" / "assets" / "ui" / "kit"
         doc = json.loads(KIT_JSON.read_text(encoding="utf-8"))
-        self.assertEqual(doc["pieces"]["figures"]["icons"], ["fig_infantry", "fig_missile", "fig_cavalry", "fig_artillery"])
+        self.assertEqual(doc["pieces"]["figures"]["icons"], list(OLD_KINDS + NEW_KINDS))
         self.assertEqual(doc["pieces"]["figures"]["cell"], [32, 32])
         names = doc["pieces"]["icons_army"]["icons"]
         self.assertEqual(len(names), 15)
         self.assertEqual(names[:3], ["march", "hold", "halted"])
         self.assertEqual(names[-1], "pass_mark")
-        sizes = {"army_plate": (56, 48), "army_plate_ring": (64, 56), "army_badge": (36, 18), "figures": (128, 32),
+        sizes = {"army_plate": (56, 48), "army_plate_ring": (64, 56), "army_badge": (36, 18), "figures": (320, 32),
                  "icons_army": (192, 48), "path_stop": (20, 20)}
         sheets = {s: {n: load_png_rgba(kit_dir / f"{s}x" / f"{n}.png") for n in sizes} for s in (1, 2)}
         for n, (w, h) in sizes.items():
@@ -492,22 +502,28 @@ class TestBakeUI(unittest.TestCase):
 
         kit_dir = REPO_ROOT / "godot" / "assets" / "ui" / "kit"
         pieces = json.loads(KIT_JSON.read_text(encoding="utf-8"))["pieces"]
-        kinds = ["fig_infantry", "fig_missile", "fig_cavalry", "fig_artillery"]
+        kinds = list(OLD_KINDS + NEW_KINDS)
         want = [f"{k}_{lv}" for lv in ("full", "simple") for k in kinds]
         self.assertEqual(
             [pieces["unit_figures"]["icons"], pieces["unit_figures_tint"]["icons"], pieces["unit_signs"]["icons"],
              pieces["unit_figures"]["cell"], pieces["unit_signs"]["cell"]],
-            [want, [n + "_tint" for n in want], ["sign_infantry", "sign_missile", "sign_cavalry", "sign_artillery"], [64, 64], [24, 24]],
+            [want, [n + "_tint" for n in want], ["sign_" + k[4:] for k in kinds], [64, 64], [24, 24]],
         )
         names = ("unit_figures", "unit_figures_tint", "unit_signs")
         rendered = {(n, s): load_png_rgba(kit_dir / f"{s}x" / f"{n}.png") for n in names for s in (1, 2)}
         shapes = {k: v.shape for k, v in rendered.items()}
-        self.assertEqual(shapes, {(n, s): ((24 if n == "unit_signs" else 128) * s, (96 if n == "unit_signs" else 256) * s, 4) for n in names for s in (1, 2)})
+        self.assertEqual(shapes, {(n, s): ((24 if n == "unit_signs" else 128) * s, (240 if n == "unit_signs" else 640) * s, 4) for n in names for s in (1, 2)})
         pieces_units.check_unit_pieces(rendered)
+        # The four looks of today come first and stay pixel for pixel what they were (a sha of their columns in every atlas).
+        rendered["figures", 1] = load_png_rgba(kit_dir / "1x" / "figures.png")
+        rendered["figures", 2] = load_png_rgba(kit_dir / "2x" / "figures.png")
+        for (name, s), want_sha in OLD_FOUR_SHA.items():
+            cell = {"unit_figures": 64, "unit_figures_tint": 64, "unit_signs": 24, "figures": 32}[name] * s
+            self.assertEqual(hashlib.sha256(rendered[name, s][:, : 4 * cell].tobytes()).hexdigest()[:16], want_sha, f"{name}@{s}x old four")
         # The two layers drawn the game's way give back the painting for any colour (within one 8-bit step).
         tokens = load_tokens(bake_ui.TOKENS_PATH)
         colours = [(190, 60, 110), (40, 70, 170), (130, 150, 120), (255, 255, 255), (0, 0, 0)]
-        worst = max(pieces_units.check_split_exact(tokens, colours, 1, i, lv) for i in range(4) for lv in ("full", "simple"))
+        worst = max(pieces_units.check_split_exact(tokens, colours, 1, i, lv) for i in range(10) for lv in ("full", "simple"))
         self.assertLessEqual(worst, 1.0)
         # Planted faults: an empty cell, a cell touching its edge, a coloured tint texel, full equal to simplified.
         faults = {}
