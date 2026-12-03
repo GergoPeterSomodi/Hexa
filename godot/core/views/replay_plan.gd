@@ -19,11 +19,11 @@ class_name ReplayPlan
 extends RefCounted
 
 ## Seconds a shown step takes at each speed (`game/movement`). `instant` is not a plan: MoveReplay refuses it.
-const STEP_SECONDS := {&"normal": 0.2, &"slow": 0.5}
+const STEP_SECONDS := {&"normal": 0.32, &"slow": 0.8}
 ## The longest a replay runs, in seconds, however many ticks it has.
-const MAX_SECONDS := 6.0
+const MAX_SECONDS := 9.6
 ## The shortest a shown step gets, in seconds.
-const MIN_STEP := 0.04
+const MIN_STEP := 0.064
 ## The seconds the plan holds after a closing walk has arrived: the camera's glide ends and the arrival is seen.
 const ARRIVE_HOLD := 0.5
 ## No late wave (setup's bound for "every tick").

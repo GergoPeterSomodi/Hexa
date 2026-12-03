@@ -54,7 +54,7 @@ func _plan(records: Array[Dictionary], focus: Rect2i = Rect2i(), battles: Array 
 func test_a_done_walk_takes_no_time_and_has_no_pose() -> void:
 	var records: Array[Dictionary] = [_rec(1, _p([A, B, C]), [1, 2], {"done": true}), _rec(2, _p([D, E]), [1])]
 	var plan := _plan(records)
-	assert_almost_eq(plan.duration(), 0.2, 0.0001, "P: the done walk's two steps count")
+	assert_almost_eq(plan.duration(), 0.32, 0.0001, "P: the done walk's two steps count")
 	assert_eq(plan.poses().size(), 1, "only the other walk")
 	assert_true(_pose_of(plan.poses(), 1).is_empty(), "P: a done walker drawn")
 	assert_eq(plan.presented(), PackedInt32Array([2]), "a done walk is used up already, not again")
@@ -68,12 +68,12 @@ func test_a_retreat_after_a_done_battle_walk_is_still_laid_after_the_movement() 
 		_rec(2, _p([D, E, F]), [1, 2]),
 		_rec(1, _p([B, C]), [2], {"key": 9})]
 	var plan := _plan(records, Rect2i(), [[B, 1]])
-	plan.advance(0.1)
+	plan.advance(0.16)
 	assert_eq(_pose_of(plan.poses(), 1)["from"], B, "the loser waits on the battle hex while the movement goes on")
 	assert_eq(_pose_of(plan.poses(), 1)["to"], B)
-	plan.advance(0.4)  # 0.5: the retreat's step
+	plan.advance(0.64)  # 0.8: the retreat's step
 	assert_eq([_pose_of(plan.poses(), 1)["from"], _pose_of(plan.poses(), 1)["to"]], [B, C], "P: a retreat before the movement")
-	assert_almost_eq(plan.duration(), 0.6, 0.0001, "the movement's two steps, then the retreat")
+	assert_almost_eq(plan.duration(), 0.96, 0.0001, "the movement's two steps, then the retreat")
 
 
 # --- the closing walk ---------------------------------------------------------------------------------------------------
@@ -86,16 +86,16 @@ func test_the_closing_walk_is_laid_after_every_other() -> void:
 		_rec(2, _p([D, E, F]), [1, 2]),
 		_rec(3, _p([G, F]), [1], {"now": true})]
 	var plan := _plan(records, Rect2i(), [[B, 1]])
-	plan.advance(0.1)
+	plan.advance(0.16)
 	var attack := _pose_of(plan.poses(), 1)
 	assert_eq([attack["from"], attack["to"]], [A, A], "the attacker waits at its first hex")
 	assert_true(attack.has("last"), "and says it has not begun")
-	plan.advance(0.5)  # 0.6: past the at-once walk (0.2) and the march (0.4); the closing walk begins at 0.6
-	plan.advance(0.1)
+	plan.advance(0.8)  # 0.6: past the at-once walk (0.2) and the march (0.4); the closing walk begins at 0.6
+	plan.advance(0.16)
 	attack = _pose_of(plan.poses(), 1)
 	assert_eq([attack["from"], attack["to"]], [A, B], "then it walks onto the battle hex")
 	assert_true(attack.has("lead") and not attack.has("last"), "and is the walker the camera follows")
-	assert_almost_eq(plan.duration(), 0.2 + 0.4 + 0.2 + ReplayPlan.ARRIVE_HOLD, 0.0001, "the arrival is held for a moment")
+	assert_almost_eq(plan.duration(), 0.32 + 0.64 + 0.32 + ReplayPlan.ARRIVE_HOLD, 0.0001, "the arrival is held for a moment")
 	var marks := plan.marks()
 	assert_eq(marks.size(), 1, "the battle's mark comes with the arrival")
 	plan.advance(0.0)
@@ -106,9 +106,9 @@ func test_the_closing_walk_is_laid_after_every_other() -> void:
 func test_the_battle_mark_moves_with_the_closing_walk() -> void:
 	var records: Array[Dictionary] = [_rec(1, _p([A, B]), [1], {"closing": true}), _rec(2, _p([D, E]), [1])]
 	var plan := _plan(records, Rect2i(), [[B, 1]])
-	plan.advance(0.1)
+	plan.advance(0.16)
 	assert_eq(plan.marks().size(), 0, "P: a mark while the other walk plays")
-	plan.advance(0.2)
+	plan.advance(0.32)
 	assert_eq(plan.marks().size(), 1)
 
 
@@ -117,7 +117,7 @@ func test_the_closing_walk_is_timed_out_of_the_focus_and_the_others_are_not() ->
 	var records: Array[Dictionary] = [_rec(1, _p([A, B]), [1], {"closing": true}), _rec(2, _p([F, G]), [1]),
 		_rec(3, _p([C, D]), [1])]
 	var plan := _plan(records, Rect2i(Vector2i(6, 1), Vector2i(2, 1)))
-	assert_almost_eq(plan.duration(), 0.2 + 0.2 + ReplayPlan.ARRIVE_HOLD, 0.0001, "the walk in view, then the closing walk")
+	assert_almost_eq(plan.duration(), 0.32 + 0.32 + ReplayPlan.ARRIVE_HOLD, 0.0001, "the walk in view, then the closing walk")
 	var used := plan.presented()
 	assert_true(used.has(1) and used.has(2), "the closing walk and the walk in view are used up")
 	assert_false(used.has(3), "P: a walk nobody saw move counts as shown")
@@ -126,7 +126,7 @@ func test_the_closing_walk_is_timed_out_of_the_focus_and_the_others_are_not() ->
 ## P: a hold after a walk nobody saw, or none after the one that was.
 func test_no_hold_without_a_timed_closing_walk() -> void:
 	var records: Array[Dictionary] = [_rec(1, _p([A, B]), [1])]
-	assert_almost_eq(_plan(records).duration(), 0.2, 0.0001)
+	assert_almost_eq(_plan(records).duration(), 0.32, 0.0001)
 	var unseen := _rec(1, _p([A, B]), [1], {"closing": true})
 	unseen["seen"] = PackedByteArray([1, 0])
 	assert_almost_eq(_plan([unseen] as Array[Dictionary]).duration(), 0.0, 0.0001, "nothing to see, nothing to hold")
@@ -138,11 +138,11 @@ func test_one_pose_an_army_the_first_unfinished_walk() -> void:
 		_rec(1, _p([A, B]), [1], {"now": true, "key": 10}),
 		_rec(1, _p([B, C]), [1], {"closing": true, "key": 11})]
 	var plan := _plan(records)
-	plan.advance(0.1)
+	plan.advance(0.16)
 	var poses := plan.poses()
 	assert_eq(poses.size(), 1, "P: two poses for one army")
 	assert_eq([poses[0]["from"], poses[0]["to"]], [A, B], "the first walk plays first")
-	plan.advance(0.15)
+	plan.advance(0.24)
 	poses = plan.poses()
 	assert_eq([poses[0]["from"], poses[0]["to"]], [B, C], "then the second")
 
@@ -156,14 +156,14 @@ func test_a_closing_walk_of_the_end_turn_leg_is_laid_last() -> void:
 		_rec(3, _p([G, F]), [late + 1], {}),
 		_rec(1, _p([A, B, C]), [late + 1, late + 2], {"closing": true})]
 	var plan := _plan(records, Rect2i(), [[C, late + 2]])
-	assert_almost_eq(plan.duration(), 0.4 + 0.2 + 0.4 + ReplayPlan.ARRIVE_HOLD, 0.0001, "two steps, one, then the closing walk's two")
-	plan.advance(0.5)
+	assert_almost_eq(plan.duration(), 0.64 + 0.32 + 0.64 + ReplayPlan.ARRIVE_HOLD, 0.0001, "two steps, one, then the closing walk's two")
+	plan.advance(0.8)
 	assert_eq(_pose_of(plan.poses(), 1)["from"], A, "the closing walk waits")
 	assert_eq(_pose_of(plan.poses(), 1)["to"], A)
-	plan.advance(0.2)  # 0.7: its first step
+	plan.advance(0.32)  # 0.7: its first step
 	assert_eq([_pose_of(plan.poses(), 1)["from"], _pose_of(plan.poses(), 1)["to"]], [A, B])
 	assert_eq(plan.marks().size(), 0, "the mark waits for the arrival")
-	plan.advance(0.3)  # 1.0: its second step
+	plan.advance(0.48)  # 1.0: its second step
 	assert_eq(plan.marks().size(), 1)
 
 

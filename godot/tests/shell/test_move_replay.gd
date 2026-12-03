@@ -60,7 +60,7 @@ func test_a_normal_replay_walks_the_army_and_lands_on_the_core_hex() -> void:
 	assert_eq(_army.hex, _goal, "the core has the army on the goal after the season")
 	assert_true(_replay.start(&"normal"), "the walk is shown")
 	assert_true(_replay.active())
-	_replay._process(0.1)
+	_replay._process(0.16)
 	var pose := _replay.poses()[0]
 	assert_eq(pose["from"], _hex, "the walker starts on the hex it marched from")
 	assert_eq(pose["to"], _goal)
@@ -236,14 +236,14 @@ func test_two_at_once_walks_of_a_season_play_one_after_another() -> void:
 	Session.finish_season()
 	_replay._pending = _replay._pending.filter(func(r: Dictionary) -> bool: return int(r["army"]) >= 81)
 	assert_true(_replay.start(&"normal"))
-	_replay._process(0.1)
+	_replay._process(0.16)
 	var poses := _replay.poses()
 	var by_army := {}
 	for pose: Dictionary in poses:
 		by_army[int(pose["army"])] = pose
 	assert_almost_eq(float(by_army[81]["t"]), 0.5, 0.01, "the first walk is half way")
 	assert_eq(by_army[82]["from"], by_army[82]["to"], "P: the second walk waits for the first (not on the same ticks)")
-	_replay._process(0.2)
+	_replay._process(0.32)
 	assert_almost_eq(float((_replay.poses()[0] as Dictionary)["t"]), 0.5, 0.01, "then the second walks")
 	_replay._process(1.0)
 	assert_false(_replay.active())

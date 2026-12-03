@@ -60,7 +60,7 @@ func test_the_walk_of_an_order_plays_live_from_the_next_frame_and_lands_on_the_c
 	assert_eq(_tokens().walker_count(), 0, "nothing is drawn before the frame")
 	_replay._process(0.0)
 	assert_eq(_replay.poses().size(), 1, "the walk is on its plan")
-	_replay._process(0.1)
+	_replay._process(0.16)
 	var pose := _replay.poses()[0]
 	assert_eq(pose["from"], _hex)
 	assert_eq(pose["to"], _goal)
@@ -124,8 +124,8 @@ func test_the_slow_speed_is_the_live_walks_speed() -> void:
 	_replay.live_speed = func() -> StringName: return &"slow"
 	_march()
 	_replay._process(0.0)
-	_replay._process(0.1)
-	assert_almost_eq(float(_replay.poses()[0]["t"]), 0.2, 0.01, "slow: 0.5 s a step")
+	_replay._process(0.16)
+	assert_almost_eq(float(_replay.poses()[0]["t"]), 0.2, 0.01, "slow: 0.8 s a step")
 
 
 func test_the_camera_follows_the_live_walker() -> void:

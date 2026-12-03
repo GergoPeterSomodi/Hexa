@@ -1,6 +1,6 @@
 ## The movement replay's battle marks and retreat walks (docs/architecture/m7-build-spec.md 5.6, B20): ReplayPlan.record_battle
 ## and marks(), and a retreat walk (one that starts on a battle hex after the battle's tick) laid after the movement's last tick.
-## Pure: records and a fake clock; no game, no engine. Step times at normal speed are 0.2 s a shown tick.
+## Pure: records and a fake clock; no game, no engine. Step times at normal speed are 0.32 s a shown tick.
 extends GutTest
 
 const A := Vector2i(1, 1)
@@ -35,9 +35,9 @@ func test_a_battle_mark_shows_from_the_tick_it_began_at() -> void:
 	var records: Array[Dictionary] = [_rec(1, _p([A, B, C]), [1, 1, 1], [1, 2])]
 	plan.setup(records, &"normal")
 	assert_eq(plan.marks().size(), 0, "no mark before the clock starts")
-	plan.advance(0.1)
-	assert_eq(plan.marks().size(), 0, "the battle's tick (2) starts at 0.2 s")
-	plan.advance(0.15)
+	plan.advance(0.16)
+	assert_eq(plan.marks().size(), 0, "the battle's tick (2) starts at 0.32 s")
+	plan.advance(0.24)
 	var marks := plan.marks()
 	assert_eq(marks.size(), 1, "one mark from its tick")
 	assert_eq(marks[0]["hex"], C)
@@ -75,13 +75,13 @@ func test_a_retreat_walks_after_the_last_movement_tick() -> void:
 		_rec(3, _p([C, D]), [1, 1], [3]),
 	]
 	plan.setup(records, &"normal")
-	plan.advance(0.5)
+	plan.advance(0.8)
 	var waiting := _pose_of(plan.poses(), 3)
 	assert_eq(waiting["from"], C, "the retreat stands on the battle hex while the movement goes on")
 	assert_eq(waiting["to"], C, "and does not step yet")
-	plan.advance(0.25)
+	plan.advance(0.4)
 	var walking := _pose_of(plan.poses(), 3)
-	assert_eq(walking["from"], C, "at 0.75 s the retreat is on its first step")
+	assert_eq(walking["from"], C, "at 1.2 s the retreat is on its first step")
 	assert_eq(walking["to"], D)
 	assert_gt(float(walking["t"]), 0.0)
 
@@ -100,7 +100,7 @@ func test_a_retreat_keeps_its_own_spacing() -> void:
 	assert_true(plan.finished(), "the whole replay, retreat included, plays out")
 	var end_pose := plan.poses()
 	assert_eq(end_pose.size(), 0, "a finished walk leaves the poses")
-	assert_gt(plan.duration(), 0.8, "the retreat's two steps come after tick 4")
+	assert_gt(plan.duration(), 1.28, "the retreat's two steps come after tick 4")
 
 
 func test_a_walk_that_does_not_start_on_a_battle_hex_is_not_moved() -> void:
@@ -112,7 +112,7 @@ func test_a_walk_that_does_not_start_on_a_battle_hex_is_not_moved() -> void:
 		_rec(2, _p([X, Y]), [1, 1], [1]),
 	]
 	plan.setup(records, &"normal")
-	plan.advance(0.05)
+	plan.advance(0.08)
 	var pose := _pose_of(plan.poses(), 2)
 	assert_eq(pose["to"], Y, "army 2 steps at tick 1, as the core recorded it")
 	assert_gt(float(pose["t"]), 0.0)
@@ -129,8 +129,8 @@ func test_a_phase_walk_from_an_at_once_battle_hex_is_not_a_retreat() -> void:
 	var plan := ReplayPlan.new()
 	plan.record_battle(C, 2)
 	plan.setup(chained, &"normal")
-	assert_almost_eq(plan.duration(), 0.6, 0.001, "ticks 1, 2 (at once) then 3 (phase): three shown ticks, no retreat laid after")
-	plan.advance(0.5)
+	assert_almost_eq(plan.duration(), 0.96, 0.001, "ticks 1, 2 (at once) then 3 (phase): three shown ticks, no retreat laid after")
+	plan.advance(0.8)
 	var pose := _pose_of(plan.poses(), 2)
 	assert_eq(pose["to"], D, "the phase walk steps on tick 3, as chained")
 	assert_gt(float(pose["t"]), 0.0)

@@ -1,6 +1,6 @@
 ## ReplayPlan.chain (docs/architecture/moves-build-spec.md R50, D20): the at-once walks of the computer (records with `now`) are
 ## laid one after another in arrival order, a retreat right after its battle's walk, then the phase's walks after the last of
-## them. Pure: records and a fake clock; no game, no engine. A shown tick takes 0.2 s at normal speed.
+## them. Pure: records and a fake clock; no game, no engine. A shown tick takes 0.32 s at normal speed.
 extends GutTest
 
 const A := Vector2i(1, 1)
@@ -96,15 +96,15 @@ func test_chained_walks_play_one_after_another_not_together() -> void:
 	var records: Array[Dictionary] = [_rec(1, _p([A, B]), [1], true), _rec(2, _p([C, D]), [1], true)]
 	var plan := ReplayPlan.new()
 	plan.setup(ReplayPlan.chain(records), &"normal")
-	assert_almost_eq(plan.duration(), 0.4, 0.001, "two steps, one after the other")
-	plan.advance(0.1)
+	assert_almost_eq(plan.duration(), 0.64, 0.001, "two steps, one after the other")
+	plan.advance(0.16)
 	var poses := plan.poses()
 	assert_almost_eq(float(_pose_of(poses, 1)["t"]), 0.5, 0.01, "the first walk is half way")
 	var second := _pose_of(poses, 2)
 	assert_eq(second["from"], C, "P: the second walk waits on its first hex")
 	assert_eq(second["to"], C)
 	assert_eq(float(second["t"]), 0.0)
-	plan.advance(0.2)
+	plan.advance(0.32)
 	poses = plan.poses()
 	assert_true(_pose_of(poses, 1).is_empty(), "the first walk has finished")
 	assert_almost_eq(float(_pose_of(poses, 2)["t"]), 0.5, 0.01, "the second walk is half way")
@@ -115,7 +115,7 @@ func test_unchained_the_same_walks_play_together() -> void:
 	var records: Array[Dictionary] = [_rec(1, _p([A, B]), [1]), _rec(2, _p([C, D]), [1])]
 	var plan := ReplayPlan.new()
 	plan.setup(records, &"normal")
-	assert_almost_eq(plan.duration(), 0.2, 0.001, "one tick: the armies would pass each other that never met")
+	assert_almost_eq(plan.duration(), 0.32, 0.001, "one tick: the armies would pass each other that never met")
 
 
 func test_an_at_once_retreat_is_not_moved_after_a_later_walks_ticks() -> void:
@@ -127,7 +127,7 @@ func test_an_at_once_retreat_is_not_moved_after_a_later_walks_ticks() -> void:
 	var plan := ReplayPlan.new()
 	plan.record_battle(C, 2)
 	plan.setup(ReplayPlan.chain(records), &"normal")
-	plan.advance(0.7)
+	plan.advance(1.12)
 	var poses := plan.poses()
 	assert_eq(_pose_of(poses, 3)["to"], E, "the retreat is on its second step: it was not pushed after the later walk")
 	assert_eq(_pose_of(poses, 2)["from"], F, "the later walk has not begun to move")
@@ -146,7 +146,7 @@ func test_a_phase_battle_after_at_once_walks_still_has_its_retreat_after_the_mov
 	var plan := ReplayPlan.new()
 	plan.record_battle(C, 3)
 	plan.setup(chained, &"normal")
-	plan.advance(0.7)
+	plan.advance(1.12)
 	var poses := plan.poses()
 	assert_eq(_pose_of(poses, 5)["from"], C, "army 5 still stands on the battle hex while the movement goes on")
 	assert_eq(_pose_of(poses, 5)["to"], C)
@@ -165,16 +165,16 @@ func test_the_retreat_of_an_attack_left_for_the_battles_phase_comes_after_the_mo
 	var plan := ReplayPlan.new()
 	plan.record_battle(B, 1)
 	plan.setup(ReplayPlan.chain(records), &"normal")
-	plan.advance(0.1)
+	plan.advance(0.16)
 	var poses := plan.poses()
 	assert_eq([_pose_of(poses, 1)["from"], _pose_of(poses, 1)["to"]], [A, B], "the attack first")
 	assert_eq(_pose_of(poses, 2)["from"], _pose_of(poses, 2)["to"], "the movement waits for it")
-	plan.advance(0.4)  # in the movement's second step
+	plan.advance(0.64)  # in the movement's second step
 	var back: Array[Dictionary] = plan.poses().filter(func(x: Dictionary) -> bool:
 		return int(x["army"]) == 1 and x["to"] == C)
 	assert_eq(back.size(), 0, "P: the retreat beside the marches")
-	assert_almost_eq(plan.duration(), 0.8, 0.0001, "the attack, two steps of movement, the retreat")
-	plan.advance(0.2)  # 0.7: the retreat
+	assert_almost_eq(plan.duration(), 1.28, 0.0001, "the attack, two steps of movement, the retreat")
+	plan.advance(0.32)  # 0.7: the retreat
 	assert_eq([_pose_of(plan.poses(), 1)["from"], _pose_of(plan.poses(), 1)["to"]], [B, C])
 
 
@@ -187,7 +187,7 @@ func test_a_march_out_of_an_at_once_battle_hex_still_starts_with_the_movement() 
 	var plan := ReplayPlan.new()
 	plan.record_battle(B, 1)
 	plan.setup(ReplayPlan.chain(records), &"normal")
-	plan.advance(0.3)
+	plan.advance(0.48)
 	assert_eq([_pose_of(plan.poses(), 3)["from"], _pose_of(plan.poses(), 3)["to"]], [B, G])
-	assert_almost_eq(plan.duration(), 0.6, 0.0001)
+	assert_almost_eq(plan.duration(), 0.96, 0.0001)
 

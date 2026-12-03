@@ -41,19 +41,19 @@ func test_nothing_to_show_is_finished_at_once() -> void:
 
 func test_a_walk_steps_hex_by_hex_on_the_clock() -> void:
 	var plan := _plan(_walk_abc())
-	assert_almost_eq(plan.duration(), 0.4, 0.0001, "two shown ticks at 0.2 s")
+	assert_almost_eq(plan.duration(), 0.64, 0.0001, "two shown ticks at 0.32 s")
 	var at_start := plan.poses()[0]
 	assert_eq(at_start["from"], A)
 	assert_eq(at_start["to"], B)
 	assert_almost_eq(float(at_start["t"]), 0.0, 0.0001)
-	plan.advance(0.1)
+	plan.advance(0.16)
 	assert_almost_eq(float(plan.poses()[0]["t"]), 0.5, 0.0001, "halfway through the first step")
-	plan.advance(0.1)
+	plan.advance(0.16)
 	var second := plan.poses()[0]
 	assert_eq(second["from"], B, "the second step starts where the first ends")
 	assert_eq(second["to"], C)
 	assert_almost_eq(float(second["t"]), 0.0, 0.0001)
-	plan.advance(0.3)
+	plan.advance(0.48)
 	assert_true(plan.finished())
 	assert_eq(plan.poses().size(), 0, "a finished walk leaves the poses: the core's hex stands")
 
@@ -65,10 +65,10 @@ func test_ticks_are_played_together_for_two_walks() -> void:
 	records.append_array(first)
 	records.append_array(second)
 	var plan := _plan(records)
-	assert_almost_eq(plan.duration(), 0.2, 0.0001, "one tick, not two")
+	assert_almost_eq(plan.duration(), 0.32, 0.0001, "one tick, not two")
 	var poses := plan.poses()
 	assert_eq(poses.size(), 2)
-	plan.advance(0.1)
+	plan.advance(0.16)
 	poses = plan.poses()
 	assert_almost_eq(float(poses[0]["t"]), 0.5, 0.0001)
 	assert_almost_eq(float(poses[1]["t"]), 0.5, 0.0001, "the other walk is at the same fraction")
@@ -78,7 +78,7 @@ func test_an_unseen_step_takes_no_time_and_is_not_shown() -> void:
 	var path: Array[Vector2i] = [A, B, C]
 	var records: Array[Dictionary] = [_rec(1, path, [0, 0, 1], [1, 2])]
 	var plan := _plan(records)
-	assert_almost_eq(plan.duration(), 0.2, 0.0001, "only the second step (seen at C) takes time")
+	assert_almost_eq(plan.duration(), 0.32, 0.0001, "only the second step (seen at C) takes time")
 	var first := plan.poses()[0]
 	assert_eq(first["from"], B, "the unseen first step is instant: the walker is already past B")
 	assert_true(bool(first["shown"]))
@@ -111,9 +111,9 @@ func test_strict_fog_never_shows_a_pose_on_an_unseen_hex() -> void:
 
 func test_speed_sets_the_step_length() -> void:
 	var slow := _plan(_walk_abc(), &"slow")
-	assert_almost_eq(slow.duration(), 1.0, 0.0001, "slow: 0.5 s a step")
+	assert_almost_eq(slow.duration(), 1.6, 0.0001, "slow: 0.8 s a step")
 	var unknown := _plan(_walk_abc(), &"fast")
-	assert_almost_eq(unknown.duration(), 0.4, 0.0001, "an unknown speed takes normal")
+	assert_almost_eq(unknown.duration(), 0.64, 0.0001, "an unknown speed takes normal")
 
 
 func test_the_whole_replay_is_capped_at_six_seconds() -> void:
@@ -122,7 +122,7 @@ func test_the_whole_replay_is_capped_at_six_seconds() -> void:
 	for t: int in range(1, 41):
 		records.append(_rec(t, path, [1, 1], [t]))
 	var plan := _plan(records)
-	assert_almost_eq(plan.duration(), 6.0, 0.0001, "40 shown ticks share six seconds (0.15 s each)")
+	assert_almost_eq(plan.duration(), 9.6, 0.0001, "40 shown ticks share 9.6 seconds (0.24 s each)")
 
 
 func test_a_step_is_never_shorter_than_min_step() -> void:
@@ -131,7 +131,7 @@ func test_a_step_is_never_shorter_than_min_step() -> void:
 	for t: int in range(1, 201):
 		records.append(_rec(t, path, [1, 1], [t]))
 	var plan := _plan(records)
-	assert_almost_eq(plan.duration(), 8.0, 0.0001, "200 ticks at MIN_STEP 0.04 win over the six-second cap")
+	assert_almost_eq(plan.duration(), 12.8, 0.0001, "200 ticks at MIN_STEP 0.064 win over the 9.6-second cap")
 
 
 func test_skip_lands_on_the_end() -> void:
@@ -166,12 +166,12 @@ func test_a_seen_step_outside_the_focus_is_instant() -> void:
 	plan.set_focus(Rect2i(A, Vector2i(2, 1)))  # x 1 and 2: A and B are in view, C and D are not
 	var path: Array[Vector2i] = [A, B, C, D]
 	plan.setup([_rec(1, path, [1, 1, 1, 1], [1, 2, 3])], &"normal")
-	assert_almost_eq(plan.duration(), 0.4, 0.0001, "the A-B and B-C steps are timed; C-D is instant")
-	plan.advance(0.2)
+	assert_almost_eq(plan.duration(), 0.64, 0.0001, "the A-B and B-C steps are timed; C-D is instant")
+	plan.advance(0.32)
 	var pose := plan.poses()[0]
 	assert_eq(pose["from"], B, "the second timed step starts on B")
 	assert_eq(pose["to"], C)
-	plan.advance(0.2)
+	plan.advance(0.32)
 	assert_true(plan.finished(), "the instant step leaves nothing to wait for")
 	assert_eq(plan.poses().size(), 0)
 
@@ -189,7 +189,7 @@ func test_an_unseen_step_in_the_focus_stays_instant_and_unshown() -> void:
 	plan.set_focus(Rect2i(0, 0, 10, 10))
 	var path: Array[Vector2i] = [A, B, C]
 	plan.setup([_rec(1, path, [1, 0, 1], [1, 2])], &"normal")
-	assert_almost_eq(plan.duration(), 0.2, 0.0001, "only the B-C step is seen at its end, so only it is timed")
+	assert_almost_eq(plan.duration(), 0.32, 0.0001, "only the B-C step is seen at its end, so only it is timed")
 	var first := plan.poses()
 	assert_eq(first.size(), 1, "one walker, on B: the unseen A-B step took no time")
 	assert_eq(first[0]["from"], B, "the walk never animates the unseen A-B step")
@@ -201,7 +201,7 @@ func test_an_empty_focus_times_every_seen_step() -> void:
 	var plan := ReplayPlan.new()
 	plan.set_focus(Rect2i())
 	plan.setup(_walk_abc(), &"normal")
-	assert_almost_eq(plan.duration(), 0.4, 0.0001, "no focus is the M6 rule: two shown ticks")
+	assert_almost_eq(plan.duration(), 0.64, 0.0001, "no focus is the M6 rule: two shown ticks")
 
 
 ## R50: the chained cases. The old cases above have no `now` and no `fixed`: they are unchanged.
@@ -213,9 +213,9 @@ func test_a_fixed_walk_keeps_its_ticks_even_when_it_starts_on_a_battle_hex() -> 
 	fixed["fixed"] = true
 	var first := _rec(2, _p([A, B]), [1, 1], [1])
 	plan.setup([first, fixed], &"normal")
-	plan.advance(0.3)
+	plan.advance(0.48)
 	var pose := _plan_pose(plan, 1)
-	assert_eq(pose["to"], C, "the chained walk is on its own step (ticks 3 starts at 0.2 s; tick 2 has no walk)")
+	assert_eq(pose["to"], C, "the chained walk is on its own step (ticks 3 starts at 0.32 s; tick 2 has no walk)")
 	assert_gt(float(pose["t"]), 0.0)
 
 
