@@ -41,6 +41,9 @@ var _window: BattleWindow = null
 var _links: Array[Array] = []
 ## The record of a battle an order fought whose live walk is still playing: the window opens on it when it ends (-1: none).
 var _waiting_battle := -1
+## A finished battle record the walk has shown but a screen (Help, the menu, a question) still covers; it opens once the
+## screen is gone (#518).
+var _held_record := -1
 
 
 func _init(app: Node, requests: RefCounted) -> void:
@@ -277,6 +280,10 @@ func _window_up() -> BattleWindow:
 ## when none plays), over the map, the study or a works card; while another screen is up (the menu, a question, a load,
 ## Help, Find place) it waits, and so while the End season's replay or battle question is to come (SeasonFlow.window_held).
 func _watch_live() -> void:
+	if _held_record >= 0 and _screen_free(window()):
+		var held := _held_record
+		_held_record = -1
+		open_battle(held)
 	var game := Session.game
 	if game == null or _scene == null or BattleLive.live(game) == null:
 		return
@@ -372,7 +379,7 @@ func _on_battle_opened(record: int) -> void:
 	if _req.replay != null and _req.replay.live_active():
 		_waiting_battle = record
 	else:
-		open_battle(record)
+		_open_when_free(record)
 
 
 ## The live walk ended, by its clock or a skip: the window of the battle that waited for it opens.
@@ -381,12 +388,21 @@ func _on_live_finished(_record: int) -> void:
 		return
 	var record := _waiting_battle
 	_waiting_battle = -1
-	open_battle(record)
+	_open_when_free(record)
+
+
+## Opens `record` now, or when the screen on top (Help, the menu, a question) is gone: a record never opens over another screen.
+func _open_when_free(record: int) -> void:
+	if _screen_free(window()):
+		open_battle(record)
+	else:
+		_held_record = record
 
 
 ## A new game, a load or the game's end drops a waiting battle (a cancelled walk never finishes).
 func _forget_battle() -> void:
 	_waiting_battle = -1
+	_held_record = -1
 
 
 func _skip_live() -> bool:

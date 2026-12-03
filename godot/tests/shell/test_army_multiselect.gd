@@ -385,7 +385,7 @@ func test_split_in_half_splits_by_kind_and_keeps_the_army_selected() -> void:
 	for u: Unit in Armies.by_id(_game, born).units:
 		kinds[u.kind] = int(kinds.get(u.kind, 0)) + 1
 	assert_eq(kinds, {_pike: 1, _knight: 1}, "the composition stays about the same")
-	assert_true(_said[0].begins_with("Split the Army of test in half: the new Army of Genoa has 2 companies"), _said[0])
+	assert_true(_said[0].begins_with("Split the Army of test in half: the new Second Army of test has 2 companies"), _said[0])
 
 
 func test_split_refuses_one_company_and_a_group() -> void:
@@ -515,6 +515,21 @@ func test_the_panel_merges_with_a_button_and_clears_the_selection() -> void:
 	assert_null(Armies.by_id(_game, b.id), "the Merge button merges")
 	assert_eq(Armies.by_id(_game, a.id).units.size(), 4)
 	assert_eq(_group().ids(), PackedInt32Array([a.id]))
+
+
+func test_split_in_half_sits_above_the_company_list() -> void:
+	var two := _two_apart()
+	var a := two[0] as Army
+	var panel := _panel()
+	_armies().select_army(a.id)
+	panel.show_army(a.id)
+	var half := panel.action_button("split_half")
+	assert_not_null(half)
+	var all := panel.find_children("*", "", true, false)
+	var boxes := panel.find_children("*", "CheckBox", true, false)
+	assert_false(boxes.is_empty(), "the company list has check boxes")
+	assert_true(all.find(half) < all.find(boxes[0]), "Split in half comes before the first company")
+	assert_true(all.find(half) < all.find(panel.action_button("split_army")), "and before the Actions block")
 
 
 func test_the_panel_refuses_a_merge_across_hexes_and_a_split_of_one_company() -> void:

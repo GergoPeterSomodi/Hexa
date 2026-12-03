@@ -232,6 +232,12 @@ func _add_order(parent: VBoxContainer, data: Dictionary) -> void:
 	row.add_child(hold)
 	row.add_child(cont)
 	parent.add_child(row)
+	var half_row := HFlowContainer.new()  # Split in half rides with the order buttons, above the long company list
+	_add_split_half(half_row)
+	if half_row.get_child_count() > 0:
+		parent.add_child(half_row)
+	else:
+		half_row.free()
 
 
 ## The war part (ArmyWar, M7 6.8): the standing, the morale, the siege and Storm, the battle. Its requests go out as battle_requested.
@@ -347,7 +353,6 @@ func _rebuild_actions() -> void:
 	PanelKit.clear_children(_actions_box, _retired)
 	var row := HFlowContainer.new()
 	row.add_child(_action_button("Split off", "split_army", KitButton.Kind.SECONDARY, &"split"))
-	_add_split_half(row)
 	_actions_box.add_child(row)
 	_add_join(_actions_box)
 	var disband_row := HFlowContainer.new()

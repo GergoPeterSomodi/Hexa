@@ -167,6 +167,30 @@ static func army_name(game: Game, tag: StringName, hex: Vector2i) -> String:
 	return _numbered(base, k)
 
 
+## The name of the half split off `army`: the same family as the army, the next free number ("Army of Genoa" and "Second Army of
+## Genoa"), so the two halves read as a pair wherever they stand. An army whose name is not "Army of X" (after any ordinal)
+## gets the place name of its hex, as any new army does.
+static func split_name(game: Game, army: Army) -> String:
+	var base := army.name
+	for ordinal: String in ORDINALS:
+		if base.begins_with(ordinal + " "):
+			base = base.substr(ordinal.length() + 1)
+	var digits := 0
+	while digits < base.length() and base[digits] >= "0" and base[digits] <= "9":
+		digits += 1
+	if digits > 0 and base.substr(digits, 3) in ["st ", "nd ", "rd ", "th "]:
+		base = base.substr(digits + 3)
+	if not base.begins_with("Army of "):
+		return army_name(game, army.tag, army.hex)
+	var taken := {}
+	for a: Army in Armies.of_country(game, army.tag):
+		taken[a.name] = true
+	var k := 1
+	while taken.has(_numbered(base, k)):
+		k += 1
+	return _numbered(base, k)
+
+
 ## "Army of X" for k 1, "Second Army of X" ... "Tenth Army of X", then "11th Army of X" (English ordinal endings).
 static func _numbered(base: String, k: int) -> String:
 	if k <= 1:
@@ -460,7 +484,7 @@ static func split_army(game: Game, args: Dictionary) -> Dictionary:
 	var army := Armies.by_id(game, int(args["army"]))
 	var tag := army.tag
 	var ids := _id_array(args.get("units", PackedInt32Array()))
-	var fresh := Armies.create(game, tag, army.hex, army_name(game, tag, army.hex))
+	var fresh := Armies.create(game, tag, army.hex, split_name(game, army))
 	var before := army.points
 	Armies.move_units(game, army, fresh, ids)
 	Allowance.after_split(game, army, fresh, before)

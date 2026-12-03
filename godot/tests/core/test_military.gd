@@ -265,6 +265,18 @@ func test_army_names_run_in_ordinals_and_then_numbers() -> void:
 	assert_eq(names[11], "12th " + base)
 
 
+func test_a_split_half_is_named_in_the_family_of_its_army() -> void:
+	var a := Armies.create(_g, _tag, _hex, "Army of Genoa")
+	var second := Military.split_name(_g, a)
+	assert_eq(second, "Second Army of Genoa")
+	Armies.create(_g, _tag, _hex, second)
+	assert_eq(Military.split_name(_g, a), "Third Army of Genoa", "the next free number, never a name in use")
+	var b := Armies.create(_g, _tag, _hex, "Third Army of Genoa")
+	assert_eq(Military.split_name(_g, b), "Fourth Army of Genoa", "an ordinal is not stacked")
+	var odd := Armies.create(_g, _tag, _hex, "Vanguard")
+	assert_eq(Military.split_name(_g, odd), Military.army_name(_g, _tag, _hex), "a free name falls back to the place's naming")
+
+
 func test_a_name_is_the_army_of_its_place_or_its_country() -> void:
 	var name := Military.army_name(_g, _tag, _hex)
 	assert_true(name.begins_with("Army of "), name)

@@ -27,7 +27,7 @@ const CAPPED_WORDS := "The battle ran %s; %s left the field"
 ##  day, days, line_up, has_line_up, replayed, detail, width, centre, flee_morale,
 ##  sides: {attacker: side, defender: side}, signs, strikes, dawn, card}
 ## `stance` and `stance_text` are empty for a witness, and for the viewer's enemy before the first round is fought.
-## A side: {side, role, ref, name, tag, arms, role_text, is_viewer, general, stance, stance_text, pulled_out, men, start,
+## A side: {side, role, ref, name, tag, arms, role_text, is_viewer, general, stance, stance_text, pulled_out, left_at_cap, men, start,
 ##  companies, ran_count (the routed among them, the garrison not counted), families, front, front_before, round, total,
 ##  die, front_row, back_row, reserve, ran, gone}; `round` and `total` are {killed, wounded, captured, lost (all
 ## three)}.
@@ -243,6 +243,12 @@ static func _place(ctx: Dictionary, key: int, at: Array) -> Dictionary:
 	return out
 
 
+## Whether the battle ended because the last round was fought (the cap or the timer), not because a side pulled out.
+static func _ran_out_of_rounds(r: BattleRecord) -> bool:
+	var cause := str(r.end.get("cause", ""))
+	return cause == "cap" or cause == "timer"
+
+
 static func _signs(ctx: Dictionary, blows: Dictionary) -> Array[Dictionary]:
 	var empty: Array[Dictionary] = []
 	# Without a replay even the pulling out is left out: its price would be today's war numbers.
@@ -250,10 +256,9 @@ static func _signs(ctx: Dictionary, blows: Dictionary) -> Array[Dictionary]:
 		return empty
 	var r: BattleRecord = ctx["r"]
 	var withdrew := BattleView.int_of((ctx["now"] as Dictionary)["withdrew"]) - 1
-	var cause := str(r.end.get("cause", ""))
 	return BattleSigns.of_day(ctx["war"] as WarDef, {
 		"names": [_name(ctx, 0), _name(ctx, 1)], "width": ctx["width"], "seen": ctx["seen"], "withdrew": withdrew,
-		"capped": cause == "cap" or cause == "timer", "hits": blows["signs"],
+		"capped": _ran_out_of_rounds(r), "hits": blows["signs"],
 	})
 
 
@@ -315,6 +320,8 @@ static func _side(ctx: Dictionary, side: int) -> Dictionary:
 		"stance": &"" if untold else _stance(r, side, day),
 		"stance_text": "" if untold else BattleView.stance_text(r, side, day),
 		"pulled_out": not line_up and BattleView.int_of(now["withdrew"]) == side + 1,
+		# The side that left only because the last round was fought: its words differ from a pull-out by order.
+		"left_at_cap": not line_up and BattleView.int_of(now["withdrew"]) == side + 1 and _ran_out_of_rounds(r),
 		"men": men, "start": shown["start"], "companies": -1 if seen else standing, "ran_count": -1 if seen else ran,
 		"families": [] if seen else _families(known, keys, held),
 		"front": front, "front_before": front_before, "round": round_lost, "total": total_lost,

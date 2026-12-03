@@ -211,19 +211,14 @@ static func of(game: Game, hex: Vector2i) -> Dictionary:
 	var piece := Improve.piece_at(game, hex) if is_land else {}
 	var gives := gives_text(game, hex) if is_land else ""
 	var weather_now := weather_text(game, hex) if is_land else ""
-	var lines: Array = [
-		["Hex", &"muted", "(%d, %d)" % [hex.x, hex.y]],
-	]
+	var lines: Array = []  # the coordinates are in the subtitle, so no row of their own (#517: the card must fit the screen)
 	if is_land:
 		if owner_text != "":
 			lines.append(["Owner", &"plain", owner_text])
 		if place_name != "":
 			lines.append(["Place", &"plain", place_name])
 		lines.append_array(war_rows(game, hex))
-		lines.append(["Cover", &"plain", cover])
-		lines.append(["Height", &"plain", "%d m" % height_m])
-		lines.append(["Relief", &"plain", relief])
-		lines.append(["Winter", &"plain", climate])
+		lines.append(["Ground", &"plain", "%s, %s, %d m, %s winter" % [cover, relief, height_m, climate]])
 		if weather_now != "":
 			lines.append(["Weather", &"plain", weather_now])
 		if pass_name != "":
@@ -239,7 +234,8 @@ static func of(game: Game, hex: Vector2i) -> Dictionary:
 		else:
 			lines.append(["", &"rule", ""])
 			for row: Array in piece_rows(piece):
-				lines.append([str(row[0]), &"plain", str(row[1])])
+				if str(row[0]) != "Layout":  # the picture's variant number says nothing to a player
+					lines.append([str(row[0]), &"plain", str(row[1])])
 		var people_view := PeopleView.at(game, game.player, hex)
 		if bool(people_view.get("shown", false)):
 			lines.append(["People", &"plain", str(people_view["text"])])

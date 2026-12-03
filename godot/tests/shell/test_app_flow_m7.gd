@@ -553,6 +553,24 @@ func test_a_battle_the_player_did_not_see_is_refused() -> void:
 	assert_eq(app.stack().count(), 0, "no window")
 
 
+## #518: a finished battle's record that a walk opens never opens over Help; it waits and opens when Help is closed.
+func test_a_walks_battle_record_waits_for_help_to_close() -> void:
+	var env := await _savoy()
+	var app := env["app"] as App
+	var game := Session.game
+	var record := BattleSample.fought(game, BattleSample.long_input(game), VERCELLI, MLO, SAV, BattleSample.LONG_SEED)
+	var help := ScreenIds.make(&"help")
+	app.stack().push(help)
+	await _wait_frames(2)
+	app.requests().war.call("_on_battle_opened", record.id)
+	await _wait_frames(3)
+	assert_eq(app.stack().top(), help, "P: the record opened over Help")
+	assert_null(app.requests().war.window(), "no battle window yet")
+	app.stack().back()
+	await _wait_frames(3)
+	assert_not_null(app.requests().war.window(), "the record opens once Help is gone")
+
+
 ## The declare and peace requests ask only when the section's button would be enabled: a declaration on a country at war, a peace
 ## with no war and a peace on unknown terms show no panel and no question, only the reason.
 func test_the_declare_and_peace_requests_ask_only_when_the_button_is_enabled() -> void:

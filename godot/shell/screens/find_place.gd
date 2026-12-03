@@ -205,7 +205,11 @@ func _on_query_gui_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.is_echo():
 		return
-	if key.keycode == KEY_DOWN:
+	if key.keycode == KEY_ESCAPE or (InputMap.has_action(&"app_back") and key.is_action(&"app_back")):
+		# A focused LineEdit would take the first Esc to leave the field (#518); one Esc closes the card.
+		get_viewport().set_input_as_handled()
+		finished.emit(&"close")
+	elif key.keycode == KEY_DOWN:
 		move_cursor(1)
 		get_viewport().set_input_as_handled()
 	elif key.keycode == KEY_UP:

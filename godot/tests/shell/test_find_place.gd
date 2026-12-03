@@ -113,6 +113,15 @@ func test_clicking_a_row_chooses_it() -> void:
 	assert_eq(requests[0][0], &"country")
 
 
+## #518: one Esc in the text field closes the card (a LineEdit would take it to leave the field).
+func test_one_esc_in_the_field_closes_the_card() -> void:
+	var screen := await _open()
+	assert_eq(_harness.viewport.gui_get_focus_owner(), screen.query(), "the field has the focus")
+	_tap(KEY_ESCAPE)
+	await _harness.wait_frames(self, 2)
+	assert_eq(_harness.stack.count(), 0, "P: the first Esc only left the field")
+
+
 func test_ctrl_f_closes_and_esc_pops() -> void:
 	await _open()
 	_harness.send_key(KEY_F, true, true)

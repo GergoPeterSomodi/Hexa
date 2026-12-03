@@ -155,6 +155,20 @@ func test_a_battle_at_its_last_round_says_who_left_the_field() -> void:
 	var loser: Dictionary = BattleWindowView.of(g, SAV, record)["sides"][
 		BattleWindowView.ROLES[1 - int(end["winner"])]]
 	assert_eq(card["how"], "The battle ran %d rounds; %s left the field" % [end["days"], loser["name"]])
+	# #518: the side's hover and the sign do not say it pulled out.
+	var view: Dictionary = BattleWindowView.of(g, SAV, record)
+	var side: Dictionary = view["sides"][BattleWindowView.ROLES[1 - int(end["winner"])]]
+	assert_true(bool(side["left_at_cap"]), "P: the loser is told as leaving at the cap")
+	var hover_lines: Array = []
+	for line: Array in BattleWords.of_side(side)["lines"]:
+		hover_lines.append(str(line[0]))
+	assert_false(hover_lines.has("Pulled out this round"), str(hover_lines))
+	assert_true(hover_lines.has("Left the field: the last round was fought"), str(hover_lines))
+	var leaving := 0
+	for sign: Dictionary in view["signs"]:
+		assert_ne(str(sign["label"]), "Pulling out", "P: a pull-out sign at the cap")
+		leaving += 1 if str(sign["label"]) == "Leaving the field" else 0
+	assert_eq(leaving, 1, "the sign of the side that left at the cap")
 
 
 ## P: a price typed into the words instead of read from the war.

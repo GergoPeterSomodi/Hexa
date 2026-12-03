@@ -73,6 +73,20 @@ func show_card(card: Dictionary) -> void:
 	reset_size.call_deferred()
 
 
+## Makes the card no taller than `max_height`: the rows sit tight (no gap between them) when they would not fit otherwise, and
+## the gaps return when they do. True when the card fits (#517).
+func fit_height(max_height: float) -> bool:
+	_ensure_refs()
+	for box: BoxContainer in [_rows, _rows.get_parent() as BoxContainer]:
+		box.remove_theme_constant_override(&"separation")
+	reset_size()
+	if get_combined_minimum_size().y > max_height:
+		for box: BoxContainer in [_rows, _rows.get_parent() as BoxContainer]:
+			box.add_theme_constant_override(&"separation", 0)
+		reset_size()
+	return get_combined_minimum_size().y <= max_height
+
+
 ## Clears all rows and hides the hover card.
 func clear() -> void:
 	show_card({})

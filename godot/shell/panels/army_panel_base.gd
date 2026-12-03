@@ -107,7 +107,7 @@ func _add_here(game: Game, box: VBoxContainer) -> void:
 	ArmyGroupView.add_rows(box, here, _on_tick)
 
 
-## The Split in half button beside Split off, for an army of two companies or more; its hover says what the halves will be.
+## The Split in half button, in the order block above the companies (it was at the foot of the list), for an army of two companies or more; its hover says what the halves will be.
 func _add_split_half(row: HFlowContainer) -> void:
 	var army := Armies.by_id(Session.game, _army)
 	if army == null or army.units.size() < 2:

@@ -126,11 +126,13 @@ static func _pulling_out(war: WarDef, entry: Dictionary, day: Dictionary, side: 
 	var name := str((day["names"] as Array)[side])
 	var price := war.withdraw_pursuit_attacker_permille if side == 0 else war.withdraw_pursuit_permille
 	var first := "%s fights this round while leaving." % name
+	var label := str(entry["label"])
 	if bool(day.get("capped", false)):
+		label = "Leaving the field"  # nobody pulled out: the last round was fought and the weaker front goes
 		first = "The last round is fought: %s, with the weaker front, leaves the field." % name
 	var why := "%s The price: %d %% of its men, and morale falls to %d %%." % [first, price / 10, war.withdraw_morale / 10]
 	return {
-		"kind": PULLING_OUT, "label": str(entry["label"]), "side": ROLES[side], "side_index": side, "good": false,
+		"kind": PULLING_OUT, "label": label, "side": ROLES[side], "side_index": side, "good": false,
 		"tone": TONE_WARN, "permille": 0, "lanes": PackedInt32Array(), "explanation": _sentence(why),
 	}
 

@@ -66,7 +66,7 @@ static func of_side(side: Dictionary) -> Dictionary:
 	if str(side.get("stance_text", "")) != "":
 		lines.append(str(side["stance_text"]))
 	if bool(side.get("pulled_out", false)):
-		lines.append(["Pulled out this round", WARN])
+		lines.append(["Left the field: the last round was fought" if bool(side.get("left_at_cap", false)) 				else "Pulled out this round", WARN])
 	return card(name_of(side), lines, role_of(side))
 
 

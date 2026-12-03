@@ -260,6 +260,7 @@ func _show_current() -> void:
 		return
 	_ensure_card()
 	_card.show_card(model)
+	_card.fit_height(_available_bounds().size.y - 2.0 * float(Tokens.S2))  # a town's card must not run off the screen (#517)
 	if one_line:
 		_card.accessibility_name = line
 		_card.reset_size()  # the card does not shrink by itself after a hex card
