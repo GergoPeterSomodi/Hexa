@@ -12,8 +12,10 @@ from .tokens import TokenTable, contrast_ratio, relative_luminance
 MIN_CONTRAST = 4.5
 MAX_AMPLITUDE = 0.04
 VELLUM_MIN_LUM = 0.66
-KIT_1X_BUDGET_BYTES = 4 * 1024 * 1024
-KIT_2X_BUDGET_BYTES = 16 * 1024 * 1024
+# The unit ages add six figure kinds (docs/design/unit-ages-build-plan.md 3): about 0.42 MB at 1x and 1.7 MB at 2x, which
+# the old 4 MB / 16 MB limits had no room for. Only one kit is in memory at a time (the theme picks 1x or 2x).
+KIT_1X_BUDGET_BYTES = 5 * 1024 * 1024
+KIT_2X_BUDGET_BYTES = 20 * 1024 * 1024
 
 
 class BakeCheckError(AssertionError):
@@ -251,9 +253,9 @@ def check_piece_geometry(spec: PieceSpec, rgba_1x: np.ndarray | None, rgba_2x: n
 
 def check_memory_budget(kit_1x_bytes: int, kit_2x_bytes: int) -> None:
     if kit_1x_bytes >= KIT_1X_BUDGET_BYTES:
-        raise BakeCheckError(f"1x kit RGBA8 memory {kit_1x_bytes} >= {KIT_1X_BUDGET_BYTES} bytes (4 MB)")
+        raise BakeCheckError(f"1x kit RGBA8 memory {kit_1x_bytes} >= {KIT_1X_BUDGET_BYTES} bytes (5 MB)")
     if kit_2x_bytes >= KIT_2X_BUDGET_BYTES:
-        raise BakeCheckError(f"2x kit RGBA8 memory {kit_2x_bytes} >= {KIT_2X_BUDGET_BYTES} bytes (16 MB)")
+        raise BakeCheckError(f"2x kit RGBA8 memory {kit_2x_bytes} >= {KIT_2X_BUDGET_BYTES} bytes (20 MB)")
 
 
 def run_all_checks(

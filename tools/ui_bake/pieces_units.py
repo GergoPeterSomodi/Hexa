@@ -23,7 +23,9 @@ import numpy as np
 
 from .checks import BakeCheckError
 from .figure_paint import COUNTRY, FigurePainter, compose_tinted, hex_rgb, mix_hex, split_tint, tt
+from .pieces_units_horse import fig_knights
 from .tokens import TokenTable
+from .unit_palette import BLACK, DC, WHITE
 
 CELL = 64
 SMALL_CELL = 32
@@ -39,15 +41,6 @@ OW_SIMPLE = 2.5
 OW_SMALL_MAN = 2.4
 NEUTRAL = "#efe3c4"  # the colour of the coats in the one-layer `figures` cells (the vellum of the cards)
 
-# The mockup's DC palette.
-DC = {
-    "steel": "#c3cbd5", "wood": "#a8743c", "dwood": "#6e4426", "skin": "#e8b98f", "hair": "#4a2f1e", "leather": "#7a5232",
-    "boot": "#8a6a42", "vellum": "#efe3c4", "hose": "#4a3a2e", "felt": "#3a2c22", "gunmetal": "#585e68", "iron": "#6f7884",
-    "bronze": "#c08a3e", "stone": "#b4ab98", "bay": "#93552e", "grey": "#b9b3a8", "black": "#3f3229", "darmour": "#4a4f58",
-    "gold": "#e8c15a", "shoe": "#2b2219",
-}
-WHITE = "#ffffff"
-BLACK = "#000000"
 
 
 # ---------------------------------------------------------------- the parts
@@ -136,39 +129,6 @@ def d_banner(p: FigurePainter, x: float, top: float, d: int) -> None:
         p.fill(p.circle(x + 5.6, top + 5.0, 1.6), DC["vellum"], ink=False)
 
 
-def d_horse(p: FigurePainter, hc: str, hair: str, d: int, chanfron: bool = False) -> None:
-    """The horse in side view facing right (the mockup's dHorse); hc its coat, hair its mane and tail."""
-    h2 = mix_hex(hc, BLACK, 0.25)
-    p.dl(22.0, 44.0, 23.5, 51.0, 3.8, h2)
-    p.dl(23.5, 51.0, 22.5, 56.6, 2.6, h2)
-    p.fill(p.rect(20.6, 56.0, 24.4, 58.4, 0.6), DC["shoe"])
-    p.dl(43.0, 44.0, 45.4, 51.0, 3.6, h2)
-    p.dl(45.4, 51.0, 45.0, 56.6, 2.6, h2)
-    p.fill(p.rect(43.2, 56.0, 47.0, 58.4, 0.6), DC["shoe"])
-    p.fill(p.path("M15 35 C8.5 38 8 47 10.5 54 L13.6 53.2 C12.4 47 13.5 42 17.5 39 Z"), hair)
-    p.fill(p.circle(18.5, 39.0, 8.2), tt(hc))
-    p.fill(p.ell(30.0, 40.0, 15.6, 7.8), tt(hc))
-    p.fill(p.circle(42.5, 40.0, 6.6), tt(hc))
-    p.fill(p.poly([(38.0, 35.0), (42.5, 26.0), (46.0, 19.5), (50.5, 20.0), (52.0, 26.5), (48.0, 34.5), (47.5, 42.0)]), tt(hc))
-    p.fill(p.path("M46.5 18.6 Q49 16.4 52.4 19.6 L58.6 28 Q59.4 31.6 55.6 31.8 L51 29.4 Q49.6 27.2 48.4 25.4 Z"), tt(hc, 0.1, 0.18))
-    p.fill(p.poly([(47.2, 19.4), (48.0, 13.8), (50.2, 18.6)]), hc)
-    if d > 1:
-        p.fill(p.path("M46.6 18 L44.6 21.4 L45.8 22 L43 25.4 L44.4 26 L41.2 29.6 L42.6 30.2 L39 33.6 L42 33.6 Q47 27 48.6 20 Z"), hair)
-        p.dot(51.4, 22.6, 0.9, "#1b1510")
-        p.dot(57.6, 28.8, 0.7, "#1b1510")
-        p.line_path("M55 30.6 Q57 32 58.8 30", 0.6, "#1b1510")
-    else:
-        p.dl(46.2, 19.6, 40.2, 32.0, 2.6, hair)
-    if chanfron:
-        p.fill(p.path("M48.8 18.8 L56.8 27.2 L54.8 29 L48.6 22.6 Z"), tt(DC["steel"]))
-    p.dl(15.5, 43.5, 14.6, 51.0, 4.2, hc)
-    p.dl(14.6, 51.0, 16.8, 56.6, 2.8, hc)
-    p.fill(p.rect(14.8, 56.0, 18.8, 58.4, 0.6), DC["shoe"])
-    p.dl(40.0, 45.0, 39.0, 51.5, 3.8, hc)
-    p.dl(39.0, 51.5, 40.6, 56.6, 2.8, hc)
-    p.fill(p.rect(38.6, 56.0, 42.6, 58.4, 0.6), DC["shoe"])
-
-
 # ---------------------------------------------------------------- the four kinds of today (64 px box, ground at y 58)
 
 PIKEMAN = {"hat": "kettle", "armour": True, "arms": "pike"}
@@ -199,38 +159,6 @@ def fig_crossbowmen(p: FigurePainter, d: int) -> None:
         if d > 1:
             p.dl(0.0, -17.2, 0.0, -12.8, 1.1, COUNTRY)
             p.dl(-2.2, -15.0, 2.2, -15.0, 1.1, COUNTRY)
-
-
-def fig_knights(p: FigurePainter, d: int) -> None:
-    # A knight in a great helm, sword raised, shield on the arm, on a horse with a steel face plate and a barding.
-    c = COUNTRY
-    d_horse(p, DC["bay"], DC["hair"], d, chanfron=True)
-    p.fill(p.path("M14.5 33.5 L44 33.5 Q48.5 36 48 42 L47.6 48 L44.4 46.4 L41.2 49 L38 46.4 L34.8 49 L31.6 46.4 L28.4 49 "
-                  "L25.2 46.4 L22 49 L18.8 46.4 L15.6 49 L12.6 47 Q10.6 40 14.5 33.5 Z"), tt(c))
-    if d > 1:
-        p.line_path("M15.6 47.4 L18.8 45 L22 47.4 L25.2 45 L28.4 47.4 L31.6 45 L34.8 47.4 L38 45 L41.2 47.4 L44.4 45 L47 46.4", 0.9, DC["gold"])
-        p.fill(p.rect(20.0, 37.0, 22.4, 45.0, 0.2), DC["vellum"])
-        p.fill(p.rect(17.2, 39.8, 25.2, 42.2, 0.2), DC["vellum"])
-    p.dl(31.0, 33.0, 33.6, 40.5, 4.4, DC["steel"])
-    p.dl(33.6, 40.5, 32.0, 46.0, 3.4, DC["steel"])
-    p.fill(p.ell(33.2, 46.6, 2.6, 1.4), DC["shoe"])
-    p.fill(p.poly([(26.5, 19.5), (35.5, 19.5), (36.5, 33.5), (25.5, 33.5)]), tt(c))
-    p.fill(p.path("M22.8 22.5 L31.2 22.5 L31.2 29 Q31.2 34.6 27 37 Q22.8 34.6 22.8 29 Z"), tt(DC["vellum"], 0.05, 0.16))
-    p.fill(p.rect(25.8, 22.6, 28.2, 36.0, 0.0), c, ink=False)
-    p.fill(p.rect(22.9, 26.6, 31.1, 29.0, 0.0), c, ink=False)
-    p.fill(p.path("M27.4 9.6 Q31.5 6.8 35.6 9.6 L35.8 19.6 L27.2 19.6 Z"), tt(DC["steel"]))
-    p.ln(30.4, 13.6, 35.6, 13.6, 1.2)
-    p.fill(p.path("M28 8.8 Q23.6 2.6 17.8 5.2 Q23.2 6.6 27.4 10.6 Z"), c)
-    if d > 1:
-        for (x, y) in ((33.6, 16.4), (34.8, 16.4), (33.6, 17.6), (34.8, 17.6)):
-            p.dot(x, y, 0.45)
-        p.hl(28.8, 11.0, 28.6, 18.0, 1.0)
-    p.dl(34.5, 22.0, 40.0, 14.6, 3.6, DC["steel"])
-    p.dl(41.0, 13.0, 50.6, 1.6, 2.0, DC["steel"])
-    p.dl(38.6, 11.4, 43.2, 15.4, 1.6, DC["gold"])
-    p.fill(p.circle(40.4, 14.0, 1.9), DC["leather"])
-    if d > 1:
-        p.hl(42.4, 11.4, 49.6, 2.6, 0.7, WHITE, 0.7)
 
 
 def fig_bombards(p: FigurePainter, d: int) -> None:
@@ -316,7 +244,7 @@ def small_whole(fig: Callable[[FigurePainter, int], None], vb: tuple[float, floa
 KINDS: tuple[tuple[str, Callable[[FigurePainter, int], None], Callable[[FigurePainter], None], Callable[[FigurePainter], None]], ...] = (
     ("fig_infantry", fig_pikemen, sign_xpike, small_man(PIKEMAN, (-15.5, -60.5, 30.5, 67.0))),
     ("fig_missile", fig_crossbowmen, sign_bow, small_man(CROSSBOWMAN, (-12.0, -44.0, 32.0, 47.5))),
-    ("fig_cavalry", fig_knights, sign_horse, small_whole(fig_knights, (6.0, -2.5, 55.5, 64.0))),
+    ("fig_cavalry", fig_knights, sign_horse, small_whole(fig_knights, (0.25, 0.0, 60.75, 60.5))),
     ("fig_artillery", fig_bombards, sign_gun, small_whole(fig_bombards, (2.0, 8.5, 64.5, 53.0))),
 )
 FIGURE_NAMES: tuple[str, ...] = tuple(k[0] for k in KINDS)

@@ -185,7 +185,12 @@ func test_planted_fault_review_bounds() -> void:
 	u = _load_unit("pikemen")
 	u.figure = &"fig_dragon"
 	assert_true(_has(u.validate(defs), "figure 'fig_dragon' is not one of"), "an unknown figure refused")
-	assert_eq(UnitDef.FIGURE_NAMES.size(), 4)
+	assert_eq(UnitDef.FIGURE_NAMES.size(), 10, "four looks of today, six of the unit ages")
+	assert_eq(UnitDef.FIGURE_NAMES.slice(0, 4), [&"fig_infantry", &"fig_missile", &"fig_cavalry", &"fig_artillery"], "the old four come first, so no index moves")
+	for fig: StringName in [&"fig_arquebusiers", &"fig_musketeers", &"fig_lancers", &"fig_hussars", &"fig_culverins", &"fig_demi_cannons"]:
+		u = _load_unit("pikemen")
+		u.figure = fig
+		assert_false(_has(u.validate(defs), "is not one of"), "%s is an accepted figure" % fig)
 
 
 func test_planted_fault_duplicate_key_and_slow_unit() -> void:

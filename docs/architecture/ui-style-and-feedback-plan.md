@@ -229,7 +229,7 @@ season. Then "Show on map" for one of them.
 
 1. Every screen of the mockup that its milestone allows exists in Godot and is signed side by side at scale 1 and 2.
 2. No `theme_override_`, colour literal or hand-made stylebox outside `shell/ui/` (lint); `bake_ui.py --check` and
-   `build_theme.gd --check` are green in CI; the kit stays under 4 MB (1x) and 16 MB (2x).
+   `build_theme.gd --check` are green in CI; the kit stays under 5 MB (1x) and 20 MB (2x).
 3. The report explains every ducat (property test) and Space, Space plays one season.
 4. A preview equals the season that follows it for four calm seasons (property test) and never changes the digest.
 5. No other country's hidden number reaches a screen: `Knowledge` is the only door (test).

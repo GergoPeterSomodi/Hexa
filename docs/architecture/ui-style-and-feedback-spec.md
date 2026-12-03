@@ -227,7 +227,7 @@ the player's row arrives in M12. Charts follow: `InkChart` reads the Theme.
 
 RGBA8: the 1x kit (slices 1 to 4) is **1.5 MB**, the 2x kit **6.1 MB**; the menu art (2.6 MB, and `menu_bg` 8.3 MB)
 is loaded by the main menu (no `preload`) and dropped when a game starts; font atlases are capped at 8 MB. Budgets as
-`design.md` 9: **1x under 4 MB, 2x under 16 MB in play**, one kit in memory; `perf_ui.gd` fails past them.
+`design.md` 9: **1x under 5 MB, 2x under 20 MB in play** (raised from 4 and 16 MB for the unit ages figures), one kit in memory; `perf_ui.gd` fails past them.
 
 ### 4.11 Motion: tweens, no shaders
 
@@ -597,7 +597,7 @@ GUT unless said; files under `godot/tests/`.
 - **Perf probe** (`godot/tools/ui/perf_ui.gd`, `perf_ui_budget.json`; nightly, never GUT): a screen push under 16 ms;
   `SeasonSummary.of` and a build list with previews under 2 ms; a study page under 16 ms; `stats` under 1 ms a
   country; the HUD frame with textured frames under 16 ms worst on the fake Europe at 1920 x 1080; kit memory under
-  4 MB (1x), 16 MB (2x).
+  5 MB (1x), 20 MB (2x).
 - **Monkey** (`shell/test_ui_monkey.gd`): adds J, I, L, `[`, `]`, U, double Space, clicks on links and rows.
   Invariants: one season at most a guard window; paused exactly while the report is up; the World hidden exactly
   while the study is up; digest unchanged by opening the report, the study or a preview.

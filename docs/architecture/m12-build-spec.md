@@ -1521,7 +1521,7 @@ UHD-620-class laptop in the release playtest (9.3 item 5); without one, the note
 | What | Budget (Windows, BPTC) | Source |
 |---|---|---|
 | Tiles, spring to autumn / winter | 76 / 224 MB; 152 / 300 MB with the next season preloaded | `ui-and-controls-spec.md` 6.3 |
-| UI kit | 1x under 4 MB, 2x under 16 MB in play; `menu_bg` (8.3 MB) freed in play | style spec 4.10 |
+| UI kit | 1x under 5 MB, 2x under 20 MB in play; `menu_bg` (8.3 MB) freed in play | style spec 4.10 |
 | Font atlases | 8 MB | style spec 4.10 |
 | The mode overlay and far picture | under 8 MB on north Italy | M2 |
 | Audio | effects about 3 MB decoded; music streamed | 6.9 |

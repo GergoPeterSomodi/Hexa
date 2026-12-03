@@ -7,7 +7,12 @@ extends Resource
 
 const BRANCHES: Array[StringName] = [&"infantry", &"missile", &"cavalry", &"artillery"]
 ## The Kit icons of the token figures (ui_kit.json), one a branch.
-const FIGURE_NAMES: Array[StringName] = [&"fig_infantry", &"fig_missile", &"fig_cavalry", &"fig_artillery"]
+# The looks a unit can show (tools/ui_bake/pieces_units.py KINDS, same order). The first four are drawn in the kit today; the
+# six after them (the unit ages, docs/design/unit-ages-build-plan.md) are named here and get their pictures in later bake steps.
+const FIGURE_NAMES: Array[StringName] = [
+	&"fig_infantry", &"fig_missile", &"fig_cavalry", &"fig_artillery",
+	&"fig_arquebusiers", &"fig_musketeers", &"fig_lancers", &"fig_hussars", &"fig_culverins", &"fig_demi_cannons",
+]
 ## Eras of the tech tree (3) and the largest numbers a kind may carry (Stats' army series are 32-bit).
 const ERA_MAX := 3
 const MEN_MAX := 100000
@@ -93,7 +98,7 @@ func validate(defs: Resource = null) -> Array[String]:
 	if figure == &"":
 		errors.append("%s: figure is empty" % label)
 	elif not FIGURE_NAMES.has(figure):
-		errors.append("%s: figure '%s' is not one of the four figure icons" % [label, String(figure)])
+		errors.append("%s: figure '%s' is not one of the figure icons" % [label, String(figure)])
 	if attack < 1 or attack > 20:
 		errors.append("%s: attack is %d, expected 1 to 20" % [label, attack])
 	if defence < 1 or defence > 20:
