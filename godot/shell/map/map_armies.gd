@@ -25,7 +25,6 @@ const GROUP := &"map_armies"
 const SYNC_PRIORITY := 1000
 const NO_HEX := Vector2i(-9999, -9999)
 const REACH_TILE := "mark/white"
-const CURSOR_TILE := "mark/target"
 const REACH_LAYER := "reach"
 const REACH_NEXT_LAYER := "reach_next"
 ## What only the next season reaches (the drawn map hatches it, ParchmentReach; the tiles never show it).
@@ -65,6 +64,7 @@ var _extending := false
 ## The sight this sync last read: its revision and the player's explored revision (a change of sight with no army event re-syncs).
 var _sight_key: Array = []
 var _links: Array[Array] = []
+var _highlight: HexHighlight = null
 
 
 func _init() -> void:
@@ -79,6 +79,9 @@ func _ready() -> void:
 	_scene = get_parent() as MapScene
 	_view = _scene.view()
 	_tokens = ArmyTokens.new()
+	_highlight = HexHighlight.new()  # z 86: under the tokens (88), so the cursor's hexagon never covers an army
+	_highlight.setup(_view)
+	add_child(_highlight)
 	_tokens.setup(_view)
 	add_child(_tokens)
 	_route = PathMarks.new()
@@ -257,6 +260,11 @@ func select_army(army_id: int) -> bool:
 	return true
 
 
+## The hexagon highlight of the selected hex and the order cursor (display only).
+func highlight() -> HexHighlight:
+	return _highlight
+
+
 ## Clears the army selection: the ring, the reach, the routes and the order cursor go. The scene's hex selection stays.
 func clear_army() -> void:
 	if _army < 0:
@@ -277,13 +285,12 @@ func _release() -> void:
 	Events.army_cleared.emit()
 
 
-## The scene selected a hex while an army was selected (a search, a bookmark, a click the army did not take): the army lets go,
-## and the cursor's mark goes unless the new selection's ring now sits on it (the two share the marks layer).
+## The scene selected a hex while an army was selected (a search, a bookmark, a click the army did not take): the army lets go
+## and the cursor's hexagon goes (the new selection has its own).
 func _on_selection_changed(hex: Vector2i) -> void:
 	if hex == NO_HEX or _army < 0:
 		return
-	if _cursor != hex and _cursor != NO_HEX:
-		_view.set_tile("marks", _cursor, "")
+	_highlight.set_cursor(NO_HEX)
 	_cursor = NO_HEX
 	_release()
 
@@ -589,6 +596,7 @@ func _sync_zoom() -> void:
 		_tokens.set_zoom(z)
 		_route.set_zoom(z)
 		_stored.set_zoom(z)
+		_highlight.set_zoom(z)
 
 
 func _on_hover(hex: Vector2i) -> void:
@@ -634,11 +642,8 @@ func _mine(game: Game, army_id: int) -> bool:
 
 
 func _set_cursor(hex: Vector2i) -> void:
-	if _cursor != NO_HEX:
-		_view.set_tile("marks", _cursor, "")
 	_cursor = hex
-	if hex != NO_HEX:
-		_view.set_tile("marks", hex, CURSOR_TILE)
+	_highlight.set_cursor(hex)
 
 
 ## The route to the hex under the pointer (the order cursor when the pointer is off the map), with Shift held the extended
@@ -666,6 +671,7 @@ func _show_route() -> void:
 ## The settings the armies read: map/path_look and accessibility/reduce_motion (the figures' motion).
 func read_settings(settings: Settings) -> void:
 	set_path_look(str(settings.get_value("map/path_look")))
+	_highlight.set_high_contrast(bool(settings.get_value("accessibility/high_contrast")))
 	if _tokens != null:
 		_tokens.set_reduce_motion(bool(settings.get_value("accessibility/reduce_motion")))
 

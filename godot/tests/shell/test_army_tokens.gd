@@ -237,6 +237,35 @@ func test_a_stack_shows_its_count_and_a_big_army_fits_the_badge() -> void:
 	assert_lte(ArmyToken.STACK_FRAME.size.x, 30.0, "the mark stays small")
 
 
+## The stack is tidy: the small discs of the other kinds stand in a column clear of the figure's cell and of each other, and the
+## stack mark sits on the badge's end instead of floating beside it.
+func test_the_small_discs_and_the_stack_mark_keep_clear_of_the_figure_and_each_other() -> void:
+	var half := ArmyToken.FIGURE_SIZE.x * 0.5
+	var r := ArmyToken.ROUNDEL_R + ArmyToken.ROUNDEL_INK * 0.5
+	for i: int in ArmyToken.ROUNDEL_SLOTS.size():
+		assert_lt(ArmyToken.ROUNDEL_SLOTS[i].x + r, -half, "disc %d is left of the figure's cell" % i)
+		if i > 0:
+			assert_gt(ArmyToken.ROUNDEL_SLOTS[i - 1].distance_to(ArmyToken.ROUNDEL_SLOTS[i]), r * 2.0, "disc %d touches the one under it" % i)
+	var badge := Rect2(ArmyToken.BADGE_OFFSET - ArmyToken.BADGE_SIZE * 0.5, ArmyToken.BADGE_SIZE)
+	assert_true(ArmyToken.STACK_FRAME.intersects(badge), "the stack mark touches the badge")
+	assert_gt(ArmyToken.STACK_FRAME.position.x, ArmyToken.BADGE_SIZE.x * 0.5 - 8.0, "and does not cover the number")
+
+
+## A stack that loses an army (one walked off, or was split in the panel) is redrawn at once: no mark and no tier is left.
+func test_a_stack_that_splits_leaves_no_mark_behind() -> void:
+	var hex := ArmyFixture.find_town(_game)
+	var first := _army(hex, 1)
+	_army(hex, 1)
+	_armies().sync()
+	var token := _armies().tokens().token_at(hex, ArmyFixture.TAG)
+	assert_eq(token.stack_text(), "×2")
+	Armies.remove(_game, first)
+	_game.version += 1
+	_armies().sync()
+	token = _armies().tokens().token_at(hex, ArmyFixture.TAG)
+	assert_eq(token.stack_text(), "", "one army is left: no stack mark")
+	assert_eq(token.hit_rects().size(), 1, "and the click area is the body alone")
+
 func test_the_badge_reads_the_men_in_light_ink_on_the_dark_badge() -> void:
 	var hex := ArmyFixture.find_town(_game)
 	_army(hex, 2)
