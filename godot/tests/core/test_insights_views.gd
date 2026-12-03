@@ -308,7 +308,7 @@ func test_events_gain_the_army_signals_of_m6() -> void:
 	for sig: Dictionary in (load("res://shell/autoload/events.gd") as GDScript).get_script_signal_list():
 		names.append(str(sig["name"]))
 	names.sort()
-	var want: Array[String] = ["army_changed", "army_cleared", "army_disbanded", "army_raised", "army_selected", "army_starved",
+	var want: Array[String] = ["army_changed", "army_cleared", "army_disbanded", "army_group_changed", "army_raised", "army_selected", "army_starved",
 		"battle_day_fought", "battle_ended", "battle_fought", "battle_joined", "battle_live", "battle_mark_clicked", "battle_started",
 		"capital_moved", "chronicled",
 		"controllers_changed",
@@ -317,7 +317,7 @@ func test_events_gain_the_army_signals_of_m6() -> void:
 		"siege_started",
 		"tax_set", "town_grew", "unit_lost", "unit_moved", "war_declared", "work_cancelled", "work_finished", "work_started"]
 	assert_eq(names, want)
-	assert_eq(want.size(), 40, "the M6 list, the eleven war signals of 5.5, battle_mark_clicked, map_parchment, the queue's (RQ6), the capital's (RQ8b) and the live battle's two (BB4)")
+	assert_eq(want.size(), 41, "the M6 list, the multi-select group signal, the eleven war signals of 5.5, battle_mark_clicked, map_parchment, the queue's (RQ6), the capital's (RQ8b) and the live battle's two (BB4)")
 
 
 func test_the_save_body_and_the_digest_are_unchanged() -> void:

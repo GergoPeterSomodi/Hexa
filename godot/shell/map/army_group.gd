@@ -248,17 +248,20 @@ static func _kinds_text(game: Game, by_kind: Dictionary) -> String:
 	return ", ".join(parts)
 
 
+## The first of `stacked` not selected yet; the last one when all are in (so the click lets it go).
+func _next_to_add(stacked: PackedInt32Array) -> int:
+	for id: int in stacked:
+		if not has(id):
+			return id
+	return stacked[stacked.size() - 1]
+
+
 func _on_unit_toggled(screen: Vector2) -> void:
 	var token := _armies.tokens().own_token_at(screen)
 	if token == null or token.armies.is_empty():
 		return
 	# A stack is one token: each click takes its first army that is not selected yet; once all are in, a click lets the last go.
-	var pick := token.armies[token.armies.size() - 1]
-	for id: int in token.armies:
-		if not has(id):
-			pick = id
-			break
-	toggle(pick)
+	toggle(_next_to_add(token.armies))
 
 
 func _on_box_changed(rect: Rect2) -> void:
