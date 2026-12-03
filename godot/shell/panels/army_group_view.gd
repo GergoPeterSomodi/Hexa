@@ -44,7 +44,7 @@ static func rows(game: Game, tag: StringName, ids: PackedInt32Array) -> Array[Di
 static func _row(game: Game, tag: StringName, army: Army, main: Army, selected: bool) -> Dictionary:
 	var text := "%s: %s, %s" % [army.name, Words.plural(army.units.size(), "company", "companies"), Words.men(army.men())]
 	if main != null and army.hex != main.hex:
-		text += " at %s" % Words.place(game, army.hex, tag)
+		text += " · %s" % Words.place(game, army.hex, tag)
 	return {"id": army.id, "text": text, "selected": selected}
 
 

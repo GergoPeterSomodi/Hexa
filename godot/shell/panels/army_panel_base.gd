@@ -73,7 +73,7 @@ func _action_button(text: String, action: String, kind: KitButton.Kind, icon: St
 func _fill_group(game: Game) -> void:
 	var tag := Session.player_tag()
 	var plan := ArmyRegroup.merge_plan(game, tag, _group)
-	cartouche_title = "%d armies selected" % _group.size()
+	cartouche_title = "%d armies" % _group.size()
 	var box := body()
 	box.add_child(_wrapped(ArmyGroupView.summary(game, _group)))
 	_add_section(box, "Armies")
