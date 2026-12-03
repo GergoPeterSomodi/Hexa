@@ -32,14 +32,14 @@ static func piece_name(family: int) -> String:
 
 ## The label with its place: "vineyard, first stage, near Savona (7, 12)".
 static func line(game: Game, work: Work) -> String:
-	return "%s, %s" % [label(game, work), Words.place(game, work.hex)]
+	return "%s, %s" % [label(game, work), Words.place(game, work.hex, game.player)]
 
 
 ## The headline of a work's toast or line: "Barracks begun at Asti (8, 10)" for a barracks (`verb`: begun, finished or
 ## cancelled), else "<lead>: <the label and its place>" ("Work begun: vineyard, first stage, near Savona (7, 12)").
 static func headline(game: Game, work: Work, verb: String, lead: String) -> String:
 	if work.action == Works.BARRACKS:
-		return "Barracks %s %s" % [verb, Words.at(game, work.hex)]
+		return "Barracks %s %s" % [verb, Words.at(game, work.hex, "at", game.player)]
 	return "%s: %s" % [lead, line(game, work)]
 
 

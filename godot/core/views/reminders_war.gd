@@ -24,11 +24,11 @@ static func besieged(game: Game, tag: StringName) -> Dictionary:
 		var falls := ""
 		if int(view.get("falls_in", -1)) > 0:
 			falls = "; it falls in about %s" % Words.seasons(int(view["falls_in"]))
-		text = "%s is besieged by %s: %s of %s%s." % [Words.place(game, first.hex), LogLines.short_name(game, first.besieger),
+		text = "%s is besieged by %s: %s of %s%s." % [Words.place(game, first.hex, game.player), LogLines.short_name(game, first.besieger),
 			Words.number(first.progress), Words.number(int(view.get("need", 0))), falls]
 	else:
 		text = "%s of your fortresses are besieged: %s and %s more." % [Words.number(mine.size()),
-			Words.place(game, first.hex), Words.number(mine.size() - 1)]
+			Words.place(game, first.hex, game.player), Words.number(mine.size() - 1)]
 	return {
 		"kind": &"besieged", "severity": 2, "text": text, "hint": "", "hex": first.hex,
 		"action": [&"look_at", first.hex], "action_label": "Go to %s" % SummaryWar.plain_place(game, first.hex),
@@ -54,7 +54,7 @@ static func occupied(game: Game, tag: StringName) -> Array[Dictionary]:
 		var noun := "district" if count == 1 else "districts"
 		var more := " and %s more" % Words.number(count - 1) if count > 1 else ""
 		var text := "%s holds %s of your %s: %s%s." % [LogLines.capital(Words.country_the(game, enemy)), Words.number(count),
-			noun, Words.place(game, first), more]
+			noun, Words.place(game, first, game.player), more]
 		out.append({
 			"kind": &"occupied", "severity": 1, "text": text, "hint": "", "hex": first,
 			"action": [&"look_at", first], "action_label": "Show the district",

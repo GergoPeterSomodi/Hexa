@@ -104,7 +104,7 @@ static func _place_lines(game: Game, rows: Dictionary) -> Array[Dictionary]:
 			hidden += 1
 			hidden_change += int(p["change"])
 			continue
-		var line := _place("%s %s" % [Words.settlement(game, p["hex"] as Vector2i, int(p["level"])), Words.number(int(p["end"]))],
+		var line := _place("%s %s" % [Words.settlement(game, p["hex"] as Vector2i, int(p["level"]), game.player), Words.number(int(p["end"]))],
 			int(p["change"]), game)
 		line["hex"] = p["hex"]
 		out.append(line)

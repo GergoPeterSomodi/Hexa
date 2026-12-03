@@ -192,14 +192,14 @@ static func _army(game: Game, country: Country) -> Dictionary:
 
 
 ## Focus hex for `country`: its capital as the player knows it (CapitalView.known: a moved capital only on discovered land),
-## or the label hex of its largest connected region.
+## or the label hex of its largest connected region over the land the player has discovered (#509).
 static func focus_hex(game: Game, country: Country) -> Vector2i:
 	if game == null or game.map == null or game.state == null or country == null:
 		return Country.NO_HEX
 	var capital := CapitalView.known(game, game.player, country.tag)
 	if capital != Country.NO_HEX:
 		return capital
-	var regs := ScenarioGrowth.regions(game.map, game.state.owner, country.id)
+	var regs := ScenarioGrowth.regions(game.map, _owner_known(game), country.id)
 	if regs.is_empty():
 		return Country.NO_HEX
 	var best := regs[0]
@@ -207,6 +207,20 @@ static func focus_hex(game: Game, country: Country) -> Vector2i:
 		if reg.size() > best.size():
 			best = reg
 	return CountryNames.region_label_hex(game.map, best)
+
+
+## The owner bytes with every hex the player has not discovered cleared (#509): a region is then only the land it has seen.
+static func _owner_known(game: Game) -> PackedByteArray:
+	var owner := game.state.owner.duplicate()
+	if game.player == &"" or not game.has_countries():
+		return owner
+	var seen := MapModes.discovered_bytes(game, game.player)
+	if seen.size() != owner.size():
+		return owner
+	for i: int in owner.size():
+		if seen[i] == 0:
+			owner[i] = 0
+	return owner
 
 
 static func _arms_dict(game: Game, cdef: CountryDef) -> Dictionary:

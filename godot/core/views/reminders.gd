@@ -152,7 +152,7 @@ static func town_full(game: Game, tag: StringName) -> Dictionary:
 		var hex := game.map.hex_of(i)
 		if Works.shown_at(game, hex) != null:
 			continue
-		var place := Words.settlement(game, hex, level)
+		var place := Words.settlement(game, hex, level, game.player)
 		names.append(place)
 		if first == WorksView.NO_HEX:
 			first = hex
@@ -332,7 +332,7 @@ static func _out_of_supply_line(game: Game, tag: StringName, hungry: Array[Army]
 	var text := ""
 	if hungry.size() == 1:
 		var more := Supply.starve_loss(game, first.hex, Calendar.season_of(game.turn), first.men())
-		var place := "The %s %s is out of supply" % [first.name, Words.at(game, first.hex)]
+		var place := "The %s %s is out of supply" % [first.name, Words.at(game, first.hex, "at", game.player)]
 		text = "%s: it lost %s men and will lose about %s more." % [place, Words.number(first.lost_last), Words.number(more)] \
 			if first.lost_last > 0 else "%s: it will lose about %s men." % [place, Words.number(Supply.starve_loss(game, first.hex, Calendar.season_of(game.turn), first.men()))]
 	else:
@@ -349,7 +349,7 @@ static func _out_of_supply_line(game: Game, tag: StringName, hungry: Array[Army]
 static func _starving_line(game: Game, a: Army) -> Dictionary:
 	return {
 		"kind": &"army_hungry", "severity": 2, "hint": "", "hex": a.hex,
-		"text": "The %s %s lost %s men to hunger: the stores are empty." % [a.name, Words.at(game, a.hex), Words.number(a.lost_last)],
+		"text": "The %s %s lost %s men to hunger: the stores are empty." % [a.name, Words.at(game, a.hex, "at", game.player), Words.number(a.lost_last)],
 		"action": [&"select_army", a.id], "action_label": "Show the army",
 	}
 
@@ -394,7 +394,7 @@ static func queue_waits(game: Game, tag: StringName) -> Array[Dictionary]:
 		var name := CapitalView.town_name(game, m.hex, false)
 		out.append({
 			"kind": &"queue_waits", "severity": 1, "hint": "", "hex": m.hex,
-			"text": "The queue %s waits: %s." % [Words.at(game, m.hex), why],
+			"text": "The queue %s waits: %s." % [Words.at(game, m.hex, "at", game.player), why],
 			"action": [&"look_at", m.hex], "action_label": "Go to %s" % (name if name != "" else "(%d, %d)" % [m.hex.x, m.hex.y]),
 		})
 	return out
@@ -443,7 +443,7 @@ static func winter_passes(game: Game, tag: StringName) -> Dictionary:
 		return {
 			"kind": &"winter_passes", "severity": 1, "hint": "", "hex": game.map.hex_of(at),
 			"text": "Winter closes %s: the %s waits for spring %s unless it crosses this season." % [
-				pass_name if pass_name == "a pass" else "the " + pass_name, a.name, Words.at(game, game.map.hex_of(at))],
+				pass_name if pass_name == "a pass" else "the " + pass_name, a.name, Words.at(game, game.map.hex_of(at), "at", game.player)],
 			"action": [&"select_army", a.id], "action_label": "Show the army",
 		}
 	return {}
@@ -463,7 +463,7 @@ static func army_idle(game: Game, tag: StringName) -> Dictionary:
 	var first := idle[0]
 	var text := ""
 	if idle.size() == 1:
-		text = "1 army awaits orders: the %s %s." % [first.name, Words.at(game, first.hex)]
+		text = "1 army awaits orders: the %s %s." % [first.name, Words.at(game, first.hex, "at", game.player)]
 	else:
 		var names: Array[String] = []
 		for a: Army in idle:

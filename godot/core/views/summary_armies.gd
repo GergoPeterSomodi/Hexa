@@ -52,13 +52,13 @@ static func of(game: Game, tag: StringName, turn: int) -> Dictionary:
 		for a: Army in Armies.of_country(game, tag):
 			if a.moved_from != Army.NO_HEX:
 				moved += 1
-				var walked := _line("%s: %s → %s, %s." % [a.name, Words.place(game, a.moved_from), Words.place(game, a.hex),
+				var walked := _line("%s: %s → %s, %s." % [a.name, Words.place(game, a.moved_from, game.player), Words.place(game, a.hex, game.player),
 					Words.men(a.men())], "plain", 1)
 				walked["hex"] = a.hex
 				walked["action"] = [&"select_army", a.id]
 				lines.append(walked)
 			if a.lost_last > 0:
-				var lost := _line("%s %s: %s men %s %s%s, %s." % [a.name, Words.at(game, a.hex), Words.number(a.men()),
+				var lost := _line("%s %s: %s men %s %s%s, %s." % [a.name, Words.at(game, a.hex, "at", game.player), Words.number(a.men()),
 					"▼", Words.MINUS, Words.number(a.lost_last), "out of supply" if a.supply != Supply.FED else "hungry"],
 					"bad", a.lost_last)
 				lost["hex"] = a.hex
@@ -197,7 +197,7 @@ static func _queue_text(game: Game, entry: Dictionary, count: int, ducats: int) 
 	var queued := str(entry.get("kind", "")) == LogLinesQueue.QUEUED
 	var hex := entry.get("hex", WorksView.NO_HEX) as Vector2i
 	return "%s %s %s (%s %s)." % ["Queued" if queued else "Withdrew", LogLinesQueue.companies(game, entry, count),
-		Words.at(game, hex), "▼" if queued else "▲", Words.signed(-ducats if queued else ducats)]
+		Words.at(game, hex, "at", game.player), "▼" if queued else "▲", Words.signed(-ducats if queued else ducats)]
 
 
 static func _disbanded_text(game: Game, entry: Dictionary) -> String:

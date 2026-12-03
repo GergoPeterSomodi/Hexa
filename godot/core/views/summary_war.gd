@@ -330,7 +330,7 @@ static func _order_text(game: Game, tag: StringName, turn: int, action: String, 
 		"storm":
 			var army := Armies.by_id(game, int(args.get("army", -1)))
 			var name := "the %s" % army.name if army != null and army.name != "" else "your army"
-			return "Ordered to storm: %s %s." % [name, Words.at(game, _hex_arg(args.get("goal", null)))]
+			return "Ordered to storm: %s %s." % [name, Words.at(game, _hex_arg(args.get("goal", null)), "at", game.player)]
 		"set_standing":
 			var army_s := Armies.by_id(game, int(args.get("army", -1)))
 			var name_s := "the %s" % army_s.name if army_s != null and army_s.name != "" else "your army"
