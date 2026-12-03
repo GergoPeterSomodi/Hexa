@@ -62,12 +62,13 @@ static func supply(game: Game, view: StateView, track_data: Dictionary, stock: P
 	var losses := {}
 	var foraged := {}
 	_eat(game, stock, supplied, eaten, turn, states, losses)
-	# Land another country holds: the people the armies there forage are the preview's own estimate (the owner's people
+	# Land another country holds (and the country does not): the people the armies there forage are the preview's own estimate (the owner's people
 	# step is not run here), taken from the season's start and lowered by each season's foraging.
 	var foreign: Dictionary = track_data["foreign"]
 	for a: Dictionary in land:
 		var i := game.map.index_of(a["hex"])
-		if i >= 0 and int(game.state.owner[i]) != _owner_of(game, track_data) and not foreign.has(i):
+		var me := _owner_of(game, track_data)  # land the country holds is its own people to the step, whoever owns it
+		if i >= 0 and int(game.state.owner[i]) != me and int(game.state.occupier[i]) != me and not foreign.has(i):
 			foreign[i] = view.people_at(i)
 	var fview := view.with_people(foreign) if not foreign.is_empty() else view
 	_forage(game, fview, land, turn, states, losses, foraged)
@@ -135,10 +136,15 @@ static func field(game: Game, view: StateView, track_data: Dictionary, winter: b
 	var c := Countries.by_tag(game, tag)
 	if c == null:
 		return out
-	var land := Territory.districts(game, c.id)
+	var mask := Supply.cut_mask(game, c.id)  # the land it controls (held land too), less the hexes a hostile army holds
+	var changed := {}
+	for i: int in view.changed():
+		changed[i] = true
 	var depots := PackedInt32Array()
-	for i: int in land:
-		if _depot_on(game, view, i):
+	for i: int in n:
+		if mask[i] == 0:
+			continue
+		if (_depot_on(game, view, i) if changed.has(i) else Supply.is_depot(game, tag, game.map.hex_of(i))):
 			depots.append(i)
 	if depots.is_empty():
 		return out
@@ -146,11 +152,6 @@ static func field(game: Game, view: StateView, track_data: Dictionary, winter: b
 	var key := "%s:%s" % [winter, str(depots)]
 	if fields.has(key):
 		return fields[key]
-	var mask := PackedByteArray()
-	mask.resize(n)
-	mask.fill(0)
-	for i: int in land:
-		mask[i] = 1
 	var reach := game.defs.supply_reach
 	var cost := PathSearch.field(game.map, StepCosts.of(game.map, game.defs), mask, depots, reach, winter, true)
 	for i: int in n:

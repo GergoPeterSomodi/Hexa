@@ -56,17 +56,18 @@ static func adjust(game: Game, c: Country, rec: Dictionary, from_view: StateView
 			"to_goods": to_goods, "from_dues": int(from_out["ducats"]), "to_dues": int(to_out["ducats"]),
 			"from_cost": int(from_out["upkeep"]) + int(from_out["walls"]), "to_cost": int(to_out["upkeep"]) + int(to_out["walls"]),
 		})
-		if owner_id != c.id or (rec["besieged"] as Dictionary).has(i):
+		if not people_for(game, c, i) or (rec["besieged"] as Dictionary).has(i):
 			continue
-		for g: int in goods:
-			made[g] += to_goods[g] - from_goods[g]
-		rec["dues_sum"] = int(rec["dues_sum"]) + int(to_out["ducats"]) - int(from_out["ducats"])
-		rec["walls_sum"] = int(rec["walls_sum"]) + int(to_out["walls"]) - int(from_out["walls"])
-		if lists:
-			set_entry(rec["dues"] as Array, map, i, int(to_out["ducats"]))
-			set_entry(rec["walls"] as Array, map, i, int(to_out["walls"]))
-		rec["upkeep"] = int(rec["upkeep"]) + int(to_out["upkeep"]) - int(from_out["upkeep"])
-		rec["upkeep_count"] = int(rec["upkeep_count"]) + int(int(to_out["upkeep"]) > 0) - int(int(from_out["upkeep"]) > 0)
+		if counts_for(game, c, i):  # the output of land held for an occupier is not adjusted here (a share in the profile)
+			for g: int in goods:
+				made[g] += to_goods[g] - from_goods[g]
+			rec["dues_sum"] = int(rec["dues_sum"]) + int(to_out["ducats"]) - int(from_out["ducats"])
+			rec["walls_sum"] = int(rec["walls_sum"]) + int(to_out["walls"]) - int(from_out["walls"])
+			if lists:
+				set_entry(rec["dues"] as Array, map, i, int(to_out["ducats"]))
+				set_entry(rec["walls"] as Array, map, i, int(to_out["walls"]))
+			rec["upkeep"] = int(rec["upkeep"]) + int(to_out["upkeep"]) - int(from_out["upkeep"])
+			rec["upkeep_count"] = int(rec["upkeep_count"]) + int(int(to_out["upkeep"]) > 0) - int(int(from_out["upkeep"]) > 0)
 		var from_people := int(from_base["people"])
 		var to_people := int(to_base["people"])
 		if int(from_base["family"]) == Economy.SETTLEMENTS:
@@ -77,6 +78,36 @@ static func adjust(game: Game, c: Country, rec: Dictionary, from_view: StateView
 			rec["town"] = int(rec["town"]) + to_people
 		else:
 			rec["rest"] = int(rec["rest"]) + to_people
+
+
+## Whether hex index `i` is land `c` controls as its own (its goods, upkeep and people count in the country's sums): it owns
+## it and no other country holds it. Land held for an occupier gives the country its people only (the season profile's
+## `held`, people_for), and land an occupier holds counts in nothing of the owner's (EconomyPreviewAway).
+static func counts_for(game: Game, c: Country, i: int) -> bool:
+	return int(game.state.owner[i]) == c.id and int(game.state.occupier[i]) == 0
+
+
+## Whether the people of hex index `i` are in `c`'s people sums (EconomySeason.counts_of): the country controls the hex.
+static func people_for(game: Game, c: Country, i: int) -> bool:
+	return counts_for(game, c, i) or int(game.state.occupier[i]) == c.id
+
+
+## The people the tax lines read, {x: towns, y: countryside} (EconomySeason.counts): the record's full counts with the held
+## people of `view` weighted at occupied_tax_permille (own land in full).
+static func tax_counts(game: Game, view: StateView, rec: Dictionary) -> Vector2i:
+	var share := EconomySeason.occupied_permille(game, &"tax")
+	var held: PackedInt32Array = rec.get("held", PackedInt32Array())
+	var held_town := 0
+	var held_rest := 0
+	for i: int in held:
+		var people := Economy.people_i(game.map, view, i)
+		if view.main_use_at(i) == Economy.SETTLEMENTS:
+			held_town += people
+		else:
+			held_rest += people
+	var town := int(rec["town"])
+	var rest := int(rec["rest"])
+	return Vector2i(town - held_town + held_town * share / 1000, rest - held_rest + held_rest * share / 1000)
 
 
 ## Whether two bases hold the same numbers.

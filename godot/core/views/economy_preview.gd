@@ -16,6 +16,9 @@
 ## taxes and people step read. Sieges, occupiers and hostile armies stay as they are now: none is foreseen to start or end.
 ## The garrisons follow the game's pieces and the works under way, not a change laid over them.
 ##
+## Occupied land (issue 515): the people of land the country holds for an occupier are in its sums and its armies forage them; the
+## land it owns that another holds is stepped by EconomyPreviewAway. See m7-build-spec 4.3 for what is not foreseen.
+##
 ## The delta method: the country's land for the seasons asked is summed once a version (the baseline, kept in the game's
 ## view cache, with the people stepped season by season: the people, the levels, what each season's food gave); a change
 ## re-runs the district on its hex and the six round it and replaces those hexes' part, and steps only the hexes whose people
@@ -78,8 +81,8 @@ static func with(game: Game, tag: StringName, changes: Dictionary, seasons: int 
 			army = ArmyPreviewStep.supply(game, (rec["view_pre"] as StateView).with(lam).with_people(delta), track, stock,
 				int(rec["turn"]))
 			stock = ArmyPreviewStep.after_eating(stock, army["eaten"])
-			for i: int in army["foraged"]:  # only the country's own hexes: a foreign hex's people are not this country's
-				if int(game.state.owner[i]) == c.id:
+			for i: int in army["foraged"]:  # only the hexes the country controls: a foreign hex's people are not this country's
+				if EconomyPreviewDelta.people_for(game, c, i):
 					delta[i] = _people_before(game, rec, delta, i) - int(army["foraged"][i])
 		GarrisonPreviewStep.run_season(game, c, rec, run)  # the sieges phase: the run's levy, left in `delta`
 		var diverged := not lam.is_empty() or not delta.is_empty()
@@ -134,8 +137,10 @@ static func baseline(game: Game, tag: StringName, seasons: int, tax: int) -> Arr
 	var holder := game.view_cache.get_or_make(key, func() -> Dictionary: return _new_holder(game, tag)) as Dictionary
 	var records: Array = holder["records"]
 	var want := mini(seasons, MAX_SEASONS)
-	if int(holder["stepped"]) < want and holder["country"] != null:
+	if int(holder["stepped"]) < want and holder["country"] != null and not bool(holder["busy"]):
+		holder["busy"] = true  # an occupier's baseline asks this one for nothing it has not stepped (EconomyPreviewAway)
 		_extend(game, holder, tax, want)
+		holder["busy"] = false
 	return records
 
 
@@ -173,7 +178,7 @@ static func _new_holder(game: Game, tag: StringName) -> Dictionary:
 		"profile": {}, "live": {}, "own": own, "stepped": 0, "p": {}, "lv": {}, "act": {}, "gone": {}, "landed": 0,
 		"forts": {}, "garrison": {}, "besieged": {},
 		"stock": PackedInt32Array(), "view_next": own, "barracks": [] as Array[int],
-		"cum_town": 0, "cum_rest": 0, "dirty_cum": {}, "cand": {}, "losers": {}, "staff": {}}
+		"cum_town": 0, "cum_rest": 0, "dirty_cum": {}, "cand": {}, "losers": {}, "staff": {}, "away": {}, "busy": false}
 	if c == null or game.defs == null:
 		holder["country"] = null
 		return holder
@@ -190,6 +195,7 @@ static func _new_holder(game: Game, tag: StringName) -> Dictionary:
 	for i: int in People.active(game, own, c.id):
 		act[i] = true
 	holder["act"] = act
+	holder["away"] = EconomyPreviewAway.of(game, c)  # the owner's land an occupier walks (issue 515)
 	return holder
 
 
@@ -288,7 +294,7 @@ static func _light(game: Game, holder: Dictionary, rec: Dictionary, view: StateV
 	var skip: Dictionary = {}
 	for i: int in heavy:
 		skip[i] = true
-		if p.has(i) and not (holder["besieged"] as Dictionary).has(i):
+		if p.has(i) and not (holder["besieged"] as Dictionary).has(i) and EconomyPreviewDelta.people_for(game, holder["country"] as Country, i):
 			var d := int(p[i]) - state.people[i]
 			if state.main_use[i] == Economy.SETTLEMENTS:
 				rec["town"] = int(rec["town"]) - d
@@ -355,11 +361,12 @@ static func _rows_at(holder: Dictionary) -> Dictionary:
 	return out
 
 
-## The baseline's step moved hex index `i` by `amount` to `after` people: the running sums, the hexes whose people differ from
+## The baseline's step moved hex index `i` by `amount` to `after` people: the running sums (unless not `counted`: the hex is
+## the country's but held by another, EconomyPreviewAway), the hexes whose people differ from
 ## the game's, the ones that lost people, and (the first time) the goods districts round it whose staffing may follow.
-static func _note_moved(game: Game, holder: Dictionary, i: int, amount: int, after: int) -> void:
+static func _note_moved(game: Game, holder: Dictionary, i: int, amount: int, after: int, counted: bool = true) -> void:
 	var state := game.state
-	if not (holder["besieged"] as Dictionary).has(i):  # a besieged hex's people count nowhere (M7 4.11)
+	if counted and not (holder["besieged"] as Dictionary).has(i):  # a besieged hex's people count nowhere (M7 4.11)
 		var side := "cum_town" if state.main_use[i] == Economy.SETTLEMENTS else "cum_rest"
 		holder[side] = int(holder[side]) + amount
 	var seen: Dictionary = holder["dirty_cum"]
@@ -496,6 +503,11 @@ static func _step_record(game: Game, holder: Dictionary, tax: int) -> void:
 				town_d += change.x + back
 		if not settlement and after == room:
 			act.erase(i)
+	var away := EconomyPreviewAway.step(game, holder, view_p, p, int(holder["stepped"]), season)  # the land an occupier walks
+	for i: int in away:
+		_note_moved(game, holder, i, int(away[i]) - int(p.get(i, state.people[i])), int(away[i]), false)
+		moved[i] = away[i]
+		p_next[i] = away[i]
 	var view_p2 := view_p.with_people(moved)
 	var cands := PackedInt32Array()
 	var levels: Array[Dictionary] = []
@@ -732,7 +744,7 @@ static func _step(game: Game, c: Country, tax: int, rec: Dictionary, view: State
 	if not lists:
 		info["dues"] = [{"hex": Treasury.NO_HEX, "amount": int(rec["dues_sum"])}]
 		info["walls"] = [{"hex": Treasury.NO_HEX, "amount": int(rec["walls_sum"])}]
-	var tax_counts := _tax_counts(game, view, rec)
+	var tax_counts := EconomyPreviewDelta.tax_counts(game, view, rec)
 	var lines := EconomySeason.money_lines(game, view, c.tag, tax, int(step["content"]), int(step["sales_milli"]), info,
 		tax_counts[0], tax_counts[1], int(army.get("upkeep", 0)), int(army.get("count", 0)))
 	var net := Treasury.left_over(lines)
@@ -748,24 +760,6 @@ static func _step(game: Game, c: Country, tax: int, rec: Dictionary, view: State
 		"content": step["content"], "lines": lines, "net": net, "realm": made_milli / 1000 + net - tax_goods,
 		"town": rec["town"], "rest": rec["rest"], "tax": tax, "fed": int((step["satisfaction"] as Dictionary)["food"]),
 	}
-
-
-## The people the tax lines read, {x: towns, y: countryside} (EconomySeason.counts): the record's full counts with the held
-## people of `view` weighted at occupied_tax_permille (own land in full).
-static func _tax_counts(game: Game, view: StateView, rec: Dictionary) -> Vector2i:
-	var share := EconomySeason.occupied_permille(game, &"tax")
-	var held: PackedInt32Array = rec.get("held", PackedInt32Array())
-	var held_town := 0
-	var held_rest := 0
-	for i: int in held:
-		var people := Economy.people_i(game.map, view, i)
-		if view.main_use_at(i) == Economy.SETTLEMENTS:
-			held_town += people
-		else:
-			held_rest += people
-	var town := int(rec["town"])
-	var rest := int(rec["rest"])
-	return Vector2i(town - held_town + held_town * share / 1000, rest - held_rest + held_rest * share / 1000)
 
 
 static func calm() -> PackedByteArray:
