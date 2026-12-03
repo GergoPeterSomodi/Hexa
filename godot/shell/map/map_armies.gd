@@ -431,6 +431,8 @@ func extend_path(hex: Vector2i) -> bool:
 ## The picture of the order a click at `hex` would give the selected army now: with Shift held and a path under way, the
 ## path's (MarchPath.preview); else the plain march's.
 func order_preview(hex: Vector2i) -> Dictionary:
+	if _group.is_group():
+		return {}  # a group takes no march order
 	var tag := Session.player_tag()
 	if _extending:
 		var path := MarchPath.preview(Session.game, tag, _army, hex)

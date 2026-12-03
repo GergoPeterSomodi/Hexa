@@ -68,10 +68,13 @@ static func merge_all(game: Game, tag: StringName, army_ids: PackedInt32Array, d
 	if not bool(first["ok"]):
 		return {"ok": false, "reason": first["reason"], "army": -1}
 	var through: Callable = game.act if door.is_null() else door
+	var done := 0
 	for id: int in (plan["armies"] as PackedInt32Array):
 		var verdict: Dictionary = through.call("merge_armies", {"army": id, "into": into, "tag": tag})
 		if not bool(verdict.get("ok", false)):
-			return {"ok": false, "reason": str(verdict.get("reason", "")), "army": into}
+			# nothing joined: no army to name, so the caller keeps the selection as it was
+			return {"ok": false, "reason": str(verdict.get("reason", "")), "army": into if done > 0 else -1}
+		done += 1
 	return {"ok": true, "reason": "", "army": into}
 
 

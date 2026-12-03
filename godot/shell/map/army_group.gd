@@ -306,7 +306,10 @@ func _blocked() -> bool:
 
 func _owns(army_id: int) -> bool:
 	var game := Session.game
-	return game != null and bool(ArmyView.panel(game, Session.player_tag(), army_id).get("mine", false))
+	if game == null:
+		return false
+	var army := Armies.by_id(game, army_id)  # cheap: this runs for every selected army each frame
+	return army != null and army.tag == Session.player_tag()
 
 
 func _name_of(army_id: int) -> String:

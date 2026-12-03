@@ -56,7 +56,7 @@ signal unit_toggled(screen: Vector2)
 ## one when it ends) and `box_requested` says where it was let go. A drag without Shift is the camera's pan.
 signal box_changed(rect: Rect2)
 signal box_requested(rect: Rect2)
-## K and X by default: merge the selected armies, split the selected army in half (MapArmies).
+## Shift+M and Shift+X by default: merge the selected armies, split the selected army in half (MapArmies).
 signal army_merge_requested
 signal army_split_requested
 ## A click (select or command) while `orders_blocked` says so: it selects and orders nothing (M6 6.4: the replay's skip).
