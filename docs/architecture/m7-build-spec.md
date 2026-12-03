@@ -393,6 +393,21 @@ the hex's people from the season a work under way lands. A works card's "if it s
 follow the real pieces and the works under way, not the piece the card asks about. A captured fortress's garrison is
 lost (booked as garrison losses, 4.14) and an occupied fortress keeps none.
 
+*What the preview does and does not foresee on occupied land and with armies (issue 515, `tests/core/test_economy_preview_held.gd`).*
+Foreseen to the unit: (1) the land a country holds for an occupier: its people are stepped in the holder's preview at the
+holder's tax and food, counted in full in its town and countryside sums (a level change near them re-counts nothing twice), and
+armies of the holder on that land forage those people as in play; (2) the land a country owns and another holds: the owner's
+baseline steps those hexes' people at the occupier's tax and food (the occupier's own baseline gives the food; `core/views/
+economy_preview_away.gd`), counting them in none of the owner's sums or flows, so the staffing of the owner's goods districts
+round them follows; (3) the supply field of an armed country when a level change or a what-if piece makes the preview work it
+out itself: the land it controls (held land too) less the hexes a hostile army holds, with the fortress depots as the game has
+them. Not foreseen, by design: an occupation, siege or battle starting or ending in the window (an unsupported occupation
+freed in play is the usual case); what a besieger or an occupier's army forages from the owner's land; two countries that hold
+each other's land (the later one reads the other's food as it is now); a what-if piece on occupied land; a what-if piece that
+makes a fortress (level 4 of a town today) raises and levies no garrison, nor does a town that grows into a fortress level
+inside the preview join its fortresses (unreachable: people raise a place to level 3, a fortress starts at 4; with a legal
+table that starts one at 3, preview and play still agree because the new fortress's garrison does not regrow in play either).
+
 **Areas** (`Occupation.area_of(game, hex)`, the derived `WarCache`). For each fortress in hex index order, a walk over its
 owner's land (`owner` equal to the fortress's owner), never across a crest edge without a pass (M6's `StepCosts` BLOCKED by
 crest), up to `area_reach[level]` (1, 2, 3) steps; a hex belongs to the nearest fortress, ties to the higher level, then the
