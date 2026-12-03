@@ -117,11 +117,11 @@ func test_a_click_selects_the_hex_under_it() -> void:
 	input._unhandled_input(release)
 	assert_eq(_scene.selected, hex, "the hex in the middle of the window is selected")
 	assert_eq(_scene.panel().shown_hex(), hex, "the panel shows it")
-	assert_eq(_scene.view().layer("marks").get_cell_source_id(hex) != -1, true, "the ring is on the marks layer")
+	assert_eq((_scene.get_node("MapArmies") as MapArmies).highlight().selected_hex(), hex, "the highlight is on the hex")
 	_scene.select_hex(MapScene.NO_HEX)
 	assert_eq(_scene.selected, MapScene.NO_HEX)
 	assert_false(_scene.panel().visible)
-	assert_eq(_scene.view().layer("marks").get_used_cells().size(), 0, "the ring is gone")
+	assert_eq((_scene.get_node("MapArmies") as MapArmies).highlight().selected_hex(), MapScene.NO_HEX, "the highlight is gone")
 
 
 func test_every_centre_finds_its_hex() -> void:

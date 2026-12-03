@@ -73,8 +73,13 @@ const CHART_OCHRE := Color("#75510f")
 
 # Map tokens (ui-style-and-feedback-spec.md section 4.2)
 const MAP_SELECT := Color("#ffd646")
-const MAP_REACH := Color("#ffd64633")
-const MAP_REACH_NEXT := Color("#ffd64614")
+# The reach is a cool pale aqua (a lightening, "you can go here"), so it never shares the gold of the selection; the hex highlight
+# (the selected hex and the army's cursor, drawn under the armies by HexHighlight) is a warm brown ink line under a gold line.
+const MAP_REACH := Color("#8fe3ff4d")
+const MAP_REACH_NEXT := Color("#8fe3ff1f")
+const MAP_HEX_EDGE := Color("#3b2a14")
+const MAP_HEX_GLOW := Color("#ffd64640")
+const MAP_HEX_FILL := Color("#ffd64622")
 const MAP_PATH := Color("#f6e3a1")
 const MAP_PATH_WARN := Color("#f0806a")
 const MAP_PATH_INK := Color("#0b0806")
@@ -218,8 +223,11 @@ const HIGH_CONTRAST: Dictionary[String, Color] = {
 	"PRIMARY": Color("#ffd646"),
 	"PRIMARY_HOT": Color("#ffffff"),
 	"MAP_SELECT": Color("#ffd646"),
-	"MAP_REACH": Color("#ffd64633"),
-	"MAP_REACH_NEXT": Color("#ffd64614"),
+	"MAP_REACH": Color("#8fe3ff4d"),
+	"MAP_REACH_NEXT": Color("#8fe3ff1f"),
+	"MAP_HEX_EDGE": Color("#000000"),
+	"MAP_HEX_GLOW": Color("#ffd64680"),
+	"MAP_HEX_FILL": Color("#ffd64638"),
 	"MAP_PATH": Color("#f6e3a1"),
 	"MAP_PATH_WARN": BAD,
 	"MAP_PATH_INK": Color("#000000"),

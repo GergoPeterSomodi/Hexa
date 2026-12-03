@@ -35,8 +35,8 @@ const GOODS_3 := Color("#39864f")
 
 # The army's next-season reach, hatched over the paper (amendment of 2026-11-28): a dark stripe and a pale one beside
 # it, so one of the two is 3:1 or more against every land colour.
-const REACH_INK := Color("#4a2f00")
-const REACH_LIGHT := Color("#fff3b8")
+const REACH_INK := Color("#0f3a4a")
+const REACH_LIGHT := Color("#e4f8ff")
 
 # High contrast: darker ink, a paler land and halo, a darker unknown paper. A role not named here is as above.
 const HC_LAND := Color("#ece7dc")
@@ -51,8 +51,8 @@ const HC_HALO := Color("#f8f3e6")
 const HC_DOT_EDGE := Color("#1e140b")
 const HC_DISC_EDGE := Color("#4a2e12")
 const HC_PIP := Color("#1e140b")
-const HC_REACH_INK := Color("#140c05")
-const HC_REACH_LIGHT := Color("#fffbe0")
+const HC_REACH_INK := Color("#04141a")
+const HC_REACH_LIGHT := Color("#f2fcff")
 
 ## Owner mode: this much of the country's colour is mixed into the land (R6).
 const OWNER_MIX := 0.46

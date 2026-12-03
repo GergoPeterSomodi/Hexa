@@ -314,7 +314,8 @@ func test_a_hex_selected_on_the_army_cursor_takes_the_selection_ring_and_the_arm
 	# Another path selects the same hex the cursor stands on (a search, a bookmark): the ring is the selection's.
 	_scene.select_hex(hex)
 	assert_eq(_armies().selected_army(), -1, "selecting a hex lets the army go")
-	assert_ne(_scene.view().layer("marks").get_cell_source_id(hex), -1, "the selection ring stays on the hex")
+	assert_eq(_armies().highlight().selected_hex(), hex, "the selection's highlight is on the hex")
+	assert_eq(_armies().highlight().cursor_hex(), MapArmies.NO_HEX, "and the cursor's is gone")
 	# And the other way: the cursor's old hex is cleared when a hex elsewhere is selected.
 	var other := ArmyFixture.NO_HEX
 	for d: int in 6:
@@ -325,5 +326,5 @@ func test_a_hex_selected_on_the_army_cursor_takes_the_selection_ring_and_the_arm
 	assert_true(_armies().select_army(id))
 	_scene.select_hex(other)
 	assert_eq(_armies().selected_army(), -1)
-	assert_eq(_scene.view().layer("marks").get_cell_source_id(hex), -1, "the old cursor mark is gone")
-	assert_ne(_scene.view().layer("marks").get_cell_source_id(other), -1, "the new selection ring is up")
+	assert_eq(_armies().highlight().cursor_hex(), MapArmies.NO_HEX, "the old cursor mark is gone")
+	assert_eq(_armies().highlight().selected_hex(), other, "the new selection's highlight is up")

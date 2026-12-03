@@ -27,7 +27,6 @@ const START_SEED := 1480
 const NO_HEX := Vector2i(-9999, -9999)
 const SEA_COLOUR := Color("#3f7fae")
 const START_SEASON := MapSeasons.START_SEASON
-const SELECT_TILE := "mark/select"
 ## A map of at most this many hexes is loaded at once when the game starts; a larger one a slice a frame.
 const SYNC_LOAD_HEXES := 4000
 ## Milliseconds a frame the loading and a season swap may use (a layer or a chunk is never split, so one can pass it).
@@ -614,10 +613,11 @@ func _on_hover_changed(hex: Vector2i) -> void:
 		country_hovered.emit(tag)
 
 
-## Selects a hex of the map (NO_HEX, or a hex off the map, clears the selection): the ring on the marks layer and the panel.
+## Selects a hex of the map (NO_HEX, or a hex off the map, clears the selection): the highlight (HexHighlight, under the armies) and the panel.
 func select_hex(hex: Vector2i) -> void:
-	if selected != NO_HEX:
-		_view.set_tile("marks", selected, "")
+	var highlight := ($MapArmies as MapArmies).highlight() if has_node("MapArmies") else null
+	if highlight != null:
+		highlight.set_selected(NO_HEX if hex == NO_HEX or Session.game == null or not Session.game.map.has(hex) else hex)
 	if hex == NO_HEX or Session.game == null or not Session.game.map.has(hex):
 		var was_selected := selected != NO_HEX
 		selected = NO_HEX
@@ -627,7 +627,6 @@ func select_hex(hex: Vector2i) -> void:
 			selection_changed.emit(NO_HEX)
 		return
 	selected = hex
-	_view.set_tile("marks", hex, SELECT_TILE)
 	if _panel != null:
 		_panel.show_hex(hex)
 	selection_changed.emit(hex)

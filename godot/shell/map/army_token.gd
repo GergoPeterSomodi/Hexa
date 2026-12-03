@@ -46,12 +46,22 @@ const POINTS_INK := 1.5
 const TEXT_INK := Tokens.TEXT
 const FONT_SIZE := 14
 const OUTLINE_SIZE := 3
-## The other kinds of a mixed army: small discs left of the figure, the first lowest; the sign inside is 1.62 of the radius.
-const ROUNDEL_SLOTS: Array[Vector2] = [Vector2(-29.0, -38.0), Vector2(-31.0, -50.0), Vector2(-29.0, -62.0)]
+## The other kinds of a mixed army: small discs in one tidy column clear of the figure's cell (which ends at x -28.5) and of the
+## flag, the first lowest; they are ROUNDEL_STEP apart, a little more than a disc with its ink ring, so none touches another.
+## The sign inside is 1.62 of the radius.
+const ROUNDEL_COLUMN := -37.0
+const ROUNDEL_STEP := 17.0
+const ROUNDEL_SLOTS: Array[Vector2] = [Vector2(ROUNDEL_COLUMN, -24.0), Vector2(ROUNDEL_COLUMN, -24.0 - ROUNDEL_STEP),
+	Vector2(ROUNDEL_COLUMN, -24.0 - 2.0 * ROUNDEL_STEP)]
 const ROUNDEL_R := 6.6
 const ROUNDEL_INK := 2.4
-## The stack mark ("x 12"): an ink frame right of the badge. A hex holds up to 12 companies, so 12 armies at most.
-const STACK_FRAME := Rect2(22.0, -17.0, 24.0, 12.0)
+## The stack mark ("x 12"): an ink pill that sits on the badge's right end (it overlaps the badge by 3 px, so
+## the two read as one piece). A hex holds up to 12 companies, so 12 armies at most.
+const STACK_FRAME := Rect2(20.0, -20.0, 26.0, 12.0)
+## The stack's tiers: each army past the first (two at most) is a full disc one STACK_RISE px higher than the one in front,
+## with its own lip, rim and ink, so a stack is a neat stepped platform whose edges show on both sides of the figure.
+const STACK_TIERS_MAX := 2
+const STACK_RISE := 4.0
 const STACK_FONT_SIZE := 11
 ## The far token: the disc, its flag, the sign inside it.
 const FAR_CENTRE := Vector2(0.0, -36.0)
@@ -357,14 +367,12 @@ func _draw() -> void:
 	_draw_points()
 
 
-## The ground disc of the near forms: stacked armies show one or two discs behind it, the shadow, the lip, the top, the rim.
+## The ground disc of the near forms: the shadow, the tiers of a stack behind it, the lip, the top, the rim.
 func _draw_base(rim: Color) -> void:
 	var dark := _colour.lerp(Color.BLACK, 0.4)
-	for i: int in range(mini(stack_count() - 1, 2), 0, -1):
-		var back := _ellipse(BASE_CENTRE + Vector2(6.0, -4.0) * float(i), BASE_RADII)
-		draw_colored_polygon(back, _colour.lerp(Color.BLACK, 0.3))
-		draw_polyline(_closed(back), Tokens.INK, BASE_INK)
 	draw_colored_polygon(_ellipse(BASE_CENTRE + Vector2(1.0, 5.0), BASE_RADII + Vector2(2.0, -1.4)), Color(0.0, 0.0, 0.0, 0.28))
+	for i: int in range(mini(stack_count() - 1, STACK_TIERS_MAX), 0, -1):  # the tiers behind, the highest first
+		_draw_tier(BASE_CENTRE + Vector2(0.0, -STACK_RISE * float(i)), dark, rim)
 	var lip := _ellipse(BASE_CENTRE + Vector2(0.0, BASE_LIP), BASE_RADII)
 	draw_colored_polygon(lip, dark)
 	draw_polyline(_closed(lip), Tokens.INK, BASE_INK)
@@ -376,6 +384,16 @@ func _draw_base(rim: Color) -> void:
 	draw_colored_polygon(top, _colour)
 	draw_polyline(_closed(top), rim, BASE_RIM)
 	draw_polyline(_ellipse_arc(BASE_CENTRE, BASE_RADII * 0.92, 215.0, 275.0), Color(1.0, 1.0, 1.0, 0.35), 1.2)
+
+
+## One tier of a stack: a disc with its lip, ink edge and rim like the front one, a little darker (it is behind).
+func _draw_tier(centre: Vector2, dark: Color, rim: Color) -> void:
+	var lip := _ellipse(centre + Vector2(0.0, BASE_LIP), BASE_RADII)
+	draw_colored_polygon(lip, dark.lerp(Color.BLACK, 0.2))
+	draw_polyline(_closed(lip), Tokens.INK, BASE_INK)
+	var top := _ellipse(centre, BASE_RADII)
+	draw_colored_polygon(top, _colour.lerp(Color.BLACK, 0.18))
+	draw_polyline(_closed(top), rim.lerp(Color.BLACK, 0.25), BASE_RIM)
 
 
 ## The far token: shadow, pole and flag in the country colour, the disc with its rim and the vellum face the sign sits on.

@@ -114,8 +114,13 @@ func test_high_contrast_and_lapis_sets() -> void:
 
 func test_map_route_tokens_of_slice_5() -> void:
 	# m6-build-spec.md 6.2: reach tints and the route colours.
-	assert_eq(Tokens.MAP_REACH, Color("#ffd64633"))
-	assert_eq(Tokens.MAP_REACH_NEXT, Color("#ffd64614"))
+	assert_eq(Tokens.MAP_REACH, Color("#8fe3ff4d"))
+	assert_eq(Tokens.MAP_REACH_NEXT, Color("#8fe3ff1f"))
+	# The reach is cool and the selection warm: no hue is shared, and neither is black or white.
+	assert_gt(absf(Tokens.MAP_REACH.h - Tokens.MAP_SELECT.h), 0.25, "the reach is not gold")
+	for key: String in ["MAP_HEX_EDGE", "MAP_HEX_GLOW", "MAP_HEX_FILL"]:
+		assert_true(Tokens.HIGH_CONTRAST.has(key), "HIGH_CONTRAST has " + key)
+	assert_ne(Tokens.MAP_HEX_EDGE, Color.BLACK, "the standard edge is a warm brown, not black")
 	assert_eq(Tokens.MAP_PATH, Color("#f6e3a1"))
 	assert_eq(Tokens.MAP_PATH_WARN, Color("#f0806a"))
 	assert_eq(Tokens.MAP_PATH_INK, Color("#0b0806"))
