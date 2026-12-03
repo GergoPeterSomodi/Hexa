@@ -79,7 +79,7 @@ const MAP_REACH := Color("#42ff8859")
 const MAP_REACH_NEXT := Color("#42ff8824")
 # The dashed edge of the reach (ReachEdge): a thin dark ink line, like a hand-drawn route, over a faint pale line so it reads on forest.
 const MAP_REACH_EDGE := Color("#3b2a14e6")
-const MAP_REACH_EDGE_UNDER := Color("#eafff059")
+const MAP_REACH_EDGE_UNDER := Color("#eafff080")
 const MAP_HEX_EDGE := Color("#3b2a14")
 const MAP_HEX_GLOW := Color("#ffd64640")
 const MAP_HEX_FILL := Color("#ffd64622")
@@ -229,7 +229,7 @@ const HIGH_CONTRAST: Dictionary[String, Color] = {
 	"MAP_REACH": Color("#42ff8859"),
 	"MAP_REACH_NEXT": Color("#42ff8824"),
 	"MAP_REACH_EDGE": Color("#000000"),
-	"MAP_REACH_EDGE_UNDER": Color("#ffffff99"),
+	"MAP_REACH_EDGE_UNDER": Color("#ffffffb3"),
 	"MAP_HEX_EDGE": Color("#000000"),
 	"MAP_HEX_GLOW": Color("#ffd64680"),
 	"MAP_HEX_FILL": Color("#ffd64638"),

@@ -88,3 +88,16 @@ func test_an_army_with_next_season_only_reach_has_next_sides() -> void:
 	var node := armies.get_node("ReachEdge") as ReachEdge
 	assert_gt(armies.reach_count(MapArmies.REACH_NEXT_LAYER), armies.reach_count(MapArmies.REACH_LAYER))
 	assert_gt(node.side_count(true), 0, "the next season's edge is built")
+
+
+func test_the_dashes_run_inside_the_area() -> void:
+	var node := _edge()
+	var a := Vector2i(10, 10)
+	node.set_areas([a], [a, _game.map.neighbour(a, 0)], _game.map)
+	var centre := _scene.view().centre_of(a)
+	for i: int in node.side_count():
+		var side := node.drawn_side(i)
+		var corners := BorderLines.hex_corners(a)
+		assert_lt(side[0].distance_to(centre), 56.0, "the end is nearer the centre than the corner")
+		assert_lt(side[1].distance_to(centre), 56.0)
+		assert_lt(side[0].distance_to(side[1]), corners[0].distance_to(corners[1]), "a shorter segment")

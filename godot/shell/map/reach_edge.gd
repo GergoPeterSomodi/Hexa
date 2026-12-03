@@ -13,11 +13,15 @@ const LAYER_Z := 85
 ## Dash length, gap and ink width in screen px at zoom 1; the pale line under the ink is wider.
 const DASH_PX := 6.0
 const GAP_PX := 4.0
-const INK_PX := 1.6
-const UNDER_PX := 3.0
+const INK_PX := 2.0
+const UNDER_PX := 3.5
+## How far in from the hex side (toward the hex centre) the dashes run, in screen px, so they never sit on a border line; the
+## hex side is 44 map px from the centre.
+const INSET_PX := 4.0
+const APOTHEM := 44.2
 ## The next season's edge: the share of the sizes and of the alpha.
-const NEXT_SIZE := 0.75
-const NEXT_ALPHA := 0.7
+const NEXT_SIZE := 0.8
+const NEXT_ALPHA := 0.75
 const PX_MAX := 3.0
 const PX_MIN := 0.5
 
@@ -26,7 +30,7 @@ const STANDARD: Dictionary[String, Color] = {
 }
 
 var _view: TileMapView = null
-var _season := PackedVector2Array()  # pairs of points (map px): the two ends of each edge side
+var _season := PackedVector2Array()  # three points (map px) a side: its two corners and its hex's centre
 var _next := PackedVector2Array()
 var _zoom := 1.0
 var _high_contrast := false
@@ -45,7 +49,7 @@ func setup(view: TileMapView) -> void:
 func set_areas(season_cells: Array, next_cells: Array, map: MapData) -> void:
 	_season = _sides(season_cells, map)
 	var taken: Dictionary[Vector2i, bool] = {}
-	for i: int in range(0, _season.size(), 2):
+	for i: int in range(0, _season.size(), 3):
 		taken[_key(_season[i], _season[i + 1])] = true
 	_next = _sides(next_cells, map, taken)  # a side both areas share is drawn once, by this season's dashes
 	queue_redraw()
@@ -61,7 +65,7 @@ func clear() -> void:
 
 ## How many edge sides this season's (or, with `next`, the next season's) area has.
 func side_count(next: bool = false) -> int:
-	return (_next if next else _season).size() >> 1
+	return roundi(float((_next if next else _season).size()) / 3.0)
 
 
 func set_zoom(zoom: float) -> void:
@@ -100,7 +104,15 @@ func _sides(cells: Array, map: MapData, skip: Dictionary[Vector2i, bool] = {}) -
 				continue
 			out.append(from)
 			out.append(to)
+			out.append(centre)
 	return out
+
+
+## Side `index` of this season's (or the next season's) edge as it is drawn at the current zoom: its two ends, moved in toward
+## the hex's centre (for tests and tools).
+func drawn_side(index: int, next: bool = false) -> PackedVector2Array:
+	var sides := _next if next else _season
+	return _inset(sides[index * 3], sides[index * 3 + 1], sides[index * 3 + 2], _px())
 
 
 ## The middle of a side in whole map px: the same side from either hex gives one key.
@@ -108,8 +120,19 @@ func _key(from: Vector2, to: Vector2) -> Vector2i:
 	return Vector2i(((from + to) * 0.5).round())
 
 
+## The two ends of a side moved toward the hex's centre by INSET_PX screen px: a shorter parallel segment, and the sides of one
+## hex still meet at their corners.
+func _inset(from: Vector2, to: Vector2, centre: Vector2, px: float) -> PackedVector2Array:
+	var keep := maxf(0.0, 1.0 - INSET_PX * px / APOTHEM)
+	return PackedVector2Array([centre.lerp(from, keep), centre.lerp(to, keep)])
+
+
+func _px() -> float:
+	return clampf(1.0 / maxf(_zoom, 0.01), PX_MIN, PX_MAX)
+
+
 func _draw() -> void:
-	var px := clampf(1.0 / maxf(_zoom, 0.01), PX_MIN, PX_MAX)
+	var px := _px()
 	var ink := colour("MAP_REACH_EDGE")
 	var under := colour("MAP_REACH_EDGE_UNDER")
 	_dashes(_next, Color(ink, ink.a * NEXT_ALPHA), Color(under, under.a * NEXT_ALPHA), px, NEXT_SIZE)
@@ -120,9 +143,10 @@ func _draw() -> void:
 func _dashes(sides: PackedVector2Array, ink: Color, under: Color, px: float, size: float) -> void:
 	var step := (DASH_PX + GAP_PX) * px * size
 	var dash := DASH_PX * px * size
-	for i: int in range(0, sides.size(), 2):
-		var from := sides[i]
-		var to := sides[i + 1]
+	for i: int in range(0, sides.size(), 3):
+		var inner := _inset(sides[i], sides[i + 1], sides[i + 2], px)
+		var from := inner[0]
+		var to := inner[1]
 		var count := maxi(1, roundi(from.distance_to(to) / step))
 		var slot := 1.0 / float(count)
 		var half := minf(dash / from.distance_to(to), slot * 0.8) * 0.5
