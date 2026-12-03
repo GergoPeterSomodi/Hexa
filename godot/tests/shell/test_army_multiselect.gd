@@ -483,7 +483,7 @@ func test_the_panel_lists_the_armies_here_with_ticks_and_ticks_make_the_group() 
 	(ticks[1] as CheckBox).button_pressed = true
 	assert_eq(_group().ids(), PackedInt32Array([a.id, b.id]), "a tick adds the army, as Shift+click does")
 	assert_true(panel.shown_army() == a.id)
-	assert_eq(panel.cartouche_title, "2 armies selected")
+	assert_eq(panel.cartouche_title, "2 armies")
 	assert_not_null(panel.action_button("merge_group"), "the group has its Merge button")
 	assert_null(panel.action_button("halt"), "and none of the single army's orders")
 	var merge := panel.action_button("merge_group")

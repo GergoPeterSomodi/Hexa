@@ -154,7 +154,7 @@ func test_the_group_merges_and_splits_through_the_whole_app() -> void:
 	assert_not_null(panel.action_button("split_half"), "with Split in half beside Split off")
 	await _click(_token_at(capital), true)
 	assert_eq(_armies().group().ids(), PackedInt32Array([a.id, b.id]), "Shift+click adds the stack's second army")
-	assert_eq(panel.cartouche_title, "2 armies selected", "the panel shows the group")
+	assert_eq(panel.cartouche_title, "2 armies", "the panel shows the group")
 	assert_false(panel.action_button("merge_group").disabled)
 
 	var before := Session.unsaved_actions
