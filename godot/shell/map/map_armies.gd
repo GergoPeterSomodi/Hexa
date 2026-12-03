@@ -65,7 +65,7 @@ var _extending := false
 var _sight_key: Array = []
 var _links: Array[Array] = []
 var _highlight: HexHighlight = null
-var _edge: ReachEdge = null  # the dotted edge of the reach (z 85)
+var _edge: ReachEdge = null  # the dashed edge of the reach (z 85)
 ## The other armies of a group selection and the Merge and Split in half that go with it (ArmyGroup).
 var _group: ArmyGroup = null
 

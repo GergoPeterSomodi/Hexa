@@ -1,4 +1,4 @@
-## The dotted edge of the reach (ReachEdge): sides only between a reach hex and a hex outside, none inside the area, gone with the reach.
+## The dashed edge of the reach (ReachEdge): sides only between a reach hex and a hex outside, none inside the area, gone with the reach.
 extends GutTest
 
 var _game: Game = null
@@ -43,7 +43,7 @@ func test_two_apart_have_twelve_sides_and_clear_empties() -> void:
 	var node := _edge()
 	node.set_areas([Vector2i(10, 10), Vector2i(14, 10)], [Vector2i(10, 10)], _game.map)
 	assert_eq(node.side_count(), 12)
-	assert_eq(node.side_count(true), 6)
+	assert_eq(node.side_count(true), 0, "the next season's sides on this season's are drawn once")
 	node.clear()
 	assert_eq(node.side_count(), 0)
 	assert_eq(node.side_count(true), 0)
@@ -63,3 +63,28 @@ func test_the_selected_armys_reach_gets_an_edge_and_loses_it_with_the_selection(
 	assert_eq(node.side_count(), 0, "gone with the reach")
 	assert_lt(node.z_index, HexHighlight.LAYER_Z)
 	assert_gt(node.z_index, PathMarks.LAYER_Z)
+
+
+func test_the_next_season_has_its_own_edge_and_shared_sides_are_drawn_once() -> void:
+	var node := _edge()
+	var a := Vector2i(10, 10)
+	var around: Array = [a]
+	for d: int in 6:
+		around.append(_game.map.neighbour(a, d))
+	node.set_areas([a], around, _game.map)
+	assert_eq(node.side_count(), 6)
+	assert_eq(node.side_count(true), 18, "the ring of seven hexes has 18 sides, none shared with the single hex")
+	node.set_areas([a], [a, _game.map.neighbour(a, 0)], _game.map)
+	assert_eq(node.side_count(true), 5, "of the pair's 10 sides, 5 are the single hex's")
+
+
+func test_an_army_with_next_season_only_reach_has_next_sides() -> void:
+	var hex := ArmyFixture.find_town(_game)
+	var id := ArmyFixture.army(_game, ArmyFixture.TAG, hex, 0, 2).id
+	_game.version += 1
+	var armies := _scene.get_node("MapArmies") as MapArmies
+	armies.sync()
+	assert_true(armies.select_army(id))
+	var node := armies.get_node("ReachEdge") as ReachEdge
+	assert_gt(armies.reach_count(MapArmies.REACH_NEXT_LAYER), armies.reach_count(MapArmies.REACH_LAYER))
+	assert_gt(node.side_count(true), 0, "the next season's edge is built")

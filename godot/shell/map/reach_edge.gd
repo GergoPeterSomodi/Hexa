@@ -1,20 +1,23 @@
-## The dotted edge of the selected army's reach (z 85: over the reach fill and the route, under the hex highlight (86) and the
-## tokens (88)). Only the hex sides between a reach hex and a hex outside it are drawn, as a row of round dots in a dark green ink
-## over a lighter dot, so it reads on green land, forest and sea. This season's area gets the full dots, the next season's area
-## (the paler fill) smaller, fainter ones. Both maps show it: the reach fill under it is the same tile layer in the tile view and
-## on the drawn map. The sides are built when the reach changes (set_areas, clear); a zoom change only lays the dots again, as the
-## dots keep their size on the screen. Display only: it reads no game, the caller gives the hexes and the map's neighbour rule.
+## The dashed edge of the selected army's reach (z 85: over the reach fill and the route, under the hex highlight (86) and the
+## tokens (88)). Only the hex sides between a reach hex and a hex outside it are drawn, as short dashes of a thin dark ink line, like a
+## hand-drawn route on a parchment map, over a faint pale line so it still reads on forest. This season's area gets the full
+## dashes, the next season's area (the paler fill) shorter, thinner, fainter ones; a side both share is drawn once. Both maps show
+## it: the reach fill under it is the same tile layer in the tile view and on the drawn map. The sides are built when the reach
+## changes (set_areas, clear); a zoom change only lays the dashes again, as they keep their size on the screen. Each side's dashes
+## are spread evenly with half a gap at both ends, so the pattern runs on regularly round a corner. Display only: it reads no game,
+## the caller gives the hexes and the map's neighbour rule.
 class_name ReachEdge
 extends Node2D
 
 const LAYER_Z := 85
-## Dot width and the gap between two dots, in screen px at zoom 1; the light dot under the dark one is wider.
-const DOT_PX := 2.5
-const UNDER_PX := 4.5
-const GAP_PX := 5.0
-## The next season's edge: the share of the dot sizes and of the ink's alpha.
-const NEXT_SIZE := 0.7
-const NEXT_ALPHA := 0.6
+## Dash length, gap and ink width in screen px at zoom 1; the pale line under the ink is wider.
+const DASH_PX := 6.0
+const GAP_PX := 4.0
+const INK_PX := 1.6
+const UNDER_PX := 3.0
+## The next season's edge: the share of the sizes and of the alpha.
+const NEXT_SIZE := 0.75
+const NEXT_ALPHA := 0.7
 const PX_MAX := 3.0
 const PX_MIN := 0.5
 
@@ -41,7 +44,10 @@ func setup(view: TileMapView) -> void:
 ## Builds the sides around the two areas (arrays of hexes; `map` gives the neighbours) and draws them.
 func set_areas(season_cells: Array, next_cells: Array, map: MapData) -> void:
 	_season = _sides(season_cells, map)
-	_next = _sides(next_cells, map)
+	var taken: Dictionary[Vector2i, bool] = {}
+	for i: int in range(0, _season.size(), 2):
+		taken[_key(_season[i], _season[i + 1])] = true
+	_next = _sides(next_cells, map, taken)  # a side both areas share is drawn once, by this season's dashes
 	queue_redraw()
 
 
@@ -75,7 +81,7 @@ func colour(key: String) -> Color:
 
 
 ## The sides (point pairs, map px) between a hex of `cells` and a hex outside them.
-func _sides(cells: Array, map: MapData) -> PackedVector2Array:
+func _sides(cells: Array, map: MapData, skip: Dictionary[Vector2i, bool] = {}) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	if _view == null or map == null:
 		return out
@@ -88,27 +94,41 @@ func _sides(cells: Array, map: MapData) -> PackedVector2Array:
 			if inside.has(map.neighbour(cell, d)):
 				continue
 			var pair := HexGrid.EDGE_CORNERS[d]
-			out.append(centre + BorderLines.HEX_CORNERS[pair.x])
-			out.append(centre + BorderLines.HEX_CORNERS[pair.y])
+			var from := centre + BorderLines.HEX_CORNERS[pair.x]
+			var to := centre + BorderLines.HEX_CORNERS[pair.y]
+			if skip.has(_key(from, to)):
+				continue
+			out.append(from)
+			out.append(to)
 	return out
+
+
+## The middle of a side in whole map px: the same side from either hex gives one key.
+func _key(from: Vector2, to: Vector2) -> Vector2i:
+	return Vector2i(((from + to) * 0.5).round())
 
 
 func _draw() -> void:
 	var px := clampf(1.0 / maxf(_zoom, 0.01), PX_MIN, PX_MAX)
 	var ink := colour("MAP_REACH_EDGE")
 	var under := colour("MAP_REACH_EDGE_UNDER")
-	_dots(_next, Color(ink, ink.a * NEXT_ALPHA), Color(under, under.a * NEXT_ALPHA), px, NEXT_SIZE)
-	_dots(_season, ink, under, px, 1.0)
+	_dashes(_next, Color(ink, ink.a * NEXT_ALPHA), Color(under, under.a * NEXT_ALPHA), px, NEXT_SIZE)
+	_dashes(_season, ink, under, px, 1.0)
 
 
-## A row of dots along each side, spread evenly so both corners of a side carry one half gap.
-func _dots(sides: PackedVector2Array, ink: Color, under: Color, px: float, size: float) -> void:
-	var step := (DOT_PX + GAP_PX) * px
+## The dashes along each side, spread evenly so each side starts and ends with half a gap.
+func _dashes(sides: PackedVector2Array, ink: Color, under: Color, px: float, size: float) -> void:
+	var step := (DASH_PX + GAP_PX) * px * size
+	var dash := DASH_PX * px * size
 	for i: int in range(0, sides.size(), 2):
 		var from := sides[i]
 		var to := sides[i + 1]
 		var count := maxi(1, roundi(from.distance_to(to) / step))
+		var slot := 1.0 / float(count)
+		var half := minf(dash / from.distance_to(to), slot * 0.8) * 0.5
 		for n: int in count:
-			var at := from.lerp(to, (float(n) + 0.5) / float(count))
-			draw_circle(at, UNDER_PX * 0.5 * px * size, under)
-			draw_circle(at, DOT_PX * 0.5 * px * size, ink)
+			var mid := (float(n) + 0.5) * slot
+			var a := from.lerp(to, mid - half)
+			var b := from.lerp(to, mid + half)
+			draw_line(a, b, under, UNDER_PX * px * size, true)
+			draw_line(a, b, ink, INK_PX * px * size, true)
