@@ -480,8 +480,21 @@ static func room(game: Game, walks: Array, by_id: Dictionary) -> void:
 		var units := pick.army.units.size()
 		counts[over] = int(counts[over]) - units
 		_send_back(game, pick)
+		_give_up_when_full(game, pick)
 		var now_at := _key(pick.end, pick.cid)
 		counts[now_at] = int(counts.get(now_at, 0)) + units
+
+
+## Issue 514: a walk the stack limit sent all the way back to its start, its only step left the goal hex that stays full of its
+## country's companies, would repeat that every season and never move. It gives the march up instead: a blocked halt (order
+## cleared, goal kept) that says why. A hex in the middle of a route is passed through when a leg reaches it (the stack limit
+## counts where a leg ends), so those marches stand as they did. An army that fell back into a battle is no halt.
+## Only the phase's room gives up (the player's own act, room_one, reports "room" and keeps the order for that turn).
+static func _give_up_when_full(game: Game, w: MarchLeg) -> void:
+	if not w.walked.is_empty() or w.rem.size() != 1 or w.rem[0] != w.goal or not w.stops_left.is_empty() 			or Battles.of_army(game, w.army.id) != null:
+		return
+	w.status = Movement.WHY_BLOCKED
+	w.text = "no room at %s: the hex is full of your companies" % Military.hex_text(game, game.map.hex_of(w.rem[0]), w.tag)
 
 
 ## The room cut of a walk alone (WalkNow, R23): the walk's steps kept by room's rule, then the army fallen back into a battle at
