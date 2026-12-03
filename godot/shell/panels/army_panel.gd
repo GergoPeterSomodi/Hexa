@@ -8,7 +8,7 @@
 ## confirm_requested.
 ## The panel grabs no focus and changes nothing on the map; its Esc is the App's ladder (clear the selection).
 class_name ArmyPanel
-extends PanelFrame
+extends ArmyPanelBase
 
 ## The place link was pressed: the hex to look at.
 signal look_at_requested(hex: Vector2i)
@@ -19,7 +19,6 @@ signal toast_requested(text: String, tone: StringName)
 ## An "Open the battle" press of the war part (ArmyWar): the battle's record id, for the App's dock (M7 6.8).
 signal battle_requested(record: int)
 
-const NO_ARMY := -1
 const ICON_PX := 24
 const FIGURE_PX := 32
 const CHECK_PX := 22
@@ -28,14 +27,10 @@ const DISBAND_SOME := "Disband %s of the %s?"
 const CHOICE_DISBAND := {"id": &"confirm", "label": "Disband", "kind": "danger", "safe": false}
 const CHOICE_KEEP := {"id": &"cancel", "label": "Keep", "kind": "secondary", "safe": true}
 
-var _army: int = NO_ARMY
 var _ticked: Dictionary = {}
 var _join_into: int = NO_ARMY
-var _notice: String = ""
 var _retired: Array[Node] = []
-var _actions_box: VBoxContainer = null
 var _join_segment: Segmented = null
-var _notice_label: Label = null
 ## The selection the first press of Disband armed (no Confirm listener): the second press on it disbands.
 var _armed_key: String = ""
 
@@ -57,6 +52,7 @@ func _exit_tree() -> void:
 
 ## Shows the army `army_id` (of the player, or a seen foreign one). An id the viewer does not see hides the panel.
 func show_army(army_id: int) -> void:
+	_group = PackedInt32Array()  # a plain selection ends a group (the group's signal follows when there is one)
 	if army_id != _army:
 		_ticked = {}
 		_join_into = NO_ARMY
@@ -76,6 +72,7 @@ func shown_army() -> int:
 ## Hides the panel and forgets its army (the close button does this too).
 func clear() -> void:
 	_army = NO_ARMY
+	_group = PackedInt32Array()
 	_ticked = {}
 	_join_into = NO_ARMY
 	_armed_key = ""
@@ -99,7 +96,9 @@ func refresh() -> void:
 	_actions_box = null
 	_join_segment = null
 	_notice_label = null
-	if bool(data["mine"]):
+	if bool(data["mine"]) and _group.size() >= 2:
+		_fill_group(game)
+	elif bool(data["mine"]):
 		_fill_own(game, data)
 	else:
 		_fill_foreign(game, data)
@@ -189,6 +188,7 @@ func _fill_own(game: Game, data: Dictionary) -> void:
 	_add_section(body_box, "Supply")
 	_add_supply(body_box, data)
 	_add_costs(body_box, data)
+	_add_here(game, body_box)
 	_add_section(body_box, "Actions")
 	_actions_box = VBoxContainer.new()
 	body_box.add_child(_actions_box)
@@ -347,6 +347,7 @@ func _rebuild_actions() -> void:
 	PanelKit.clear_children(_actions_box, _retired)
 	var row := HFlowContainer.new()
 	row.add_child(_action_button("Split off", "split_army", KitButton.Kind.SECONDARY, &"split"))
+	_add_split_half(row)
 	_actions_box.add_child(row)
 	_add_join(_actions_box)
 	var disband_row := HFlowContainer.new()
@@ -422,6 +423,8 @@ func _verdict_of(action: String) -> Dictionary:
 			return Session.check("merge_armies", args)
 		"disband":
 			return Session.check("disband", _disband_args_for(_disband_targets()))
+		"split_half", "merge_group", "clear_group":
+			return _group_verdict(action)
 		_:
 			return Session.check(action, args)
 
@@ -432,21 +435,6 @@ func _disband_args_for(targets: PackedInt32Array) -> Dictionary:
 	if not _is_whole(targets):
 		args["units"] = targets
 	return args
-
-
-func _action_button(text: String, action: String, kind: KitButton.Kind, icon: StringName) -> KitButton:
-	var btn := KitButton.new()
-	btn.kind = kind
-	btn.text = text
-	btn.icon_name = icon
-	btn.focus_mode = Control.FOCUS_ALL
-	btn.set_meta(&"action", action)
-	TileFocus.mark(btn, action)
-	btn.pressed.connect(_on_action_pressed.bind(action))
-	if action == "continue_march":
-		btn.hotkey_action = &"game_continue_march"
-		btn.show_key_cap = true
-	return btn
 
 
 func _on_action_pressed(action: String) -> void:
@@ -465,6 +453,8 @@ func _on_action_pressed(action: String) -> void:
 				TileFocus.keep(self, focus)
 		"disband":
 			_disband()
+		"split_half", "merge_group", "clear_group":
+			_group_pressed(action)
 
 
 ## Continue is the map's order, as R is (MapArmies.continue_army: asked first when risky, its toast and its battle's window,
@@ -672,24 +662,10 @@ func _place_link(game: Game, hex: Vector2i) -> KitButton:
 	return btn
 
 
-func _add_section(parent: VBoxContainer, text: String) -> void:
-	parent.add_child(PanelKit.label(text, &"SectionHead"))
-
-
-func _wrapped(text: String) -> Label:
-	var lbl := PanelKit.label(text, &"Hint")
-	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	return lbl
-
-
 func _order_tone(order: Dictionary) -> Color:
 	if str(order["halt_text"]) != "" or str(order["waiting_text"]) != "":
 		return Tokens.WARN
 	return Tokens.TEXT
-
-
-func _capital_first(text: String) -> String:
-	return text.substr(0, 1).to_upper() + text.substr(1)
 
 
 ## Connects and disconnects the bus signals that refresh the panel.
@@ -713,6 +689,7 @@ func _unwire_bus() -> void:
 func _wiring() -> Array:
 	return [
 		[Events.army_changed, _on_army_event],
+		[Events.army_group_changed, _on_group_changed],
 		[Events.army_raised, _on_army_raised],
 		[Events.army_disbanded, _on_army_disbanded],
 		[Events.army_starved, _on_army_starved],

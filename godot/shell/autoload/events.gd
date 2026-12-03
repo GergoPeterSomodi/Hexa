@@ -90,6 +90,9 @@ signal army_selected(army_id: int)
 ## The army selection was cleared on the map (MapArmies.clear_army): the army panel closes. Emitted only when an army was
 ## selected.
 signal army_cleared
+## The group of armies selected on the map changed (MapArmies' ArmyGroup: Shift+click, a box, a tick, a merge, an army gone):
+## `ids` are the selected armies, the main one first. One id is a plain selection. The game is unchanged.
+signal army_group_changed(ids: PackedInt32Array)
 ## The parchment map became solid (true: it covers the tiles) or stopped being solid (false), once a change, never every
 ## frame (docs/architecture/map-overview-build-spec.md D13): MapHover picks its card by it. The game is unchanged.
 signal map_parchment(solid: bool)

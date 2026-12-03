@@ -91,16 +91,20 @@ func test_a_click_on_your_token_selects_its_army_and_a_second_click_takes_the_ne
 	assert_eq(_scene.selected, MapScene.NO_HEX, "an army selection leaves the hex selection empty")
 
 
-func test_shift_click_selects_the_hex_and_a_click_elsewhere_clears_the_army() -> void:
+func test_shift_click_on_a_hex_selects_the_hex_and_a_click_elsewhere_clears_the_army() -> void:
 	var hex := ArmyFixture.find_town(_game)
 	var id := _army(hex, 2).id
 	_armies().sync()
 	_click(_token_screen(hex), true)
-	assert_eq(_armies().selected_army(), -1, "Shift+click on the token does not pick the army")
+	assert_eq(_armies().selected_army(), id, "Shift+click on the token adds the army to the selection (here: selects it)")
+	assert_eq(_scene.selected, MapScene.NO_HEX, "the hex under it is not selected")
+	_armies().clear_army()
+	_click(_hex_screen(hex), true)
+	assert_eq(_armies().selected_army(), -1, "Shift+click on the hex does not pick the army")
 	assert_eq(_scene.selected, hex, "and selects the hex")
 	assert_true(_armies().select_army(id))
 	# with an army selected too (the path is Shift+right click's, moves-build-spec.md R58)
-	_click(_token_screen(hex), true)
+	_click(_hex_screen(hex), true)
 	assert_eq(_armies().selected_army(), -1, "the select lets the army go")
 	assert_eq(_scene.selected, hex, "and selects the hex")
 	assert_true(_reasons.is_empty())

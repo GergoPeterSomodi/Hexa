@@ -15,6 +15,8 @@ var _tokens: Dictionary = {}  # "x,y,tag" -> ArmyToken
 ## "x,y,tag" -> {token (ArmyView's dictionary), colour, walking (the walking army ids drawn now)}: what a token is redrawn from.
 var _sources: Dictionary = {}
 var _selected := -1
+## The other armies of a group selection (ArmyGroup): their tokens ring like the main one's.
+var _also := PackedInt32Array()
 var _zoom := 1.0
 var _game: Game = null
 var _viewer := &""
@@ -128,7 +130,7 @@ func refresh(game: Game, viewer: StringName, colour_blind: bool = false) -> void
 			node.show_token(token, colour)
 			_sources[key] = {"token": token, "colour": colour, "walking": PackedInt32Array()}
 			node.set_zoom(_zoom)
-			node.set_ring(_selected >= 0 and node.armies.has(_selected))
+			node.set_ring(_ringed_in(node.armies))
 			keep[key] = true
 	for key: String in _tokens.keys():
 		if not keep.has(key):
@@ -140,13 +142,27 @@ func refresh(game: Game, viewer: StringName, colour_blind: bool = false) -> void
 	_apply_visibility()
 
 
-## Rings the token of the army `army_id` (-1: no ring).
-func set_selected(army_id: int) -> void:
+## Rings the token of the army `army_id` (-1: no ring) and the tokens of `also`, the other armies of a group selection.
+func set_selected(army_id: int, also: PackedInt32Array = PackedInt32Array()) -> void:
 	_selected = army_id
+	_also = also if army_id >= 0 else PackedInt32Array()
 	for node: ArmyToken in tokens():
-		node.set_ring(army_id >= 0 and node.armies.has(army_id))
+		node.set_ring(_ringed_in(node.armies))
 	for id: Variant in _walkers.keys():
-		(_walkers[id] as ArmyToken).set_ring(int(id) == army_id)
+		(_walkers[id] as ArmyToken).set_ring(_is_selected(int(id)))
+
+
+## True when the army is the main selected one or one of the group's others.
+func _is_selected(army_id: int) -> bool:
+	return army_id >= 0 and (army_id == _selected or _also.has(army_id))
+
+
+## True when one of `armies` is selected (a token's ring).
+func _ringed_in(armies: PackedInt32Array) -> bool:
+	for id: int in armies:
+		if _is_selected(id):
+			return true
+	return false
 
 
 ## The viewer's own token under the viewport point `screen`, the lower one on the map when several overlap (the one drawn
@@ -210,7 +226,7 @@ func show_poses(poses: Array[Dictionary]) -> void:
 					float(pose["t"]))
 		node.visible = bool(pose["shown"])
 		node.set_gait(clampf(float(pose["t"]), 0.0, 1.0))
-		node.set_ring(id == _selected)
+		node.set_ring(_is_selected(id))
 	for id: Variant in _walkers.keys():
 		if not live.has(id):
 			_free_walker(int(id))
@@ -322,7 +338,7 @@ func _apply_visibility() -> void:
 			dict = (source["token"] as Dictionary).duplicate()
 			dict["armies"] = rest
 		node.show_token(dict, source["colour"] as Color)
-		node.set_ring(_selected >= 0 and node.armies.has(_selected))  # the ring goes with the army that stays here
+		node.set_ring(_ringed_in(node.armies))  # the ring goes with the army that stays here
 
 
 ## A foreign token with armies that walk now (`part` of ArmyView.foreign_walking; {} for none) is drawn with the standing

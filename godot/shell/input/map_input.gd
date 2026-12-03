@@ -49,6 +49,16 @@ signal waypoint_key_requested
 signal extend_changed(on: bool)
 ## B: open the dock on the last battle of yours (M7 6.1).
 signal battle_requested
+## Shift+click or Ctrl+click on one of the viewer's unit tokens (no other modifier): the army joins the selection, or leaves it.
+## `screen` is the viewport point.
+signal unit_toggled(screen: Vector2)
+## A Shift+left drag past the click slop is a selection box: `box_changed` follows it (a rectangle in viewport pixels; an empty
+## one when it ends) and `box_requested` says where it was let go. A drag without Shift is the camera's pan.
+signal box_changed(rect: Rect2)
+signal box_requested(rect: Rect2)
+## K and X by default: merge the selected armies, split the selected army in half (MapArmies).
+signal army_merge_requested
+signal army_split_requested
 ## A click (select or command) while `orders_blocked` says so: it selects and orders nothing (M6 6.4: the replay's skip).
 signal blocked_click(map_px: Vector2)
 
@@ -101,6 +111,8 @@ var _settings: Settings = null
 var _press_action := &""
 var _press_button: MouseButton = MOUSE_BUTTON_NONE
 var _press_at := Vector2.ZERO
+## The press that began is a plain left press with Shift held (a selection box once it is dragged).
+var _press_shift := false
 var _slop_broken := false
 var _saw_hardware_button := false
 var _last_hover := NO_HEX
@@ -272,6 +284,7 @@ func _on_mouse_button(mb: InputEventMouseButton) -> void:
 		_press_action = action
 		_press_button = mb.button_index
 		_press_at = mb.position
+		_press_shift = action == &"map_select" and _shift_only(mb)
 		_slop_broken = false
 		_saw_hardware_button = Input.is_mouse_button_pressed(mb.button_index)
 		return
@@ -279,9 +292,16 @@ func _on_mouse_button(mb: InputEventMouseButton) -> void:
 		return
 	var within_slop := not _slop_broken and mb.position.distance_to(_press_at) < CLICK_SLOP
 	var released_action := _press_action
+	var was_box := _press_shift and not within_slop
 	_reset_press()
 	if not within_slop:
 		refresh_hover()  # a drag ended: the pointer rests on the moved map
+	if was_box:
+		box_changed.emit(Rect2())
+		if not _refuses() and not (orders_blocked.is_valid() and bool(orders_blocked.call())):
+			box_requested.emit(Rect2(_press_at, Vector2.ZERO).expand(mb.position))
+		_mark_handled()
+		return
 	if not within_slop or _is_gui_hovered():
 		return
 	var map_px := map_px_of(mb.position)
@@ -295,7 +315,9 @@ func _on_mouse_button(mb: InputEventMouseButton) -> void:
 		return
 	_skip_live()
 	if released_action == &"map_select":
-		if _on_unit(mb):
+		if _on_unit_toggle(mb):
+			unit_toggled.emit(mb.position)
+		elif _on_unit(mb):
 			unit_requested.emit(mb.position)
 		else:
 			select_requested.emit(map_px)
@@ -318,6 +340,11 @@ func _skip_live() -> bool:
 ## True for a left click (no Shift) on a unit token: the unit is the target, not the hex under it.
 func _on_unit(mb: InputEventMouseButton) -> bool:
 	return not mb.shift_pressed and unit_at_func.is_valid() and bool(unit_at_func.call(mb.position))
+
+
+## True for a Shift+click or a Ctrl+click (alone) on a unit token: the unit joins or leaves the selection.
+func _on_unit_toggle(mb: InputEventMouseButton) -> bool:
+	return (_shift_only(mb) or _ctrl_only(mb)) and unit_at_func.is_valid() and bool(unit_at_func.call(mb.position))
 
 
 ## A Ctrl+right click (no Shift, Alt or Meta) with an army of yours selected: a storm, not a command (M7 6.1).
@@ -345,6 +372,8 @@ func _on_mouse_motion(motion: InputEventMouseMotion) -> void:
 	_set_extend(_shift_only(motion))
 	if _press_button != MOUSE_BUTTON_NONE and motion.position.distance_to(_press_at) >= CLICK_SLOP:
 		_slop_broken = true
+	if _press_shift and _slop_broken:
+		box_changed.emit(Rect2(_press_at, Vector2.ZERO).expand(motion.position))
 	if _slop_broken or _is_gui_hovered():
 		_set_hover(NO_HEX)
 		return
@@ -448,7 +477,7 @@ func _on_game_key(key: InputEventKey) -> bool:
 ## The action of the keys that order or select (the ones block_orders gates), or &"".
 func _gated_key(key: InputEventKey) -> StringName:
 	for action: StringName in [&"game_report", &"game_undo_work", &"game_next_unit", &"game_continue_march",
-			&"map_command_storm", &"game_battle", &"map_command_key", &"map_waypoint_key"]:
+			&"map_command_storm", &"game_battle", &"map_command_key", &"map_waypoint_key", &"army_merge", &"army_split_half"]:
 		if _is_action_pressed_exact(key, action):
 			return action
 	return &""
@@ -472,6 +501,10 @@ func _emit_gated(action: StringName) -> void:
 			command_key_requested.emit()
 		&"map_waypoint_key":
 			waypoint_key_requested.emit()
+		&"army_merge":
+			army_merge_requested.emit()
+		&"army_split_half":
+			army_split_requested.emit()
 
 
 ## The CURSOR_* value of the Alt+arrow action the key presses, or -1.
@@ -580,6 +613,7 @@ func _is_text_input_focused() -> bool:
 
 
 func _reset_press() -> void:
+	_press_shift = false
 	_press_action = &""
 	_press_button = MOUSE_BUTTON_NONE
 	_slop_broken = false

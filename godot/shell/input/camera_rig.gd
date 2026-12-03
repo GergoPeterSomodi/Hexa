@@ -38,8 +38,11 @@ var zoom_anchor := "pointer"
 var edge_pan := false
 var edge_pan_speed := 100
 var reduce_motion := false
+## True while the map takes Shift+drag as a selection box (MapArmies): a left drag with Shift held then does not pan.
+var box_select := false
 
 var _settings: Settings = null
+var _box_shift := false
 var _current_zoom := 1.0
 var _target_zoom := 1.0
 var _zoom_anchor_screen := Vector2.ZERO
@@ -335,6 +338,8 @@ func _on_mouse_button(mb: InputEventMouseButton) -> void:
 			_mouse_down = true
 			_drag_active = false
 			_press_button = mb.button_index
+			_box_shift = mb.button_index == MOUSE_BUTTON_LEFT and mb.shift_pressed \
+					and not (mb.ctrl_pressed or mb.alt_pressed or mb.meta_pressed)
 			_saw_hardware_button = Input.is_mouse_button_pressed(mb.button_index)
 			_last_drag_pos = mb.position
 			_pending_drag = Vector2.ZERO
@@ -351,7 +356,7 @@ func _on_mouse_motion(motion: InputEventMouseMotion) -> void:
 		return
 	var step := motion.relative if motion.relative != Vector2.ZERO else (motion.position - _last_drag_pos)
 	_last_drag_pos = motion.position
-	if step == Vector2.ZERO:
+	if step == Vector2.ZERO or (box_select and _box_shift and _press_button == MOUSE_BUTTON_LEFT):
 		return
 	if not _drag_active:
 		_pending_drag += step

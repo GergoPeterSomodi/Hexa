@@ -65,6 +65,8 @@ var _extending := false
 var _sight_key: Array = []
 var _links: Array[Array] = []
 var _highlight: HexHighlight = null
+## The other armies of a group selection and the Merge and Split in half that go with it (ArmyGroup).
+var _group: ArmyGroup = null
 
 
 func _init() -> void:
@@ -94,6 +96,10 @@ func _ready() -> void:
 	_menu = HexMenu.new()  # the hex menu (L19): no army of yours selected, a right click or O on an own hex
 	add_child(_menu)
 	_menu.setup(_scene, self)
+	_group = ArmyGroup.new()
+	add_child(_group)
+	_group.setup(self, _scene)
+	_scene.camera_rig().box_select = true  # a Shift+drag is the selection box, not a pan
 	_view.layer(REACH_LAYER).modulate = Tokens.MAP_REACH
 	_view.layer(REACH_NEXT_LAYER).modulate = Tokens.MAP_REACH_NEXT
 	_colour_blind = _scene.overlay().is_colour_blind()
@@ -170,10 +176,10 @@ func _process(_delta: float) -> void:
 		_dirty = true
 	if _dirty:
 		sync()
-	elif _army >= 0 and Session.game != null and not _mine(Session.game, _army):
+	elif _army >= 0 and Session.game != null:
 		# An army that died or merged away without an event of its own (a battle or a merge in the computer's turn): the selection
 		# goes on this frame, not at the next event.
-		clear_army()
+		_group.keep_valid()
 
 
 ## True when the player's sight moved since the last sync: the sight's revision (its army part and land) or the player's explored
@@ -198,13 +204,20 @@ func sync() -> void:
 	_tokens.refresh(game, Session.player_tag(), _colour_blind)
 	if game != null:
 		_scene.overlay().sync_sight(game)  # the sight texture follows an army that moved or appeared (cheap at the same version)
-	if _army < 0:
+	if _army < 0 or not _group.keep_valid():
 		return
-	if not _mine(game, _army):
-		clear_army()
-		return
+	refresh_marks()
+
+
+## The reach and the route of the main selected army, drawn again (none with a group selected: its orders are refused).
+func refresh_marks() -> void:
 	_fill_reach()
 	_show_route()
+
+
+## The group selection (ArmyGroup): the other selected armies, Merge and Split in half, for the panel and the tests.
+func group() -> ArmyGroup:
+	return _group
 
 
 ## The army tokens (ArmyTokens) of the map, for the scene's tests and tools.
@@ -248,6 +261,7 @@ func select_army(army_id: int) -> bool:
 	if not _mine(game, army_id):
 		return false
 	_army = army_id
+	_group.forget()  # a plain selection ends a group
 	_keyboard = false
 	_scene.select_hex(NO_HEX)
 	_set_cursor(ArmyView.panel(game, Session.player_tag(), army_id)["hex"] as Vector2i)
@@ -276,6 +290,7 @@ func clear_army() -> void:
 ## The army lets go: its ring, reach and routes go, and the two signals say so. The cursor's mark is the caller's.
 func _release() -> void:
 	_army = -1
+	_group.forget()
 	_keyboard = false
 	_clear_reach()
 	_route.clear_route()
@@ -353,7 +368,7 @@ func continue_march() -> bool:
 ## Continue (R, the army panel's button) for an army of yours: asked first when risky. False when refused (the refusal is said);
 ## true when the order was given or its question is up.
 func continue_army(army_id: int) -> bool:
-	if _replay_blocks():
+	if _replay_blocks() or _group.refuses_orders():
 		return false
 	_orders.skip_live()
 	var verdict := Session.check("continue_march", {"army": army_id})
@@ -374,6 +389,8 @@ func command(hex: Vector2i) -> bool:
 	if _army < 0:
 		_menu.open_for(hex, get_viewport().get_mouse_position())
 		return false
+	if _group.refuses_orders():
+		return true
 	var game := Session.game
 	if not _mine(game, _army):
 		clear_army()
@@ -392,7 +409,7 @@ func command(hex: Vector2i) -> bool:
 ## or, on its final point, without that point (the only one: a halt); with none, as command(hex). Asked first when risky.
 ## False when nothing is ordered here: no army, off the map, the replay.
 func extend_path(hex: Vector2i) -> bool:
-	if _replay_blocks():
+	if _replay_blocks() or _group.refuses_orders():
 		return false
 	var game := Session.game
 	if _army < 0 or not _mine(game, _army):
@@ -425,7 +442,7 @@ func order_preview(hex: Vector2i) -> Dictionary:
 ## An army of yours storms the fortress at `hex` (Ctrl+right click, Shift+O, the panel's Storm), asked first when risky. False
 ## when refused (the refusal is said) or there is no such army or hex; true when the order was given or its question is up.
 func storm(army_id: int, hex: Vector2i) -> bool:
-	if _replay_blocks():
+	if _replay_blocks() or _group.refuses_orders():
 		return false
 	var game := Session.game
 	if game == null or game.map == null or not game.map.has(hex) or not _mine(game, army_id):
@@ -651,7 +668,7 @@ func _set_cursor(hex: Vector2i) -> void:
 ## path points left (R68).
 func _show_route() -> void:
 	var game := Session.game
-	if _army < 0 or not _mine(game, _army):
+	if _army < 0 or not _mine(game, _army) or _group.is_group():
 		_route.clear_route()
 		_stored.clear_route()
 		return
@@ -704,6 +721,8 @@ func _with_beyond(preview: Dictionary, from: Vector2i) -> Dictionary:
 
 func _fill_reach() -> void:
 	_clear_reach()
+	if _group.is_group():
+		return
 	var reach := MovePreview.reach(Session.game, Session.player_tag(), _army)
 	var season := reach["season"] as PackedInt32Array
 	var next := reach["next"] as PackedInt32Array

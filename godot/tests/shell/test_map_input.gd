@@ -80,6 +80,8 @@ func test_a_unit_under_the_pointer_takes_the_click_before_the_hex() -> void:
 	var units: Array[Vector2] = []
 	var hexes: Array[Vector2] = []
 	_input.unit_at_func = func(screen: Vector2) -> bool: return screen.x < 150.0
+	var toggled: Array[Vector2] = []
+	_input.unit_toggled.connect(func(screen: Vector2) -> void: toggled.append(screen))
 	_input.unit_requested.connect(func(screen: Vector2) -> void: units.append(screen))
 	_input.select_requested.connect(func(px: Vector2) -> void: hexes.append(px))
 	_input._unhandled_input(_btn(MOUSE_BUTTON_LEFT, Vector2(100.0, 100.0), true))
@@ -94,7 +96,15 @@ func test_a_unit_under_the_pointer_takes_the_click_before_the_hex() -> void:
 	shift = _btn(MOUSE_BUTTON_LEFT, Vector2(100.0, 100.0), false)
 	shift.shift_pressed = true
 	_input._unhandled_input(shift)
-	assert_eq(hexes.back(), Vector2(100.0, 100.0), "Shift+click is the hex's, units or not")
+	assert_eq(hexes, [Vector2(400.0, 100.0)], "Shift+click on a unit is not the hex's")
+	assert_eq(toggled, [Vector2(100.0, 100.0)], "it adds the unit to the selection, or takes it off")
+	var off := _btn(MOUSE_BUTTON_LEFT, Vector2(400.0, 100.0), true)
+	off.shift_pressed = true
+	_input._unhandled_input(off)
+	off = _btn(MOUSE_BUTTON_LEFT, Vector2(400.0, 100.0), false)
+	off.shift_pressed = true
+	_input._unhandled_input(off)
+	assert_eq(hexes.back(), Vector2(400.0, 100.0), "Shift+click off the units is the hex's")
 	_input.unit_at_func = Callable()
 
 
@@ -606,7 +616,7 @@ func test_camera_intents_still_work_while_blocked_and_empty_lifts_it() -> void:
 
 
 ## moves in the month (R58): Shift+right click asks for the path's order only while waypoint_ready says an army of yours is
-## selected, even on one of your tokens; else, and with Ctrl, Alt or Meta, it is the plain right click. Shift+left click stays
+## selected, even on one of your tokens; else, and with Ctrl, Alt or Meta, it is the plain right click. Shift+left click on a token joins the selection; off a token it stays
 ## the plain select. Planted faults: Shift+right that never commands; Shift+left that extends.
 func test_shift_right_asks_for_the_path_only_while_an_army_is_selected() -> void:
 	var log: Array[String] = []
@@ -616,6 +626,7 @@ func test_shift_right_asks_for_the_path_only_while_an_army_is_selected() -> void
 		at.append(px)
 		log.append("waypoint"))
 	_input.unit_requested.connect(func(_s: Vector2) -> void: log.append("unit"))
+	_input.unit_toggled.connect(func(_s: Vector2) -> void: log.append("toggle"))
 	_click_at(MOUSE_BUTTON_RIGHT, Vector2(250.0, 350.0), true)
 	_input.waypoint_ready = func() -> bool: return false
 	_click_at(MOUSE_BUTTON_RIGHT, Vector2(250.0, 350.0), true)
@@ -632,7 +643,7 @@ func test_shift_right_asks_for_the_path_only_while_an_army_is_selected() -> void
 	assert_eq(log, ["command"], "a plain right click is unchanged")
 	log.clear()
 	_click_at(MOUSE_BUTTON_LEFT, Vector2(250.0, 350.0), true)
-	assert_eq(log, ["select"], "P: Shift+left that extends or picks the token, with an army selected")
+	assert_eq(log, ["toggle"], "Shift+left on a token adds the army to the selection (it is no hex click)")
 	log.clear()
 	_input.unit_at_func = Callable()
 	for modifier: StringName in [&"ctrl_pressed", &"alt_pressed", &"meta_pressed"]:
