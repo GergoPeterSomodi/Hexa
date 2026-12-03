@@ -65,6 +65,7 @@ var _extending := false
 var _sight_key: Array = []
 var _links: Array[Array] = []
 var _highlight: HexHighlight = null
+var _edge: ReachEdge = null  # the dotted edge of the reach (z 85)
 ## The other armies of a group selection and the Merge and Split in half that go with it (ArmyGroup).
 var _group: ArmyGroup = null
 
@@ -84,6 +85,9 @@ func _ready() -> void:
 	_highlight = HexHighlight.new()  # z 86: under the tokens (88), so the cursor's hexagon never covers an army
 	_highlight.setup(_view)
 	add_child(_highlight)
+	_edge = ReachEdge.new()
+	_edge.setup(_view)
+	add_child(_edge)
 	_tokens.setup(_view)
 	add_child(_tokens)
 	_route = PathMarks.new()
@@ -616,6 +620,7 @@ func _sync_zoom() -> void:
 		_route.set_zoom(z)
 		_stored.set_zoom(z)
 		_highlight.set_zoom(z)
+		_edge.set_zoom(z)
 
 
 func _on_hover(hex: Vector2i) -> void:
@@ -691,6 +696,8 @@ func _show_route() -> void:
 func read_settings(settings: Settings) -> void:
 	set_path_look(str(settings.get_value("map/path_look")))
 	_highlight.set_high_contrast(bool(settings.get_value("accessibility/high_contrast")))
+	if _edge != null:
+		_edge.set_high_contrast(bool(settings.get_value("accessibility/high_contrast")))
 	if _tokens != null:
 		_tokens.set_reduce_motion(bool(settings.get_value("accessibility/reduce_motion")))
 
@@ -735,6 +742,7 @@ func _fill_reach() -> void:
 		if not season.has(i):
 			ahead.append(i)
 	_paint(REACH_AHEAD_LAYER, ahead)
+	_edge.set_areas(_reach[REACH_LAYER] as Array, _reach[REACH_NEXT_LAYER] as Array, Session.game.map)
 
 
 func _paint(layer: String, indices: PackedInt32Array) -> void:
@@ -746,6 +754,7 @@ func _paint(layer: String, indices: PackedInt32Array) -> void:
 
 
 func _clear_reach() -> void:
+	_edge.clear()
 	for layer: String in _reach:
 		var cells := _reach[layer] as Array
 		for hex: Vector2i in cells:
