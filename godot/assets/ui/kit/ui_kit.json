@@ -2,8 +2,8 @@
   "schema": "hexa-godot/ui-kit/1",
   "tokens_sha": "503084295c0071f814168023fdab5259f3a881598afbb1c6a24cb285a084819f",
   "bytes_rgba": {
-    "kit_1x": 4026160,
-    "kit_2x": 16104640,
+    "kit_1x": 4457776,
+    "kit_2x": 17831104,
     "menu": 8812800
   },
   "pieces": {
@@ -3199,7 +3199,7 @@
     },
     "figures": {
       "size": [
-        128,
+        320,
         32
       ],
       "margin": [
@@ -3230,8 +3230,8 @@
       ],
       "subdir": "kit",
       "sha": {
-        "1x": "065f10ed94bf6a310f0e06d0d9a9e4bfefb8c54ef8ef41bf8757537a6dd74f0b",
-        "2x": "a25ce2cdba46dd9bf5d411db5915c76b22f084431e2480e9ed7b203102975fe0"
+        "1x": "bc2744170ad2fe3048a7361e4445500aae9af6b6aab1453489da02af1021301c",
+        "2x": "b6a2970c455884ab7dfa0ab5488b5480a35c8f2a9e345ce8b8ab0c7d6c2ec63b"
       },
       "check": "exact",
       "cell": [
@@ -3242,7 +3242,13 @@
         "fig_infantry",
         "fig_missile",
         "fig_cavalry",
-        "fig_artillery"
+        "fig_artillery",
+        "fig_arquebusiers",
+        "fig_musketeers",
+        "fig_lancers",
+        "fig_hussars",
+        "fig_culverins",
+        "fig_demi_cannons"
       ]
     },
     "icons_army": {
@@ -3344,7 +3350,7 @@
     },
     "unit_figures": {
       "size": [
-        256,
+        640,
         128
       ],
       "margin": [
@@ -3375,8 +3381,8 @@
       ],
       "subdir": "kit",
       "sha": {
-        "1x": "ea636c2459395e997bbcabb0aa7e3f2b6c582a29c7227b324fd5230205895d03",
-        "2x": "b309d4cac620d54d387ddc4b93ea2fd4d659fb90832ff949594af14d3ce5e7ab"
+        "1x": "1c82a28f95415e7c3fe9f939aecf6bacf103a82723803e9dac394626340e1b27",
+        "2x": "b6feff6a52cef89b422f04f9d07c10917fe4201fffd57b0209101a0590d5ebed"
       },
       "check": "exact",
       "cell": [
@@ -3388,15 +3394,27 @@
         "fig_missile_full",
         "fig_cavalry_full",
         "fig_artillery_full",
+        "fig_arquebusiers_full",
+        "fig_musketeers_full",
+        "fig_lancers_full",
+        "fig_hussars_full",
+        "fig_culverins_full",
+        "fig_demi_cannons_full",
         "fig_infantry_simple",
         "fig_missile_simple",
         "fig_cavalry_simple",
-        "fig_artillery_simple"
+        "fig_artillery_simple",
+        "fig_arquebusiers_simple",
+        "fig_musketeers_simple",
+        "fig_lancers_simple",
+        "fig_hussars_simple",
+        "fig_culverins_simple",
+        "fig_demi_cannons_simple"
       ]
     },
     "unit_figures_tint": {
       "size": [
-        256,
+        640,
         128
       ],
       "margin": [
@@ -3427,8 +3445,8 @@
       ],
       "subdir": "kit",
       "sha": {
-        "1x": "0b83158fe5bb47caf51db68ebd06624d400604f8986bf294cf6e1433ddbd8c8f",
-        "2x": "4a372aee14b19c88ca87594e4e24c3a327a1cbfdc4bb809922a02c503ae60d26"
+        "1x": "a8cd4aded2fbf598034e019b216ae02fa019ca15a0ac499626f14e4fb5fdc673",
+        "2x": "46116d07f96506fb4af3dce0f08f86099e763babf612a57e3dcb0ce4372e5e04"
       },
       "check": "exact",
       "cell": [
@@ -3440,15 +3458,27 @@
         "fig_missile_full_tint",
         "fig_cavalry_full_tint",
         "fig_artillery_full_tint",
+        "fig_arquebusiers_full_tint",
+        "fig_musketeers_full_tint",
+        "fig_lancers_full_tint",
+        "fig_hussars_full_tint",
+        "fig_culverins_full_tint",
+        "fig_demi_cannons_full_tint",
         "fig_infantry_simple_tint",
         "fig_missile_simple_tint",
         "fig_cavalry_simple_tint",
-        "fig_artillery_simple_tint"
+        "fig_artillery_simple_tint",
+        "fig_arquebusiers_simple_tint",
+        "fig_musketeers_simple_tint",
+        "fig_lancers_simple_tint",
+        "fig_hussars_simple_tint",
+        "fig_culverins_simple_tint",
+        "fig_demi_cannons_simple_tint"
       ]
     },
     "unit_signs": {
       "size": [
-        96,
+        240,
         24
       ],
       "margin": [
@@ -3479,8 +3509,8 @@
       ],
       "subdir": "kit",
       "sha": {
-        "1x": "925f0acd8d311de819ab7eadc6339f83fad5d0da3f763f9588c9a71eefa86ec2",
-        "2x": "7335f4da8bbe2f4dad7dcd376a396d0a3a73b9bfd32ee388bf3af60cb5cc3b34"
+        "1x": "d829fbbed5f30e4adf392f408c5b1786c5b97f9f6938937ab6e3f20e313d34d1",
+        "2x": "d3ce89115a278e44a035e72f652cea106a6795754ceef1a1f060e7c6ff60f301"
       },
       "check": "exact",
       "cell": [
@@ -3491,7 +3521,13 @@
         "sign_infantry",
         "sign_missile",
         "sign_cavalry",
-        "sign_artillery"
+        "sign_artillery",
+        "sign_arquebusiers",
+        "sign_musketeers",
+        "sign_lancers",
+        "sign_hussars",
+        "sign_culverins",
+        "sign_demi_cannons"
       ]
     },
     "badge_battle": {

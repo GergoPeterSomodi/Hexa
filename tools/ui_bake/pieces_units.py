@@ -3,17 +3,20 @@ approved 2026-11-28): the old game's chunky figures, in the country's colour, wi
 
 | Piece | Size (1x) | What |
 |---|---|---|
-| `unit_figures` | 256 x 128 | the fixed colours of each kind: row 0 full detail (cards, close zoom), row 1 simplified (normal map zoom) |
-| `unit_figures_tint` | 256 x 128 | the same cells: where the country's colour goes, white (drawn first, modulated by the colour) |
-| `unit_signs` | 96 x 24 | the far-zoom sign of each kind, white (modulated by the country colour darkened by half) |
-| `figures` | 128 x 32 | today's 32 px figure cells, now D's small card form (one man; the horse and the gun cropped) in one fixed colour |
+| `unit_figures` | 640 x 128 | the fixed colours of each kind: row 0 full detail (cards, close zoom), row 1 simplified (normal map zoom) |
+| `unit_figures_tint` | 640 x 128 | the same cells: where the country's colour goes, white (drawn first, modulated by the colour) |
+| `unit_signs` | 240 x 24 | the far-zoom sign of each kind, white (modulated by the country colour darkened by half) |
+| `figures` | 320 x 32 | today's 32 px figure cells, now D's small card form (one man; the horse and the gun cropped) in one fixed colour |
+
+The four looks of today come first in every atlas (pikemen, crossbowmen, knights, bombards), then the six of the unit ages
+(arquebusiers, musketeers, lancers, hussars, culverins, demi-cannons), so no old cell moves. The drawings of the ages live
+in `pieces_units_ages.py` (foot soldiers, guns, signs) and `pieces_units_horse.py` (the shared horse and its riders).
 
 A cell of `unit_figures` is the mockup's 64 px box at 0.9, centred (`BOX_K`, `BOX_X`, `BOX_Y`), so the pike butts, the
 raised sword and the shot stay inside it: the feet stand on y `FEET_Y` (55.4) at the cell's x centre, and a cell drawn
 at 64 / 0.9 = 71 px shows the box at the mockup's 64. The game draws
 the tint cell modulated by the country's colour and the figure cell over it (`figure_paint.split_tint`), the same
-two-sprite way as today's plate. Each kind is one entry of `KINDS` (its name, its drawing and its sign), so the nine old
-types of the next feature are new entries: `d_man` already takes the hat, armour and weapon as options.
+two-sprite way as today's plate. Each kind is one entry of `KINDS` (its name, its drawing, its sign and its card form).
 """
 from __future__ import annotations
 
@@ -23,7 +26,9 @@ import numpy as np
 
 from .checks import BakeCheckError
 from .figure_paint import COUNTRY, FigurePainter, compose_tinted, hex_rgb, mix_hex, split_tint, tt
-from .pieces_units_horse import fig_knights
+from .pieces_units_ages import (ARQ, d_banner, fig_arquebusiers, fig_culverins, fig_demi_cannons, fig_musketeers, man, musketeer,
+                                sign_arq, sign_culv, sign_demi, sign_musk)
+from .pieces_units_horse import fig_hussars, fig_knights, fig_lancers, sign_horse, sign_lance, sign_sabre
 from .tokens import TokenTable
 from .unit_palette import BLACK, DC, WHITE
 
@@ -119,16 +124,6 @@ def d_man(p: FigurePainter, o: dict, d: int) -> None:
         arm(7.0, -26.0, 7.4, -21.6)
 
 
-def d_banner(p: FigurePainter, x: float, top: float, d: int) -> None:
-    """A swallow-tailed banner in the country's colour on a pole from the ground at y 57 (the mockup's dBanner)."""
-    p.dl(x, 57.0, x, top, 1.5, DC["dwood"])
-    p.fill(p.circle(x, top - 1.0, 1.6), DC["gold"])
-    p.fill(p.poly([(x + 0.8, top + 0.6), (x + 13.0, top + 0.6), (x + 10.0, top + 5.0), (x + 13.0, top + 9.4), (x + 0.8, top + 9.4)]), tt(COUNTRY))
-    if d > 1:
-        p.ln(x + 1.4, top + 1.8, x + 11.0, top + 1.8, 0.8, DC["gold"], 0.9)
-        p.fill(p.circle(x + 5.6, top + 5.0, 1.6), DC["vellum"], ink=False)
-
-
 # ---------------------------------------------------------------- the four kinds of today (64 px box, ground at y 58)
 
 PIKEMAN = {"hat": "kettle", "armour": True, "arms": "pike"}
@@ -202,12 +197,6 @@ def sign_bow(p: FigurePainter) -> None:
     p.fill(p.rect(8.6, 19.6, 15.4, 22.2, 1.0), WHITE, ink=False)
 
 
-def sign_horse(p: FigurePainter) -> None:
-    p.fill(p.path("M5.2 22.6 L6.2 17.2 C6.4 13.2 8.2 10 10.8 7.6 L11.2 2.6 L13.8 5.4 L15.8 3.2 L16.6 6.4 C19.2 8.2 21 10.8 "
-                  "21.8 13.6 C22.2 15.2 20.8 16.6 19.2 15.8 L15.8 14 C14.6 14.8 14.4 16.2 15.4 17.8 L18.4 22.6 Z"), WHITE, ink=False)
-    p.cut(p.circle(15.6, 9.0, 1.2))
-
-
 def sign_gun(p: FigurePainter) -> None:
     p.fill(p.seg(6.0, 15.4, 19.6, 7.4, 6.4), WHITE, ink=False)
     p.fill(p.circle(20.2, 7.0, 3.8), WHITE, ink=False)
@@ -229,14 +218,32 @@ def small_man(o: dict, vb: tuple[float, float, float, float]) -> Callable[[Figur
     return draw
 
 
-def small_whole(fig: Callable[[FigurePainter, int], None], vb: tuple[float, float, float, float]) -> Callable[[FigurePainter], None]:
+def small_whole(fig: Callable[[FigurePainter, int], None], vb: tuple[float, float, float, float],
+                ow: float = OW_SIMPLE) -> Callable[[FigurePainter], None]:
     def draw(p: FigurePainter) -> None:
-        p.ow = OW_SIMPLE
+        p.ow = ow
         x0, y0, w, h = vb
         k = SMALL_CELL / max(w, h)
         with p.push(0.5 * (SMALL_CELL - w * k) - x0 * k, 0.5 * (SMALL_CELL - h * k) - y0 * k, k):
             fig(p, 1)
     return draw
+
+
+def one_arquebusier(p: FigurePainter, d: int) -> None:
+    man(p, {**ARQ, "moustache": True}, d)
+
+
+def one_musketeer(p: FigurePainter, d: int) -> None:
+    musketeer(p, d)
+
+
+# The card forms of the ages: the view box is the whole drawing plus 1.5 units (one man for the foot soldiers).
+VB_ARQ = (-17.5, -49.5, 36.5, 53.0)
+VB_MUSK = (-14.5, -56.5, 32.0, 61.5)
+VB_LANCER = (0.5, -0.5, 65.5, 61.5)
+VB_HUSSAR = (0.5, -3.5, 60.5, 64.0)
+VB_CULVERIN = (1.5, 8.5, 64.0, 53.0)
+VB_DEMI = (-0.5, 2.5, 66.5, 60.5)
 
 
 # One entry per kind, in UnitDef.FIGURE_NAMES order: the figure, its far sign, its small card form (the mockup's DSINGLE
@@ -246,6 +253,12 @@ KINDS: tuple[tuple[str, Callable[[FigurePainter, int], None], Callable[[FigurePa
     ("fig_missile", fig_crossbowmen, sign_bow, small_man(CROSSBOWMAN, (-12.0, -44.0, 32.0, 47.5))),
     ("fig_cavalry", fig_knights, sign_horse, small_whole(fig_knights, (0.25, 0.0, 60.75, 60.5))),
     ("fig_artillery", fig_bombards, sign_gun, small_whole(fig_bombards, (2.0, 8.5, 64.5, 53.0))),
+    ("fig_arquebusiers", fig_arquebusiers, sign_arq, small_whole(one_arquebusier, VB_ARQ, OW_SMALL_MAN)),
+    ("fig_musketeers", fig_musketeers, sign_musk, small_whole(one_musketeer, VB_MUSK, OW_SMALL_MAN)),
+    ("fig_lancers", fig_lancers, sign_lance, small_whole(fig_lancers, VB_LANCER)),
+    ("fig_hussars", fig_hussars, sign_sabre, small_whole(fig_hussars, VB_HUSSAR)),
+    ("fig_culverins", fig_culverins, sign_culv, small_whole(fig_culverins, VB_CULVERIN)),
+    ("fig_demi_cannons", fig_demi_cannons, sign_demi, small_whole(fig_demi_cannons, VB_DEMI)),
 )
 FIGURE_NAMES: tuple[str, ...] = tuple(k[0] for k in KINDS)
 UNIT_FIGURE_NAMES: tuple[str, ...] = tuple(f"{n}_{lv}" for lv in LEVELS for n in FIGURE_NAMES)

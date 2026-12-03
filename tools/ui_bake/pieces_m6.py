@@ -6,10 +6,10 @@ and the route stop; and the unit figures of option D (UR1, recruitment-queue.md 
 | `army_plate` | 56 x 48 | a flat-top hex plate, white with an ink edge (tinted the country's colour at run time) |
 | `army_plate_ring` | 64 x 56 | the gold selection ring with a soft glow |
 | `army_badge` | 36 x 18 | a brass-rimmed slot for the strength |
-| `figures` | 128 x 32 | four 32 px cells: `fig_infantry`, `fig_missile`, `fig_cavalry`, `fig_artillery` (D's small form) |
-| `unit_figures` | 256 x 128 | D's figures, `fig_*_full` (row 0) and `fig_*_simple` (row 1): the fixed colours, drawn on top |
-| `unit_figures_tint` | 256 x 128 | the same cells, `fig_*_full_tint` / `fig_*_simple_tint`: white, drawn first in the country colour |
-| `unit_signs` | 96 x 24 | the far-zoom signs `sign_infantry`... (white; drawn in the country colour darkened by half) |
+| `figures` | 320 x 32 | ten 32 px cells, the names of `UnitDef.FIGURE_NAMES` (D's small form) |
+| `unit_figures` | 640 x 128 | D's figures, `fig_*_full` (row 0) and `fig_*_simple` (row 1): the fixed colours, drawn on top |
+| `unit_figures_tint` | 640 x 128 | the same cells, `fig_*_full_tint` / `fig_*_simple_tint`: white, drawn first in the country colour |
+| `unit_signs` | 240 x 24 | the far-zoom signs `sign_infantry`... (white; drawn in the country colour darkened by half) |
 | `icons_army` | 192 x 48 | 8 columns x 2 rows of 24 px cells, in `ARMY_ICON_NAMES` order |
 | `path_stop` | 20 x 20 | a brass ring that holds a season's numeral on the route |
 
@@ -32,7 +32,7 @@ from .materials import gilt_stops, sample_ramp
 from .pieces_frames import PieceSpec
 from .pieces_m2 import sd_polygon
 from .pieces_units import (
-    FIGURE_NAMES, SIGNS_SIZE, UNIT_FIGURES_SIZE, check_unit_pieces, render_small_figures, render_unit_figures,
+    FIGURE_NAMES, SIGNS_SIZE, SMALL_SIZE, UNIT_FIGURES_SIZE, check_unit_pieces, render_small_figures, render_unit_figures,
     render_unit_figures_tint, render_unit_signs,
 )
 from .png import save_png
@@ -46,7 +46,7 @@ ARMY_ICON_NAMES: tuple[str, ...] = (
 FIG_CELL = 32
 ICON_CELL = 24
 ICON_COLUMNS = 8
-FIGURES_SIZE = (128, 32)
+FIGURES_SIZE = SMALL_SIZE  # one 32 px cell per figure kind, in a row
 ICONS_SIZE = (192, 48)
 PLATE_SIZE = (56, 48)
 RING_SIZE = (64, 56)
@@ -457,7 +457,7 @@ def check_m6_pieces(
             cx, cy = 32 * s, 28 * s
             if int(ring[cy, cx, 3]) != 0:
                 raise BakeCheckError(f"army_plate_ring@{s}x centre is not clear")
-        for name, cell, cols, count in (("figures", FIG_CELL, 4, len(FIGURE_NAMES)), ("icons_army", ICON_CELL, ICON_COLUMNS, len(ARMY_ICON_NAMES))):
+        for name, cell, cols, count in (("figures", FIG_CELL, len(FIGURE_NAMES), len(FIGURE_NAMES)), ("icons_army", ICON_CELL, ICON_COLUMNS, len(ARMY_ICON_NAMES))):
             if name not in names:
                 continue
             arr = rendered.get((name, s))

@@ -4,7 +4,7 @@ extends GutTest
 
 const SYMBOLS_ALL := "−·×%"
 const SYMBOLS_ARROWS := "→↑↓"
-const BAKED_FIGURE_KINDS := 4  # kinds of UnitDef.FIGURE_NAMES that have their pictures in the kit (the unit ages add six)
+const BAKED_FIGURE_KINDS := 10  # kinds of UnitDef.FIGURE_NAMES that have their pictures in the kit (all ten, the old four and the six of the unit ages)
 
 
 func _load_pieces() -> Dictionary:
@@ -339,7 +339,7 @@ func test_slice5_army_pieces_are_kit_icons() -> void:
 			assert_true(th.has_icon(StringName(key), &"Kit"), "%s has %s" % [pair[0], key])
 			assert_eq(th.get_icon(StringName(key), &"Kit").get_size(), size, "%s logical size in %s" % [key, pair[0]])
 		assert_eq(theme_2x.get_icon(StringName(key), &"Kit").get_image().get_size(), Vector2i(size * 2.0), "%s 2x pixels" % key)
-	var atlases: Dictionary = {"figures": [4, 32], "icons_army": [15, 24]}
+	var atlases: Dictionary = {"figures": [BAKED_FIGURE_KINDS, 32], "icons_army": [15, 24]}
 	for atlas: String in atlases:
 		var names: Array = (pieces[atlas] as Dictionary)["icons"]
 		assert_eq(names.size(), int((atlases[atlas] as Array)[0]), "%s has its cells" % atlas)
@@ -381,7 +381,7 @@ func test_unit_figures_of_option_d_are_kit_icons() -> void:
 			problems.append("%s is not %d px" % [iname, px])
 		if theme_2x.has_icon(iname, &"Kit") and theme_2x.get_icon(iname, &"Kit").get_image().get_size() != Vector2i(px * 2, px * 2):
 			problems.append("%s has no 2x pixels" % iname)
-	assert_eq(names.size(), 20, "4 kinds x (2 levels x 2 layers + 1 sign)")
+	assert_eq(names.size(), BAKED_FIGURE_KINDS * 5, "every kind x (2 levels x 2 layers + 1 sign)")
 	assert_eq(problems, PackedStringArray(), "every unit figure, tint cell and sign is a Kit icon")
 
 

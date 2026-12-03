@@ -1,7 +1,8 @@
 """The shared walking horse and the knight on it (docs/design/unit-ages-build-plan.md 2, step 3), style A of the unit
 ages portfolio (approved): a side-view horse facing right with its ground line at y 58 of the 64 px box, coat colours as
 parameters, drawn by `horse`; `bridle`, `reins` and `girth` are the tack. The knight has no weapon: the steel gauntlet
-holds the reins. The lancer and hussar riders (step 5) go on the same horse.
+holds the reins. The lancer (couched lance, pennon) and the hussar (shabraque, fur cap, sabre) of step 5 go on the same
+horse, with their far signs; `sign_horse` (the far sign of the knights) lives here too.
 """
 from __future__ import annotations
 
@@ -10,8 +11,11 @@ import math
 import numpy as np
 
 from .figure_paint import COUNTRY, FigurePainter, Tint, mix_hex, tt
+from .pieces_units_ages import LACE
 from .unit_palette import BLACK, DC, WHITE
 
+DUN, MANE_C, LEO, FUR = "#dcb679", "#2b211b", "#dba24c", "#5a3d2a"  # the hussar's horse, mane, pelisse and cap
+HAIR = DC["hair"]
 LIFT = 1.6  # the horse's body and head ride this high above its planted hooves (a walking step)
 
 BODY = ("M36.6 31.4 C38.2 25.6 41.6 18.6 47.2 15.2 L51.4 21.6 L49.6 26.4 C48.8 30.0 48.0 33.4 47.0 37.2 "
@@ -225,3 +229,143 @@ def _fig_knights_rest(p: FigurePainter, d: int) -> None:
     p.fill(p.circle(38.8, 29.4, 2.0), "#9aa3ae")
 
 
+def saddle_cloth(p: FigurePainter, d: int, x0: float = 22.8, x1: float = 38.2, y0: float = 32.4, y1: float = 41.6) -> None:
+    p.fill(p.poly([(x0 + 0.8, y0), (x1 - 0.8, y0), (x1, y1), (x0, y1)]), tt(COUNTRY))
+    if d > 1:
+        p.ln(x0 + 0.4, y1 - 1.0, x1 - 0.4, y1 - 1.0, 0.9, DC["gold"])
+
+
+def feather(p: FigurePainter, x: float, y: float, ang: float, ln: float, w: float, col: object) -> None:
+    ca, sa = math.cos(ang), math.sin(ang)
+    nx, ny = -sa, ca
+    pts = [(x, y), (x + ca * ln * 0.5 + nx * w, y + sa * ln * 0.5 + ny * w), (x + ca * ln, y + sa * ln),
+           (x + ca * ln * 0.5 - nx * w, y + sa * ln * 0.5 - ny * w)]
+    p.fill(p.poly(pts), col)
+
+
+# ---------------------------------------------------------------- the lancer
+def fig_lancers(p: FigurePainter, d: int) -> None:
+    horse(p, "#cfcbc2", "#77726a", d, points="#8f8a82", hoofc="#3a3632", dapple=True)
+    with p.push(0.0, -LIFT):
+        _fig_lancers_rest(p, d)
+
+
+def _fig_lancers_rest(p: FigurePainter, d: int) -> None:
+    c = COUNTRY
+    bridle(p, d)
+    girth(p, d)
+    saddle_cloth(p, d)
+    p.dl(31.0, 33.0, 33.6, 40.5, 4.4, DC["steel"])
+    p.dl(33.6, 40.5, 32.0, 46.0, 3.4, DC["boot"])
+    p.fill(p.ell(33.2, 46.6, 2.6, 1.4), DC["shoe"])
+    reins(p, d, 37.0, 30.6)
+    p.fill(p.poly([(26.5, 19.5), (35.5, 19.5), (36.5, 33.5), (25.5, 33.5)]), tt(c))
+    p.fill(p.poly([(27.2, 20.2), (35.0, 20.2), (35.6, 28.8), (31.2, 31.0), (26.8, 28.8)]), tt(DC["steel"]))
+    if d > 1:
+        p.ln(31.1, 20.8, 31.1, 30.0, 0.7, WHITE, 0.5)
+    p.fill(p.path("M24.6 12.8 Q22.0 4.0 15.0 3.6 Q19.0 6.6 20.6 11.0 Q22.0 12.6 24.6 12.8 Z"), tt(LACE, 0.0, 0.16))
+    p.fill(p.circle(32.4, 15.4, 3.8), tt(DC["skin"], 0.08, 0.12))
+    p.fill(p.path("M25 15.4 Q26.6 8.4 33.6 9.4 Q37.4 10.4 36.8 13.4 L33 12.8 Q29.6 13.2 27.4 16.4 Z"), tt(DC["steel"]))
+    p.fill(p.path("M27.6 10.6 Q30.6 5.4 35.2 9.6 Z"), tt(DC["steel"]))
+    if d > 1:
+        p.dot(34.4, 15.2, 0.55)
+        p.fill(p.rect(27.0, 13.6, 29.0, 19.0, 0.6), tt(DC["steel"]), ow=1.0)
+    # the lance couched under the arm, passing the near side of the horse's neck, a pennon in the country's colour
+    p.dl(12.0, 33.4, 62.4, 13.6, 2.2, DC["wood"])
+    if d > 1:
+        p.fill(p.poly([(36.0, 23.6), (40.6, 21.8), (40.8, 25.0), (37.4, 26.2)]), tt(DC["steel"]), ow=1.0)
+    p.fill(p.poly([(50.0, 18.0), (62.4, 13.6), (59.4, 20.4), (56.4, 18.2), (53.2, 22.6)]), tt(c))
+    p.fill(p.poly([(62.8, 13.4), (59.4, 13.8), (61.6, 10.8)]), DC["steel"])
+    p.dl(34.4, 22.0, 38.6, 24.4, 3.6, DC["steel"])
+    p.fill(p.circle(38.8, 24.0, 1.9), DC["leather"])
+
+
+# ---------------------------------------------------------------- the hussar
+def fig_hussars(p: FigurePainter, d: int) -> None:
+    horse(p, DUN, MANE_C, d, points="#33271f")
+    with p.push(0.0, -LIFT):
+        _fig_hussars_rest(p, d)
+
+
+def _fig_hussars_rest(p: FigurePainter, d: int) -> None:
+    c = COUNTRY
+    bridle(p, d)
+    girth(p, d)
+    # pointed shabraque in the livery colour
+    p.fill(p.poly([(23.0, 32.2), (38.0, 32.2), (38.6, 40.4), (27.0, 41.2), (18.6, 46.0), (21.6, 37.6)]), tt(c, 0.1, 0.3))
+    if d > 1:
+        p.line_path("M20.4 44.0 L27.2 40.0 L37.8 39.2", 0.9, DC["gold"])
+    # leopard-skin pelisse hanging behind the back from the far shoulder
+    p.fill(p.path("M28.4 19.2 Q21.0 20.4 19.4 28.6 Q18.8 33.8 21.2 37.8 L27.6 35.6 Z"), tt(LEO, 0.1, 0.18))
+    if d > 1:
+        for (sx, sy) in ((23.6, 23.4), (21.6, 27.2), (24.8, 28.0), (21.4, 31.6), (24.6, 32.6), (22.8, 35.4), (26.2, 24.6)):
+            p.dot(sx, sy, 0.85, "#3a2410")
+        p.line_path("M20.6 30.0 Q20.4 34.0 22.0 36.6 L26.8 35.0", 1.2, "#f6eeda")
+    p.dl(31.0, 33.0, 33.8, 40.0, 4.2, Tint(shade=0.3))
+    p.dl(33.8, 40.0, 32.4, 46.0, 3.4, DC["boot"])
+    p.fill(p.ell(33.6, 46.6, 2.6, 1.4), DC["shoe"])
+    reins(p, d, 38.0, 31.4)
+    # dolman with gold frogging and a gold sash
+    p.fill(p.poly([(26.5, 19.5), (35.5, 19.5), (36.5, 33.5), (25.5, 33.5)]), tt(c))
+    if d > 1:
+        for y in (23.2, 25.6, 28.0):
+            p.ln(29.6, y, 35.2, y, 0.9, DC["gold"], 1.0)
+            p.dot(29.6, y, 0.7, DC["gold"])
+    p.fill(p.rect(25.4, 30.4, 36.6, 33.0, 0.5), DC["gold"], ow=1.0 if d > 1 else None)
+    p.fill(p.poly([(25.2, 18.6), (35.6, 19.0), (35.8, 21.4), (25.0, 22.4)]), LEO)
+    if d > 1:
+        p.dot(27.4, 20.4, 0.7, "#3a2410")
+        p.dot(30.6, 20.6, 0.7, "#3a2410")
+        p.dot(33.6, 20.2, 0.7, "#3a2410")
+    p.fill(p.circle(32.4, 15.4, 3.8), tt(DC["skin"], 0.08, 0.12))
+    if d > 1:
+        p.dot(34.5, 14.9, 0.55)
+        p.fill(p.path("M33.4 16.8 Q35.6 16.0 37.2 18.6 Q35.2 17.8 33.4 18.0 Z"), HAIR, ink=False)
+    # kalpak: livery bag falling behind, fur cap, short plume
+    p.fill(p.path("M30.0 5.6 Q25.4 6.2 24.4 12.8 L27.6 12.4 Q28.0 8.8 31.4 7.4 Z"), c)
+    if d > 1:
+        p.fill(p.circle(25.8, 13.4, 1.1), DC["gold"], ow=0.9)
+    feather(p, 35.0, 6.4, -1.32, 5.6, 1.5, tt(LACE, 0.0, 0.16))
+    p.fill(p.path("M27.8 13.4 Q27.2 5.4 32.4 5.0 Q37.6 5.2 37.2 12.8 Q32.6 11.2 27.8 13.4 Z"), tt(FUR, 0.12, 0.3))
+    if d > 1:
+        for (fx, fy) in ((29.6, 8.6), (32.0, 7.0), (34.6, 8.2), (31.0, 10.2), (35.0, 10.6)):
+            p.ln(fx, fy, fx + 0.7, fy + 1.2, 0.7, "#8a6a4a", 0.9)
+    # sword arm: the upper arm down, the forearm forward, the fist at the hip; the sabre blade up and forward
+    p.dl(34.0, 22.4, 35.2, 27.8, 3.6, tt(c))
+    p.fill(p.path("M41.2 28.1 Q46.6 22.0 47.2 11.6 Q43.4 20.8 39.3 26.2 Z"), tt(DC["steel"], 0.2, 0.1))
+    p.dl(38.6, 25.9, 41.9, 28.6, 1.6, DC["gold"])
+    p.dl(38.4, 30.0, 39.2, 28.8, 1.5, DC["gold"])
+    p.dl(35.2, 27.8, 38.8, 28.4, 3.4, tt(c))
+    if d > 1:
+        p.ln(37.0, 26.9, 36.8, 29.8, 0.8, DC["gold"], 1.0)
+        p.line_path("M41.2 25.6 Q44.6 20.6 46.2 15.0", 0.5, WHITE, 0.8)
+    p.fill(p.circle(39.4, 28.4, 1.9), DC["skin"])
+
+
+# ---------------------------------------------------------------- the far-zoom signs (24 px box, white)
+def sign_horse(p: FigurePainter) -> None:
+    p.fill(p.path("M5.2 22.6 L6.2 17.2 C6.4 13.2 8.2 10 10.8 7.6 L11.2 2.6 L13.8 5.4 L15.8 3.2 L16.6 6.4 C19.2 8.2 21 10.8 "
+                  "21.8 13.6 C22.2 15.2 20.8 16.6 19.2 15.8 L15.8 14 C14.6 14.8 14.4 16.2 15.4 17.8 L18.4 22.6 Z"), WHITE, ink=False)
+    p.cut(p.circle(15.6, 9.0, 1.2))
+
+
+def sign_lance(p: FigurePainter) -> None:
+    # the horse head with a lance and pennon across it
+    with p.push(-3.6, 4.0, 0.84):
+        sign_horse(p)
+    p.cut(p.seg(20.4, 23.0, 20.4, 3.0, 4.6))
+    p.fill(p.seg(20.4, 23.0, 20.4, 4.0, 2.0), WHITE, ink=False)
+    p.fill(p.poly([(20.4, 0.4), (22.4, 4.6), (18.4, 4.6)]), WHITE, ink=False)
+    p.fill(p.poly([(19.4, 5.0), (8.0, 5.6), (11.4, 8.0), (7.4, 10.4), (19.4, 10.0)]), WHITE, ink=False)  # the swallow-tailed pennon
+
+
+def sign_sabre(p: FigurePainter) -> None:
+    # the horse head with a sabre raised across its chest: the blade up and forward, the hilt low
+    with p.push(-4.2, -2.2, 0.84):
+        sign_horse(p)
+    blade = p.polyline("M9.4 19.6 Q17.0 17.4 21.8 4.8", 2.4)
+    guard = p.seg(6.4, 17.6, 12.4, 21.6, 2.2)
+    p.cut(np.minimum(np.minimum(blade, guard), p.seg(9.4, 19.6, 5.4, 22.6, 2.8)) - 1.5 * p._tf[2])
+    p.fill(blade, WHITE, ink=False)
+    p.fill(guard, WHITE, ink=False)
+    p.fill(p.seg(9.4, 19.6, 5.2, 22.8, 2.8), WHITE, ink=False)  # the grip
