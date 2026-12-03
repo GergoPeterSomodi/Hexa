@@ -77,7 +77,7 @@ static func _rows(game: Game, viewer: StringName) -> Array[Dictionary]:
 		var supply := panel.get("supply", {}) as Dictionary
 		var order := panel.get("order", {}) as Dictionary
 		var state := int(supply.get("state", Supply.FED))
-		rows.append({"id": a.id, "name": a.name, "place": Words.place(game, a.hex), "hex": a.hex, "men": a.men(),
+		rows.append({"id": a.id, "name": a.name, "place": Words.place(game, a.hex, game.player), "hex": a.hex, "men": a.men(),
 			"units": a.units.size(), "upkeep": Military.upkeep_of(game, a), "supply_text": str(supply.get("text", "")),
 			"order_text": str(order.get("text", "")), "tone": _tone(state)})
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -95,7 +95,7 @@ static func _seen(game: Game, viewer: StringName) -> Array[Dictionary]:
 		if a == null or a.tag == viewer or not ArmyView.visible(game, viewer, a):
 			continue
 		out.append({"tag": a.tag, "country": LogLines.short_name(game, a.tag), "hex": a.hex,
-			"place": Words.place(game, a.hex), "men_text": Words.men(a.men())})
+			"place": Words.place(game, a.hex, game.player), "men_text": Words.men(a.men())})
 	return out
 
 

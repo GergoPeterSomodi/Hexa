@@ -434,7 +434,7 @@ static func _item(game: Game, action: String, args: Dictionary, hex: Vector2i, s
 		return WorksView.line(game, work)  # "vineyard, first to second stage, near Savona (7, 12)"
 	if work != null:
 		piece = "barracks" if work.action == Works.BARRACKS else WorksView.piece_name(work.family)
-	var where := Words.place(game, hex)
+	var where := Words.place(game, hex, game.player)
 	return "%s %s" % [piece, where if where.begins_with("near ") else "at " + where]
 
 
@@ -569,12 +569,12 @@ static func _spending_text(game: Game, why: StringName, line: Dictionary, starte
 	var at := line["hex"] as Vector2i
 	var count := int(line["count"])
 	if why == &"raise":
-		return "Queued: %s at %s" % [Words.plural(count, "company", "companies"), Words.place(game, at)]
+		return "Queued: %s at %s" % [Words.plural(count, "company", "companies"), Words.place(game, at, game.player)]
 	if why == &"refund" and int(withdrawn.get(at, 0)) == count:
-		return "Withdrawn: %s at %s" % [Words.plural(count, "company", "companies"), Words.place(game, at)]
+		return "Withdrawn: %s at %s" % [Words.plural(count, "company", "companies"), Words.place(game, at, game.player)]
 	var works := started if why == &"work" else cancelled
 	if count > 1:  # several payments merged on one hex: the label would name only the last work
-		return "%s: %s (%d)" % ["Works begun" if why == &"work" else "Refunds", Words.place(game, at), count]
+		return "%s: %s (%d)" % ["Works begun" if why == &"work" else "Refunds", Words.place(game, at, game.player), count]
 	var work: Work = works.get(at, null)
 	if why == &"work" and work != null:
 		return WorksView.headline(game, work, "begun", "Work begun")
@@ -592,14 +592,14 @@ static func _money_line(text: String, amount: int, hex: Vector2i) -> Dictionary:
 ## when it has none.
 static func _work_label(game: Game, hex: Vector2i, works: Dictionary) -> String:
 	var work: Work = works.get(hex, null)
-	return WorksView.line(game, work) if work != null else Words.place(game, hex)
+	return WorksView.line(game, work) if work != null else Words.place(game, hex, game.player)
 
 
 ## The names of the places at `hexes` ("Genoa"; the nearest name, or the coordinates, when a hex has no name of its own).
 static func _names_at(game: Game, hexes: Array[Vector2i]) -> Array[String]:
 	var out: Array[String] = []
 	for hex: Vector2i in hexes:
-		var place := Words.place(game, hex)
+		var place := Words.place(game, hex, game.player)
 		var at := place.rfind(" (")
 		out.append(place.left(at) if at > 0 else place)
 	return out
