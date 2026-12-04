@@ -61,7 +61,26 @@ static func validate(war: WarDef, input: Dictionary, unit_count: int = -1) -> Ar
 	_check_own_retreat(errors, input)
 	_check_fighters(errors, war, input["fighters"], assault, unit_count)
 	_check_garrison(errors, war, input["garrison"], assault)
+	_check_plans(errors, input)
 	return errors
+
+
+## The plan keys are optional (step 3): `plans` is a flag (the fight has plans), `commanded` {att, def} flags (the sides a
+## commander picks for). Absent, the fight is the fight of Hold the line.
+static func _check_plans(errors: Array[String], input: Dictionary) -> void:
+	if input.has("plans"):
+		_check_flag(errors, input["plans"], "plans")
+	if not input.has("commanded"):
+		return
+	var value: Variant = input["commanded"]
+	if not (value is Dictionary):
+		errors.append("input: commanded must be a dictionary")
+		return
+	for side: String in ["att", "def"]:
+		if not (value as Dictionary).has(side):
+			errors.append("input: commanded needs '%s'" % side)
+			continue
+		_check_flag(errors, (value as Dictionary)[side], "commanded %s" % side)
 
 
 static func _check_tags(errors: Array[String], attacker: Variant, defender: Variant) -> void:
@@ -265,6 +284,9 @@ static func state(war: WarDef, input: Dictionary, rng: Rng) -> CombatState:
 			"fire": 0, "rank": 0, "morale": int(g.get("morale", 1000)), "hungry": false,
 		})
 	st.open_front(BattleRecord.width_in(input))
+	st.plans_on = bool(input.get("plans", false))
+	var commanded: Dictionary = input.get("commanded", {})
+	st.commanded = [bool(commanded.get("att", false)), bool(commanded.get("def", false))]
 	return st
 
 

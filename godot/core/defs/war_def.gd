@@ -118,6 +118,14 @@ const WIDTH_KINDS: Array[StringName] = [&"open", &"rough", &"narrow", &"assault"
 @export var odds_ground: Dictionary[StringName, int] = {}
 @export var garrison_odds_permille := 3100
 @export var garrison_odds_alone: PackedInt32Array = PackedInt32Array()
+# The battle plans (step 3 of the battle upgrade, docs/design/battle-upgrade-plan.md 3.3): the help of each plan, the bonus of
+# the winner of a beats pair, and the commander's weights (on top of the base weight of 1,000 of a usable plan).
+@export var plan_stand_taken_permille := 800
+@export var plan_charge_permille := 1250
+@export var plan_bombard_permille := 1400
+@export var plan_beats_permille := 1250
+@export var commander_taste_permille := 200
+@export var commander_counter_permille := 200
 
 
 ## Whether a front may have this many lanes: an odd number from MIN_WIDTH to MAX_WIDTH.
@@ -357,6 +365,12 @@ func _check_ranges(errors: Array[String]) -> void:
 		["truce_seasons", truce_seasons, 0, 100],
 		["war_timer_seasons", war_timer_seasons, 1, 1000],
 		["war_timer_warning", war_timer_warning, 0, 1000],
+		["plan_stand_taken_permille", plan_stand_taken_permille, 1, MAX_PERMILLE],
+		["plan_charge_permille", plan_charge_permille, MAX_PERMILLE, 2000],
+		["plan_bombard_permille", plan_bombard_permille, MAX_PERMILLE, 2000],
+		["plan_beats_permille", plan_beats_permille, MAX_PERMILLE, 2000],
+		["commander_taste_permille", commander_taste_permille, 0, MAX_PERMILLE],
+		["commander_counter_permille", commander_counter_permille, 0, MAX_PERMILLE],
 	]
 	for row: Array in rows:
 		_range(errors, String(row[0]), int(row[1]), int(row[2]), int(row[3]))

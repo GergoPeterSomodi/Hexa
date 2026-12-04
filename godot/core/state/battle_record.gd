@@ -23,6 +23,8 @@ const LANE_GARRISON := -1
 ## The one part of an order and the stances it may name in this version (CombatOrders checks and gives them).
 const ORDER_STANCE := "stance"
 const ORDER_STANCES: Array[String] = ["withdraw"]
+## The plan part of an order (step 3): one of BattlePlanDef.ALL, kept for the sides of a fight with plans (CombatPlans).
+const ORDER_PLAN := "plan"
 const ORDER_KEYS: Array[String] = ["day", "side", "orders"]
 ## The largest whole number a JSON float holds exactly (2^53).
 const EXACT_MAX := 9007199254740992.0
@@ -364,23 +366,34 @@ static func _orders_from(value: Variant, days: int) -> Variant:
 		var side: Variant = Unit.int32(entry["side"])
 		if day == null or int(day) < 1 or int(day) > days or side == null or int(side) < 0 or int(side) > 1:
 			return _refuse("an order's day must be a day of the battle and its side 0 or 1")
-		if not _one_stance(entry["orders"]):
-			return _refuse("an order must hold one stance of this version")
+		var order: Variant = _order_of(entry["orders"])
+		if order == null:
+			return _refuse("an order must hold a stance or a plan of this version")
 		var at := int(day) * 2 + int(side)
 		if at <= last:
 			return _refuse("orders must be in day order, one a side a day")
 		last = at
-		var stance := str((entry["orders"] as Dictionary)[ORDER_STANCE])
-		out.append({"day": int(day), "side": int(side), "orders": {ORDER_STANCE: stance}})
+		out.append({"day": int(day), "side": int(side), "orders": order})
 	return out
 
 
-## {stance: a text of ORDER_STANCES} and nothing else.
-static func _one_stance(value: Variant) -> bool:
-	if not (value is Dictionary) or (value as Dictionary).size() != 1:
-		return false
-	var stance: Variant = (value as Dictionary).get(ORDER_STANCE, null)
-	return (stance is String or stance is StringName) and ORDER_STANCES.has(str(stance))
+## {stance: a text of ORDER_STANCES} and/or {plan: a text of BattlePlanDef.ALL}, at least one and nothing else; the order in
+## the form the record keeps (plain text). Null otherwise.
+static func _order_of(value: Variant) -> Variant:
+	if not (value is Dictionary) or (value as Dictionary).is_empty():
+		return null
+	var out := {}
+	for key: Variant in value as Dictionary:
+		var item: Variant = (value as Dictionary)[key]
+		if not (item is String or item is StringName):
+			return null
+		if key == ORDER_STANCE and ORDER_STANCES.has(str(item)):
+			out[ORDER_STANCE] = str(item)
+		elif key == ORDER_PLAN and BattlePlanDef.is_plan(str(item)):
+			out[ORDER_PLAN] = str(item)
+		else:
+			return null
+	return out
 
 
 ## The two sides' lanes, `width` keys each: unit ids (0 and up), LANE_GARRISON or LANE_EMPTY.

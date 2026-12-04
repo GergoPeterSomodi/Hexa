@@ -56,6 +56,14 @@ var lost_today: Dictionary = {}
 var day := 0
 ## The orders given that were not the default, in play order, in the record's form: {day, side, orders (normal form)}.
 var orders_played: Array[Dictionary] = []
+## Battle plans (step 3, CombatPlans), on only when the input says `plans`. The plan each side fights the round with (Hold the
+## line until one is chosen), the plan each side has asked for the next round ("" for none), the side whose plan beats the other's
+## (-1 for none) and the sides a commander picks for (the input's `commanded`).
+var plans_on := false
+var plan: PackedStringArray = PackedStringArray([BattlePlanDef.HOLD, BattlePlanDef.HOLD])
+var plan_asked: PackedStringArray = PackedStringArray(["", ""])
+var plan_winner := -1
+var commanded: Array = [false, false]
 var rolls: PackedInt32Array = PackedInt32Array([0, 0])
 var killed_day: PackedInt32Array = PackedInt32Array([0, 0])
 var wounded_day: PackedInt32Array = PackedInt32Array([0, 0])
