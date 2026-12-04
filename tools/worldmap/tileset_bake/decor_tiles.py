@@ -15,6 +15,11 @@ import random
 
 import pygame
 
+try:
+    import numpy as np
+except ImportError:                                  # the bake's requirements have numpy; the names need nothing
+    np = None
+
 import art
 import lattice as LT
 from tile_atlas import blank
@@ -22,6 +27,11 @@ from tile_atlas import blank
 SHADOW = (30, 50, 30)
 SHADOW_ALPHA = 46
 
+# The standing pictures (trees, relief) are drawn at SS x the map px and box-filtered to TEX texels a map px: the master
+# is 2x (map-art-standard.md section 1), so the game shows it at 0.5 (tileset_builder: the standing layers). Positions
+# (anchors, y-sort) below are map px; the atlases scale them by TEX.
+SS = 4
+TEX = 2
 T_W, T_H = 76, 84
 # Where the middle of the cell lies in a wedge tile, per direction (0 E, 1 NE, 2 NW, 3 W, 4 SW, 5 SE).
 T_ANCHOR = [(10, 50), (10, 76), (66, 76), (66, 50), (66, 24), (10, 24)]
@@ -70,16 +80,41 @@ def _hp(m):
     return 8.0 + 40.0 * t ** 0.85
 
 
-def _lay_shadows(surf, ellipses):
+def _lay_shadows(surf, ellipses, k=1.0):
+    """The contact shadows (map px ellipses, drawn k times larger on a k-times picture), flat, at SHADOW_ALPHA."""
     if not ellipses:
         return
     lay = blank(surf.get_size())
     for x, y, w, h in ellipses:
-        r = pygame.Rect(0, 0, max(2, int(w)), max(2, int(h)))
-        r.center = (int(x), int(y))
+        r = pygame.Rect(0, 0, max(2, int(w * k)), max(2, int(h * k)))
+        r.center = (int(x * k), int(y * k))
         pygame.draw.ellipse(lay, SHADOW + (255,), r)
     lay.set_alpha(SHADOW_ALPHA)
     surf.blit(lay, (0, 0))
+
+
+def box_down(big, f):
+    """`big` (straight alpha, sides a multiple of f) box-filtered down by f. Premultiplied, so the clear pixels do not
+    darken the edges: each colour is the alpha-weighted mean of its f x f block, and the alpha is the mean."""
+    w, h = big.get_width() // f, big.get_height() // f
+    rgb = pygame.surfarray.array3d(big).astype(np.float32)
+    a = pygame.surfarray.array_alpha(big).astype(np.float32) / 255.0
+    pre = (rgb * a[..., None]).reshape(w, f, h, f, 3).sum(axis=(1, 3))
+    asum = a.reshape(w, f, h, f).sum(axis=(1, 3))
+    col = pre / np.maximum(asum, 1e-6)[..., None]
+    out = pygame.Surface((w, h), pygame.SRCALPHA)
+    view = pygame.surfarray.pixels3d(out)
+    view[:] = np.clip(col + 0.5, 0, 255).astype(np.uint8)
+    del view
+    alpha = pygame.surfarray.pixels_alpha(out)
+    alpha[:] = np.clip(asum / float(f * f) * 255.0 + 0.5, 0, 255).astype(np.uint8)
+    del alpha
+    return out
+
+
+def master(big):
+    """The supersampled picture as the 2x master (TEX texels a map px)."""
+    return box_down(big, SS // TEX)
 
 
 def tree_tile(painter, d, kind, opt, variant):
@@ -124,20 +159,21 @@ def tree_tile(painter, d, kind, opt, variant):
             trees.append((py, px, scale, conifer, pick))
         y += sy
         j += 1
-    surf = blank((T_W, T_H))
-    _lay_shadows(surf, [(px + ax + 3.2 * sc, py + ay + 0.5, 7 * sc, 2.4 * sc) for py, px, sc, _, _ in trees])
+    surf = blank((T_W * SS, T_H * SS))
+    _lay_shadows(surf, [(px + ax + 3.2 * sc, py + ay + 0.5, 7 * sc, 2.4 * sc) for py, px, sc, _, _ in trees], SS)
     f = painter.on(surf)
-    for py, px, sc, conifer, _ in sorted(trees):
-        if conifer:
-            f.draw_conifer(round(px + ax), round(py + ay), sc, 1.0)
-        else:
-            f.draw_tree(round(px + ax), round(py + ay), sc, 1.0)
-    return surf
+    with art.supersampled(SS):
+        for py, px, sc, conifer, _ in sorted(trees):
+            if conifer:
+                f.draw_conifer(round(px + ax), round(py + ay), sc, 1.0)
+            else:
+                f.draw_tree(round(px + ax), round(py + ay), sc, 1.0)
+    return master(surf)
 
 
 def relief_tile(painter, kind, form, variant):
     rnd = random.Random("%s/%s/%d" % (kind, form, variant))
-    surf = blank((R_W, R_H))
+    surf = blank((R_W * SS, R_H * SS))
     ax, ay = R_ANCHOR
     f = painter.on(surf)
     if kind.startswith("hills"):
@@ -155,10 +191,11 @@ def relief_tile(painter, kind, form, variant):
                 continue
             h = (6.5 if kind == "hills_low" else 11.5) * rnd.uniform(0.85, 1.15)
             hills.append((x, y, h, rnd.random()))
-        _lay_shadows(surf, [(x + ax + h * 0.9, y + ay + 1, h * 2.6, h * 0.5) for x, y, h, _ in hills])
-        for x, y, h, seed in sorted(hills, key=lambda q: q[1]):
-            f.draw_hill(round(x + ax), round(y + ay), h, seed)
-        return surf
+        _lay_shadows(surf, [(x + ax + h * 0.9, y + ay + 1, h * 2.6, h * 0.5) for x, y, h, _ in hills], SS)
+        with art.supersampled(SS):
+            for x, y, h, seed in sorted(hills, key=lambda q: q[1]):
+                f.draw_hill(round(x + ax), round(y + ay), h, seed)
+        return master(surf)
     m = RIDGE_M[kind]
     foot = -14.0 if form == "back" else 14.0 + 6.0 * variant
     size = 0.72 if form == "back" else (1.0 if kind == "ridge_green" else 1.22)
@@ -170,7 +207,7 @@ def relief_tile(painter, kind, form, variant):
     groups.append((xs, foot, size))
     for xs, foot, size in groups:
         _ridge(surf, f, rnd, xs, foot, size, m, form, ax, ay)
-    return surf
+    return master(surf)
 
 
 def _ridge(surf, f, rnd, xs, foot, size, m, form, ax, ay):
@@ -184,26 +221,32 @@ def _ridge(surf, f, rnd, xs, foot, size, m, form, ax, ay):
         g.append(dict(x=x + ax + rnd.uniform(-3, 3), y=foot + ay + rnd.uniform(-3, 3), h=h, apex=apex, m=mm, seed=rnd.random(),
                       pass_=None, kind="crest"))
     _lay_shadows(surf, [(p["x"] + p["h"] * 1.15 * 0.35, p["y"] + p["h"] * 0.05, p["h"] * 1.15 * 1.3, max(3, p["h"] * 0.28))
-                        for p in g if p["apex"]])
-    f.draw_range(g)
+                        for p in g if p["apex"]], SS)
+    with art.supersampled(SS):
+        f.draw_range(g)
 
 
 def relief_sort(form):
     return -14 if form == "back" else 20
 
 
+def scaled(p):
+    """A map px point on the master (its texels)."""
+    return (p[0] * TEX, p[1] * TEX)
+
+
 def bake(tree_atlas, relief_atlas, season="summer", climate="snow", log=print):
-    painter = art.Painter(season, climate)
+    painter = art.Painter(season, climate, std=True)
     for kind in TREE_KINDS:
         for opt in TREE_OPTS:
             for d in range(6):
                 for v in range(TREE_VARIANTS):
                     tree_atlas.add("trees/%s/%s/%d/%d" % (kind, opt, d, v), tree_tile(painter, d, kind, opt, v),
-                                   anchor=T_ANCHOR[d], y_sort=T_SORT[d])
+                                   anchor=scaled(T_ANCHOR[d]), y_sort=T_SORT[d] * TEX)
     log("trees: %d wedge tiles" % len(tree_atlas.tiles))
     for kind in RELIEF_KINDS:
         for form in RELIEF_FORMS:
             for v in range(RELIEF_VARIANTS):
                 relief_atlas.add("relief/%s/%s/%d" % (kind, form, v), relief_tile(painter, kind, form, v),
-                                 anchor=R_ANCHOR, y_sort=relief_sort(form))
+                                 anchor=scaled(R_ANCHOR), y_sort=relief_sort(form) * TEX)
     log("relief: %d tiles" % len(relief_atlas.tiles))

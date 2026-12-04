@@ -118,15 +118,58 @@ def tone_draw(tone):
             setattr(d, n, fn)
 
 
+INK = (52, 44, 46)              # the map standard's one ink (section 3 of map-art-standard.md)
+
+
+@contextlib.contextmanager
+def supersampled(f):
+    """While open, pygame.draw takes its points, centres, rects and radii in map px and draws them f times larger; a
+    width is in map px too (rounded to whole px of the big picture, at least 1). The caller box-filters the picture down."""
+    d = pygame.draw
+    old = {n: getattr(d, n) for n in ("polygon", "circle", "lines", "line", "ellipse")}
+
+    def w(width):
+        return max(1, int(round(width * f))) if width else 0
+
+    def pt(p):
+        return (p[0] * f, p[1] * f)
+
+    def polygon(surf, col, points, width=0, *a, **k):
+        return old["polygon"](surf, col, [pt(p) for p in points], w(width), *a, **k)
+
+    def circle(surf, col, center, radius, width=0, *a, **k):
+        return old["circle"](surf, col, pt(center), radius * f, w(width), *a, **k)
+
+    def line(surf, col, start, end, width=1, *a, **k):
+        return old["line"](surf, col, pt(start), pt(end), w(width), *a, **k)
+
+    def lines(surf, col, closed, points, width=1, *a, **k):
+        return old["lines"](surf, col, closed, [pt(p) for p in points], w(width), *a, **k)
+
+    def ellipse(surf, col, rect, width=0, *a, **k):
+        r = pygame.Rect(rect)
+        big = pygame.Rect(round(r.x * f), round(r.y * f), round(r.w * f), round(r.h * f))
+        return old["ellipse"](surf, col, big, w(width), *a, **k)
+    new = {"polygon": polygon, "circle": circle, "line": line, "lines": lines, "ellipse": ellipse}
+    for n, fn in new.items():
+        setattr(d, n, fn)
+    try:
+        yield
+    finally:
+        for n, fn in old.items():
+            setattr(d, n, fn)
+
+
 class Painter:
     """Draws the wild things on a surface: Painter(season, climate).on(surf).draw_tree(...).
     k: the frame's scale (1.0 at the close zoom, 60 px per hex radius); mid: the middle zoom (no strata, no foot trees);
     slopes: the slope rule is on (hills and green ranges take shade() of their lit colour);
     ground_tone(x, y, base, share): the colour of a hill at its foot (the style frame's slope shading); None: plain."""
 
-    def __init__(self, season="summer", climate="snow", k=1.0, mid=False, slopes=True, ground_tone=None):
+    def __init__(self, season="summer", climate="snow", k=1.0, mid=False, slopes=True, ground_tone=None, std=False):
         assert season in SEASONS and climate in CLIMATES, (season, climate)
         self.season, self.climate = season, climate
+        self.std = std                  # the map standard's look (tile bake): one ink, soft ramps; drawn under supersampled()
         self.winter = season == "winter"
         self.k, self.mid, self.slopes = k, mid, slopes
         self._ground_tone = ground_tone
@@ -145,7 +188,18 @@ class Painter:
         return base
 
     # ---- the drawing proper (the style frame's, as it was)
+    def _std_style(self, m, seed):
+        """The map standard's ramps (section 5): rock ground and the high ridge keep the cover's hue, one ink for every line."""
+        m = m + (seed - 0.5) * 220
+        if m < 1700:
+            return dict(lit=(132, 166, 86), sh=(92, 128, 70), ink=INK, green=True)
+        if m < 2250:
+            return dict(lit=(172, 162, 138), sh=(122, 114, 100), ink=INK, green=False, skirt=True)
+        return dict(lit=(182, 170, 150), sh=(122, 114, 106), ink=INK, green=False)
+
     def style(self, m, seed):
+        if self.std:
+            return self._std_style(m, seed)
         m = m + (seed - 0.5) * 220
         if m < 1700:
             return dict(lit=(132, 166, 86), sh=(92, 128, 70), ink=(48, 66, 42), green=True)
@@ -247,7 +301,7 @@ class Painter:
                     t = r.uniform(0.35, 0.7)
                     x0 = ax - w * t * 0.5
                     y0 = by - h * (1 - t)
-                    pygame.draw.line(s, shade(st["lit"], 0.84), (x0, y0), (x0 + w * 0.18, y0 + h * 0.12), 1)
+                    pygame.draw.line(s, shade(st["lit"], 0.84), (x0, y0), (x0 + w * 0.18, y0 + h * 0.12), 0.5 if self.std else 1)
         if st.get("skirt"):
             xs = [q[0] for q in top]
             def sil(xq):
@@ -264,15 +318,18 @@ class Painter:
                         best = (d, p["y"], p["h"])
                 return best[1], best[2]
             r = random.Random(g[0]["seed"] + 9)
+            # the standard: one phase for the band (a random one per sample made a spiky, stepped edge)
+            phase = r.random() * 6 if self.std else None
             x = xs[0]
             band = []
             while x <= xs[-1]:
                 sy = sil(x)
                 if sy is not None:
                     byq, hq = base_y(x)
-                    yt = byq - hq * (0.36 + 0.1 * math.sin(x * 0.21 + r.random() * 6))
+                    ph = phase if phase is not None else r.random() * 6
+                    yt = byq - hq * (0.36 + 0.1 * math.sin(x * 0.21 + ph))
                     band.append((x, max(yt, sy + 1.2 * k), byq + hq * 0.1 + 1.5 * k))
-                x += 2.0 * k
+                x += (1.0 if self.std else 2.0) * k
             for q in range(len(band) - 1):
                 (x0, t0, b0), (x1, t1, b1) = band[q], band[q + 1]
                 shadowed = any(ax + w * 0.14 < x0 < ax + w * 1.0 for _, ax, _, _, w, _ in info)
@@ -280,7 +337,7 @@ class Painter:
                 pygame.draw.polygon(s, col, [(x0, t0), (x1 + 0.6, t1), (x1 + 0.6, b1), (x0, b0)])
             pts = [(q[0], q[1]) for q in band]
             if len(pts) > 1:
-                pygame.draw.lines(s, (70, 104, 56), False, pts, 1)
+                pygame.draw.lines(s, (70, 104, 56), False, pts, 0.5 if self.std else 1)
         # a skirt of trees along the foot of green and middle mountains
         if (st.get("green") or st.get("skirt")) and not self.mid:
             for ia, ax, by, h, w, p in info:
@@ -294,7 +351,10 @@ class Painter:
                     pygame.draw.circle(s, (70, 122, 58) if lit else (56, 100, 50), (tx, ty), rr)
                     pygame.draw.circle(s, (98, 150, 72) if lit else (74, 118, 60), (tx - rr * 0.3, ty - rr * 0.3), rr * 0.5)
         main = g[0].get("kind") == "crest"
-        pygame.draw.lines(s, st["ink"] if main else shade(st["ink"], 1.25), False, top, max(1, int(round((2 if main else 1.3) * k))))
+        if self.std:
+            pygame.draw.lines(s, INK, False, top, 1.5 if main else 1.0)
+        else:
+            pygame.draw.lines(s, st["ink"] if main else shade(st["ink"], 1.25), False, top, max(1, int(round((2 if main else 1.3) * k))))
 
     def snow(self, top, ia, ax, by, h, ys, r):
         s = self.surf
@@ -336,7 +396,10 @@ class Painter:
         pygame.draw.polygon(s, lit, pts + [(x + w / 2, y + 1), (x - w / 2, y + 1)])
         shp = [(x + w * 0.04, y - h * 0.98)] + [p for p in pts if p[0] > x + w * 0.04] + [(x + w / 2, y + 1), (x + w * 0.16, y + 1), (x + w * 0.12, y - h * 0.4)]
         pygame.draw.polygon(s, shade(lit, 0.79) if self.slopes else (106, 146, 74), shp)
-        pygame.draw.lines(s, (66, 94, 52), False, pts, 1)
+        if self.std:
+            pygame.draw.lines(s, INK, False, [(x - w / 2, y + 1)] + pts + [(x + w / 2, y + 1)], 1.0)
+        else:
+            pygame.draw.lines(s, (66, 94, 52), False, pts, 1)
 
     # ---- seasons
     def draw_range(self, g):
@@ -362,6 +425,8 @@ class Painter:
             if self.climate != "mild":
                 pygame.draw.line(s, k.SNOW, (x - r * 0.7, y - th - r * 0.75), (x - r * 0.1, y - th - r * 1.3), 1)
             return
+        if self.std:
+            return self._std_tree(x, y, sc, f, i)
         if self.season != "summer":     # spring or autumn: the kit's leaf colours (autumn: its three-colour mix by index)
             k = kit()
             oc, dk, mid, lit = k.LEAF_AUTUMN[i % 3] if self.season == "autumn" else k.PAL[self.season]["leaf"]
@@ -381,10 +446,45 @@ class Painter:
         pygame.draw.circle(s, shade((96, 158, 72), f), (x - r * 0.28, cy - r * 0.28), r * 0.66)
         pygame.draw.circle(s, shade((130, 186, 92), f), (x - r * 0.45, cy - r * 0.45), r * 0.26)
 
+    def _std_tree(self, x, y, sc, f, i):
+        """A broadleaf for the map standard: a 0.5 px ink ring, a 1 px trunk, the same leaf colours as the branches below."""
+        s = self.surf
+        pygame.draw.line(s, (92, 70, 50), (x, y), (x, y - 3 * sc), 1.0)
+        r = 4.4 * sc
+        cy = y - 3 * sc - r * 0.75
+        if self.season == "summer":
+            dk, mid, lit = shade((70, 128, 60), f), shade((96, 158, 72), f), shade((130, 186, 92), f)
+        else:
+            k = kit()
+            _, dk, mid, lit = k.LEAF_AUTUMN[i % 3] if self.season == "autumn" else k.PAL[self.season]["leaf"]
+        pygame.draw.circle(s, INK, (x, cy), r + 0.5)
+        pygame.draw.circle(s, dk, (x, cy), r)
+        pygame.draw.circle(s, mid, (x - r * 0.28, cy - r * 0.28), r * 0.66)
+        pygame.draw.circle(s, lit, (x - r * 0.45, cy - r * 0.45), r * 0.26)
+
+    def _std_conifer(self, x, y, sc, f):
+        """A conifer for the map standard: a 0.5 px ink outline, a 1 px trunk, the branch's colours."""
+        s = self.surf
+        h, w = 12.5 * sc, 7.2 * sc
+        pts = [(x, y - h), (x + w / 2, y - 2 * sc), (x - w / 2, y - 2 * sc)]
+        pygame.draw.line(s, (92, 70, 50), (x, y), (x, y - 2.5 * sc), 1.0)
+        if self.season == "summer":
+            lit, dk, vein = shade((66, 120, 70), f), shade((46, 92, 58), f), shade((60, 108, 64), f)
+        else:
+            k = kit()
+            _, lit, dk = k.PAL[self.season]["conifer"]
+            vein = k.mix(lit, dk, 0.4)
+        pygame.draw.polygon(s, lit, pts)
+        pygame.draw.polygon(s, dk, [(x, y - h), (x + w / 2, y - 2 * sc), (x + w * 0.06, y - 2 * sc)])
+        pygame.draw.line(s, vein, (x - w * 0.3, y - h * 0.45), (x + w * 0.05, y - h * 0.38), 0.5)
+        pygame.draw.polygon(s, INK, pts, 0.5)
+
     def draw_conifer(self, x, y, sc, f=1.0, i=0):
         s = self.surf
         h, w = 12.5 * sc, 7.2 * sc
         pts = [(x, y - h), (x + w / 2, y - 2 * sc), (x - w / 2, y - 2 * sc)]
+        if self.std and not self.winter:
+            return self._std_conifer(x, y, sc, f)
         if self.winter:
             k = kit()
             oc, lit, dk = k.WINTER[self.climate]["conifer"]

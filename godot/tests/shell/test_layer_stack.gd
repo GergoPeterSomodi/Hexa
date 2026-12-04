@@ -26,7 +26,8 @@ func _first(prefix: String) -> String:
 ## The sort point and the rank of a tile in a season's TileSet (slot 0).
 func _data(tile_name: String) -> TileData:
 	var at := _tiles.names[tile_name]
-	var atlas := _tiles.tile_set.get_source(3 * at.x) as TileSetAtlasSource
+	var set_of := _tiles.standing_set if _standing(tile_name) else _tiles.tile_set
+	var atlas := set_of.get_source(3 * at.x) as TileSetAtlasSource
 	return atlas.get_tile_data(Vector2i(at.y, at.z), 0)
 
 
@@ -34,6 +35,16 @@ func test_map_layers_sample_mipmaps_and_the_ui_kit_is_not_touched() -> void:
 	for layer_name: String in ["ground", "coast", "relief", "marks", "shade"]:
 		assert_eq(_view.layer(layer_name).texture_filter, CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS, layer_name)
 	assert_eq(_view.texture_filter, CanvasItem.TEXTURE_FILTER_PARENT_NODE, "the view itself keeps the default")
+
+
+## Trees and relief: the standing pictures (their own TileSet, at half scale).
+func _standing(tile_name: String) -> bool:
+	return tile_name.begins_with("trees/") or tile_name.begins_with("relief/")
+
+
+## A tile's sort point in map px: a standing picture's is in texels of its 2x master, half of that on the map.
+func _sort_px(tile_name: String) -> float:
+	return _data(tile_name).y_sort_origin * (0.5 if _standing(tile_name) else 1.0)
 
 
 func test_layers_have_the_z_of_the_table() -> void:
@@ -76,10 +87,10 @@ func test_sort_points_back_to_front_inside_a_hex() -> void:
 	# (+12), a full ridge (+20), wedges 4 and 5 (+30), a harbour on the south side (+34): all within 38 px.
 	var wedge := {0: 0, 1: -30, 2: -30, 3: 0, 4: 30, 5: 30}
 	for d: int in 6:
-		assert_eq(_data("trees/broad/full/%d/0" % d).y_sort_origin, int(wedge[d]), "wedge %d" % d)
-	assert_eq(_data(_first("relief/ridge_rock/full/")).y_sort_origin, 20)
-	assert_eq(_data(_first("relief/hills_low/pass/")).y_sort_origin, 20)
-	assert_eq(_data(_first("relief/hills_low/back/")).y_sort_origin, -14)
+		assert_eq(_sort_px("trees/broad/full/%d/0" % d), float(wedge[d]), "wedge %d" % d)
+	assert_eq(_sort_px(_first("relief/ridge_rock/full/")), 20.0)
+	assert_eq(_sort_px(_first("relief/hills_low/pass/")), 20.0)
+	assert_eq(_sort_px(_first("relief/hills_low/back/")), -14.0)
 	var back := 0
 	var front := 0
 	var shadows := 0
@@ -187,9 +198,12 @@ func test_a_season_swap_touches_no_cell() -> void:
 	assert_gt(cells, cols * rows)
 	var writes := _view.cell_writes
 	var before := _snapshot()
-	_view.set_season(TilesetBuilder.load_season("winter"))
+	var winter := TilesetBuilder.load_season("winter")
+	_view.set_season(winter)
 	assert_eq(_view.season(), "winter")
-	assert_eq(_view.layer("ground").tile_set, _view.layer("trees2").tile_set, "every layer shares the TileSet")
+	assert_eq(_view.layer("ground").tile_set, winter.tile_set, "the cover layers share the TileSet")
+	assert_eq(_view.layer("trees2").tile_set, winter.standing_set, "the standing layers have their own")
+	assert_eq(_view.layer("trees2").scale * 2.0, _view.layer("ground").scale, "a standing layer at half scale")
 	assert_eq(_view.cell_writes, writes, "no cell was written")
 	assert_eq(_snapshot(), before, "every cell holds what it held")
 	assert_eq(_view.cell_count(), cells)

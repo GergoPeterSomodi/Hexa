@@ -220,8 +220,8 @@ class QuickBakeTest(unittest.TestCase):
         self.assertEqual(len(by["shade"]["tiles"]), 16)
         self.assertEqual(by["ground"]["region"], [172, 170])
         self.assertEqual(by["shade"]["region"], [252, 216])
-        self.assertEqual(by["trees"]["region"], [76, 84])
-        self.assertEqual(by["relief"]["region"], [236, 150])
+        self.assertEqual(by["trees"]["region"], [76 * 2, 84 * 2])     # standing pictures: 2x masters (decor_tiles.TEX)
+        self.assertEqual(by["relief"]["region"], [236 * 2, 150 * 2])
         pieces = [s for s in ix["sources"] if s["name"].startswith("pieces_")]
         self.assertTrue(pieces)
         for s in pieces:
@@ -278,7 +278,7 @@ class WithoutLayersTest(unittest.TestCase):
             import decor_tiles
             painter = art.Painter("summer", "snow")
             surf = decor_tiles.tree_tile(painter, 2, "broad", "full", 0)
-            self.assertEqual(surf.get_size(), (decor_tiles.T_W, decor_tiles.T_H))
+            self.assertEqual(surf.get_size(), (decor_tiles.T_W * decor_tiles.TEX, decor_tiles.T_H * decor_tiles.TEX))
             self.assertGreater(surf.get_bounding_rect().width, 0)
         finally:
             if env is not None:

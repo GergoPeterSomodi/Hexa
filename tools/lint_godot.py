@@ -52,6 +52,8 @@ SIZE_REASONS = {
                                   "split again when the Europe map arrives",
     "core/views/improve_preview.gd": "one card: the cells, the brings, the paybacks, the chips and the marks read the same preview",
     "tests/shell/test_ui_monkey.gd": "one monkey: every seed shares one step table, its invariants and counters",
+    "shell/mapview/tile_map_view.gd": "the layer stack: layers, chunks and the season swap share one table; the standing "
+                                      "layers' TileSet and scale (map-art-standard section 1) add to it",
 }
 
 CORE_FORBIDDEN = [
