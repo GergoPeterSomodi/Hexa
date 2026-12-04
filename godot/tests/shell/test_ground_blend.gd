@@ -127,6 +127,29 @@ func test_cells_hold_what_the_viewer_may_see_and_are_written_only_when_it_moves(
 	assert_eq(blend.cell_bytes(), cells, "and the cells are the same bytes")
 
 
+func test_a_sight_refresh_that_moves_no_discovery_skips_the_rebuild() -> void:
+	var g := EconomyFixture.game(GEN)
+	FogFixture.thin(g, GEN, 2)
+	g.player = GEN
+	g.map = g.map.duplicate() as MapData
+	g.map.cover = g.map.cover.duplicate()
+	var blend := GroundBlend.new()
+	add_child_autofree(blend)
+	blend.setup(g.map, GroundTextures.load_array())
+	assert_gt(blend.sync(g), 50, "the first sync writes the known hexes")
+	assert_eq(blend.rebuilds, 1, "and builds the cover and tone once")
+	var writes := blend.texel_writes
+	Sight.refresh(g)  # the army part only: the sight revision moves, the viewer's discovery does not
+	g.version += 1
+	g.view_cache.clear()
+	assert_eq(blend.sync(g), 0, "a refresh that moves no discovery writes nothing")
+	assert_eq(blend.rebuilds, 1, "and rebuilds nothing")
+	assert_eq(blend.texel_writes, writes)
+	FogFixture.thin(g, GEN, 3)  # a real discovery change
+	assert_gt(blend.sync(g), 0, "a discovery change writes texels")
+	assert_eq(blend.rebuilds, 2, "and rebuilds once")
+
+
 func test_the_cells_never_hold_the_cover_of_a_dark_hex() -> void:
 	var g := EconomyFixture.game(GEN)
 	FogFixture.thin(g, GEN, 2)

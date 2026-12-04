@@ -16,6 +16,8 @@ const SEASON_MUL: Dictionary[String, Array] = {}
 var texel_writes := 0
 ## Uploads of the cells texture.
 var texture_updates := 0
+## Rebuilds of the cover and tone bytes (a Sight refresh that moves no discovery builds none).
+var rebuilds := 0
 
 var _map: MapData = null
 var _material: ShaderMaterial = null
@@ -23,6 +25,8 @@ var _cells_image: Image = null
 var _cells_tex: ImageTexture = null
 var _data := PackedByteArray()
 var _key: Variant = null
+## The viewer's discovered bytes the cells were last brought to (compared by content: the cover and tone depend on nothing else).
+var _known := PackedByteArray()
 var _map_size := Vector2.ZERO
 
 
@@ -31,6 +35,8 @@ func setup(map: MapData, textures: Texture2DArray) -> void:
 	_key = null
 	texel_writes = 0
 	texture_updates = 0
+	rebuilds = 0
+	_known = PackedByteArray()
 	_map_size = Vector2((float(map.cols) + 0.5) * float(MapTiles.CELL.x), float(map.rows) * MapTiles.ROW + float(MapTiles.CELL.y) - MapTiles.ROW)
 	_data = PackedByteArray()
 	_data.resize(map.hex_count() * 2)
@@ -58,7 +64,8 @@ func setup(map: MapData, textures: Texture2DArray) -> void:
 	queue_redraw()
 
 
-## Brings the cells to what `game`'s player may see; one key compare when nothing moved. Returns the texels written.
+## Brings the cells to what `game`'s player may see; one key compare when nothing moved. The cover and tone are rebuilt only
+## when the viewer's discovered bytes changed (a Sight refresh that moves no discovery rebuilds nothing). Returns the texels written.
 func sync(game: Game) -> int:
 	if _map == null or game == null or game.map != _map:
 		return 0
@@ -66,6 +73,11 @@ func sync(game: Game) -> int:
 	if key == _key:
 		return 0
 	_key = key
+	var known := MapModes.discovered_bytes(game, game.player)
+	if known == _known:
+		return 0
+	_known = known
+	rebuilds += 1
 	return apply_bytes(GroundSplat.cover_bytes(game, game.player), GroundSplat.tone_bytes(game, game.player))
 
 
