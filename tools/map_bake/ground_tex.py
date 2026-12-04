@@ -32,8 +32,11 @@ import pygame
 COVERS = ["farmland", "grassland", "woods", "marsh", "rock", "snow", "tundra", "sand"]  # MapTiles.COVERS order
 SIZE = 1024
 TEX_PX = 512                 # map px one texture spans (ground_blend.gdshader tex_px): two texels a map px at 1,024
-DETAIL_AMP = 0.16            # --detail: the fine light moves a cover's colour by this share either way at the strongest
+DETAIL_AMP = 0.10            # --detail: the fine light moves a cover's colour by this share either way at the strongest
 DETAIL_SIGMA = 120.0         # --detail: the fine light is the picture less a blur of size / DETAIL_SIGMA (about 8 px at 1,024)
+CLEAN_RADIUS = 2            # --detail cleaning: dark strokes and pebble rings up to ~4 texels wide are closed out of the fine light
+CLEAN_CLIP = 1.5            # --detail cleaning: no fine dip deeper than this many spreads (the dark outliers are clipped)
+CLEAN_SIGMA = 1.0           # --detail cleaning: the fine light is low-passed by this (texels) so no hairline survives
 BAND = 0.18                  # width of the mirror-blended border band, a share of the size
 SEAM_LIMIT = 1.6             # edge difference over the usual difference of two neighbouring columns
 # Today's baked summer ground colours (tools/worldmap/tileset_bake/flat_tiles.py), the target of --match-palette.
@@ -134,11 +137,30 @@ def grain_of(img):
     return np.clip(0.5 + high / (4.0 * spread), 0.0, 1.0)
 
 
+def grey_shift(plane, r, reduce):
+    """The max (reduce = np.maximum) or min over a (2r+1) square of a plane, wrapping at the edges."""
+    out = plane
+    for dy in range(-r, r + 1):
+        for dx in range(-r, r + 1):
+            out = reduce(out, np.roll(plane, (dy, dx), axis=(0, 1)))
+    return out
+
+
+def closed(plane, r):
+    """A grey closing: dark features narrower than the square go, the light ones and the broad shapes stay."""
+    return grey_shift(grey_shift(plane, r, np.maximum), r, np.minimum)
+
+
 def detail_colour(img, cover):
     """The cover's own flat colour, lit by the swatch's fine light only: a detail map centred on 1.0 (its mean is 1.0, its
-    strongest share DETAIL_AMP either way), so the hue and the brightness are the tiles' and the picture gives the grain."""
+    strongest share DETAIL_AMP either way), so the hue and the brightness are the tiles' and the picture gives the grain.
+    The fine light is cleaned first (map-art-standard 6): dark hairlines and pebble rings are closed out, the deepest dips are
+    clipped and the rest is low-passed, so the grain is soft and nothing reads as a drawn line."""
     lum = luminance(img)
     fine = lum - blur(lum, img.shape[0] / DETAIL_SIGMA)
+    fine = closed(fine, CLEAN_RADIUS)
+    fine = np.maximum(fine, -CLEAN_CLIP * max(float(np.std(fine)), 1e-3))
+    fine = blur(fine, CLEAN_SIGMA)
     z = np.clip(fine / (3.0 * max(float(np.std(fine)), 1e-3)), -1.0, 1.0)
     detail = 1.0 + DETAIL_AMP * z
     detail /= detail.mean()
@@ -195,7 +217,7 @@ def bake(src_dir, out_dir, size, variant, detail=False):
         covers[cover] = {"file": f"{cover}.png", "source": src.name, "source_sha": sha_file(src), "sha": sha_pixels(rgba), **numbers}
         sources.append({"file": src.name, "sha": covers[cover]["source_sha"], "cover": cover})
         print(f"{cover}: {src.name} -> {cover}.png  seam {numbers['seam']}  grain {numbers['grain_mean']}  mean {numbers['mean']}")
-    manifest = {"schema": SCHEMA, "size": size, "tex_px": TEX_PX, "mode": "detail" if detail else "evened", "covers": covers}
+    manifest = {"schema": SCHEMA, "size": size, "tex_px": TEX_PX, "mode": "detail-clean" if detail else "evened", "covers": covers}
     (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=1) + "\n")
     provenance = {"schema": SCHEMA, "source": SOURCE, "date": DATE,
                   "note": "Swatches made by an image model, then made seamless, evened out and given a grain channel by tools/map_bake/ground_tex.py. "

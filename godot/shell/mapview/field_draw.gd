@@ -1,7 +1,7 @@
 ## Draws the plain fields of one hex (docs/design/map/map-blend-spec.md 4.4; the owner's order of 2026-12-04: the plain fields, made
 ## in the engine so they match the blend and the objects). The recipe (FieldLook) says the pattern, turn, density and crop; the
-## farm objects come from FieldScatter. Every mark is a flat colour from one palette, a 1 px dark ink line, and a soft contact
-## shade to the south-east (the light is from the north-west, as on every standing thing). Called from FieldChunk._draw only,
+## farm objects come from FieldScatter. Every mark is a flat colour from one palette, a thin line in the map's one INK (the common
+## ink of docs/design/map/map-art-standard.md 3), and the common contact shade to the south-east (the light is from the north-west). Called from FieldChunk._draw only,
 ## so a chunk is drawn once and kept by the engine until its hexes change: no work per frame.
 class_name FieldDraw
 extends RefCounted
@@ -11,11 +11,11 @@ const PALETTE: Array[Color] = [
 	Color8(200, 176, 104), Color8(214, 198, 142), Color8(152, 176, 98),
 	Color8(122, 150, 86), Color8(160, 132, 100), Color8(184, 160, 116),
 ]
-const INK := Color(0.16, 0.13, 0.08, 0.40)
+const INK := Color8(52, 44, 46)
 const HEDGE := Color8(88, 116, 58)
 const FENCE := Color8(120, 96, 66)
-const FURROW := Color(0.36, 0.26, 0.16, 0.35)
-const SHADE := Color(0.10, 0.08, 0.04, 0.22)
+const FURROW := Color8(140, 116, 88, 110)
+const SHADE := Color8(30, 50, 30, 46)
 const TIMBER := Color8(168, 120, 84)
 const ROOF := Color8(120, 80, 60)
 const STONE := Color8(150, 146, 134)
@@ -24,11 +24,12 @@ const WATER := Color8(64, 80, 92)
 ## can be traced in a field (the owner's first test, 2026-12-04).
 ## Inside the hex's flat-side apothem (42 px on the diagonals): a plot never reaches a neighbour, even with its halo.
 const REGION_PX := 34.0
-const REGION_POINTS := 10
-## A plot edge is softened by a paler halo this wide (map px) out to the field's edge: no hard line in open country.
-const HALO_PX := 2.5
+const REGION_POINTS := 16
+## A plot edge is softened by a paler halo this wide (map px): at most 1 px (map-art-standard 3), so the edge is crisp.
+const HALO_PX := 1.0
 const HALO_ALPHA := 0.3
-const INK_PX := 0.9
+## Plot edges and small marks: 0.5 map px, opaque INK (map-art-standard 3, small things).
+const INK_PX := 0.5
 const ELLIPSE_STEPS := 12
 
 
@@ -70,7 +71,7 @@ static func region_polygon(centre: Vector2, rec: PackedInt32Array) -> PackedVect
 	for k: int in REGION_POINTS:
 		var a := TAU * float(k) / float(REGION_POINTS) + float(s % 7) * 0.05
 		var j := float((s >> ((k * 3) % 13)) & 7) / 7.0
-		var r := REGION_PX * (0.8 + 0.28 * j)
+		var r := REGION_PX * (0.9 + 0.14 * j)
 		out.append(centre + shift + Vector2(cos(a) * r, sin(a) * r * 0.92))
 	return out
 
@@ -142,7 +143,7 @@ static func _strips(on: CanvasItem, centre: Vector2, rec: PackedInt32Array, inne
 			var b := -56.0 + float(i) * w
 			var line := PackedVector2Array([_at(centre, dir, perp, -72.0, b), _at(centre, dir, perp, 72.0, b)])
 			for piece: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(line, inner):
-				on.draw_polyline(piece, HEDGE, 2.4, true)
+				on.draw_polyline(piece, HEDGE, 1.4, true)
 
 
 ## A grid of small blocks in a few crops, staggered row to row, as on a patchwork of smallholdings.
@@ -201,12 +202,12 @@ static func _meadow(on: CanvasItem, centre: Vector2, rec: PackedInt32Array, inne
 		var colour := crop if i % 2 == 0 else PALETTE[2]
 		for piece: PackedVector2Array in Geometry2D.intersect_polygons(poly, inner):
 			on.draw_colored_polygon(piece, colour)
-		_edge_lines(on, poly, inner, HEDGE, 2.4)
+		_edge_lines(on, poly, inner, HEDGE, 1.4)
 
 
 ## A ploughed field: dark furrows across the turn over the brown earth.
 static func _furrows(on: CanvasItem, centre: Vector2, rec: PackedInt32Array, inner: PackedVector2Array) -> void:
-	on.draw_colored_polygon(inner, _lighter(PALETTE[4]))
+	on.draw_colored_polygon(inner, PALETTE[4].lerp(Color.WHITE, 0.3))
 	var fr := _frame(rec)
 	var dir := fr[0]
 	var perp := fr[1]
@@ -214,8 +215,8 @@ static func _furrows(on: CanvasItem, centre: Vector2, rec: PackedInt32Array, inn
 	var k := -14
 	while float(k) * spacing < 62.0:
 		var b := float(k) * spacing
-		var poly := PackedVector2Array([_at(centre, dir, perp, -72.0, b - 0.7), _at(centre, dir, perp, 72.0, b - 0.7),
-			_at(centre, dir, perp, 72.0, b + 0.7), _at(centre, dir, perp, -72.0, b + 0.7)])
+		var poly := PackedVector2Array([_at(centre, dir, perp, -72.0, b - 0.45), _at(centre, dir, perp, 72.0, b - 0.45),
+			_at(centre, dir, perp, 72.0, b + 0.45), _at(centre, dir, perp, -72.0, b + 0.45)])
 		_plot(on, poly, inner, FURROW, false)
 		k += 1
 
