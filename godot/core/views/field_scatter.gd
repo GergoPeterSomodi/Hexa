@@ -1,6 +1,7 @@
 ## The farm objects of a plain hex (spec 4.1, 4.4): a haystack, a shed, a well or a path stub, placed by a seeded scatter over the
-## hex's six candidate spots. Pure: the same recipe and map give the same list. The objects keep clear of the rivers and roads
-## on the hex's own edges (a river or road is a line along an edge, so a spot too near one is dropped) and of a town's hex
+## hex's six candidate spots. Pure: the same recipe and map give the same list. The objects keep clear of the rivers on the hex's
+## own edges (a river runs along its edge) and of the roads through the hex (a road runs from the hex's middle to each of its edge
+## midpoints; a spot too near one is dropped) and of a town's hex
 ## (a town hex has no recipe at all). Known facts only: the hex's own edges and cover, never a neighbour's (spec 7, F3).
 class_name FieldScatter
 extends RefCounted
@@ -52,6 +53,7 @@ static func of_hex(map: MapData, rec: PackedInt32Array, hex: Vector2i) -> Packed
 		var slot := (start + k) % SPOTS.size()
 		var jitter := FieldLook.hash_of(seed_value, hex.x, hex.y, 10 + slot)
 		var p := SPOTS[slot] + Vector2(float(jitter % 13) - 6.0, float((jitter >> 8) % 13) - 6.0)
+		p = Vector2(roundf(p.x), roundf(p.y))  # the whole-number spot is the one kept, so the clearance holds for it
 		if _too_near_line(p, blocked):
 			continue
 		var clash := false
@@ -70,14 +72,18 @@ static func of_hex(map: MapData, rec: PackedInt32Array, hex: Vector2i) -> Packed
 	return out
 
 
-## The segments of the hex's own edges that carry a river or a road, in map px from the centre.
+## The segments that carry a river or a road of the hex, in map px from the centre: a river runs along its edge (the corner
+## segment); a road runs from the centre to the midpoint of its edge (EdgeLines.road_line draws roads through the hex middles).
 static func _blocked_segments(map: MapData, hex: Vector2i) -> Array[PackedVector2Array]:
 	var out: Array[PackedVector2Array] = []
 	for d: int in 6:
-		if map.river_on(hex, d) == 0 and map.road_on(hex, d) == 0:
-			continue
 		var pair := FieldLook.EDGE_CORNERS[d]
-		out.append(PackedVector2Array([FieldLook.CORNERS[pair.x], FieldLook.CORNERS[pair.y]]))
+		var a := FieldLook.CORNERS[pair.x]
+		var b := FieldLook.CORNERS[pair.y]
+		if map.river_on(hex, d) != 0:
+			out.append(PackedVector2Array([a, b]))
+		if map.road_on(hex, d) != 0:
+			out.append(PackedVector2Array([Vector2.ZERO, (a + b) * 0.5]))
 	return out
 
 

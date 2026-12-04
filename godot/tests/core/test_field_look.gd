@@ -189,6 +189,15 @@ func test_objects_keep_clear_of_rivers_and_roads_on_their_own_edges() -> void:
 				map.river[e] = 2
 			elif e >= 0 and FieldLook.hash_of(seed_value, hex.x, hex.y, 40 + d) % 4 == 0:
 				map.road[e] = 2
+		# A straight road along every row: the east edge carries it, so it runs through the hex middles (not along an edge).
+		var east := map.edge_index(hex, 0)
+		if east >= 0 and map.river[east] == 0:
+			map.road[east] = 2
+	var roads := 0
+	for hex: Vector2i in _every_hex(map):
+		for d: int in 6:
+			if map.road_on(hex, d) != 0:
+				roads += 1
 	var near: Array[String] = []
 	var placed := 0
 	for hex: Vector2i in _every_hex(map):
@@ -199,15 +208,51 @@ func test_objects_keep_clear_of_rivers_and_roads_on_their_own_edges() -> void:
 			placed += 1
 			var p := Vector2(float(objects[k + 1]), float(objects[k + 2]))
 			for d: int in 6:
-				if map.river_on(hex, d) == 0 and map.road_on(hex, d) == 0:
-					continue
 				var pair := FieldLook.EDGE_CORNERS[d]
-				var dist := FieldScatter._distance_to_segment(p, FieldLook.CORNERS[pair.x], FieldLook.CORNERS[pair.y])
-				if dist < FieldScatter.CLEAR_PX - 0.5:
-					near.append("%s dist %.1f" % [str(hex), dist])
+				var a := FieldLook.CORNERS[pair.x]
+				var b := FieldLook.CORNERS[pair.y]
+				if map.river_on(hex, d) != 0:
+					var dist_river := FieldScatter._distance_to_segment(p, a, b)
+					if dist_river < FieldScatter.CLEAR_PX:
+						near.append("%s river dist %.1f" % [str(hex), dist_river])
+				if map.road_on(hex, d) != 0:
+					var dist_road := FieldScatter._distance_to_segment(p, Vector2.ZERO, (a + b) * 0.5)
+					if dist_road < FieldScatter.CLEAR_PX:
+						near.append("%s road dist %.1f" % [str(hex), dist_road])
 			k += 3
 	assert_gt(placed, 100, "the fixture places objects")
-	assert_eq(near, [] as Array[String], "no object stands on a river or a road")
+	assert_gt(roads, 100, "the fixture has roads through the hex middles")
+	assert_eq(near, [] as Array[String], "no object stands on a river, or within the clearance of a road centreline (centre to edge midpoint)")
+
+
+func test_no_object_stands_within_clearance_of_a_north_italy_road() -> void:
+	var map := ResourceLoader.load(NORTH, "", ResourceLoader.CACHE_MODE_IGNORE) as MapData
+	assert_not_null(map, "north Italy loads")
+	var seed_value := FieldLook.seed_of(map.id)
+	var roads := 0
+	var placed := 0
+	var near: Array[String] = []
+	for hex: Vector2i in _every_hex(map):
+		for d: int in 6:
+			if map.road_on(hex, d) != 0:
+				roads += 1
+		var objects := FieldScatter.of_hex(map, FieldLook.recipe(map, seed_value, hex), hex)
+		var k := 0
+		while k + 2 < objects.size():
+			placed += 1
+			var p := Vector2(float(objects[k + 1]), float(objects[k + 2]))
+			for d: int in 6:
+				if map.road_on(hex, d) == 0:
+					continue
+				var pair := FieldLook.EDGE_CORNERS[d]
+				var mid := (FieldLook.CORNERS[pair.x] + FieldLook.CORNERS[pair.y]) * 0.5
+				var dist := FieldScatter._distance_to_segment(p, Vector2.ZERO, mid)
+				if dist < FieldScatter.CLEAR_PX:
+					near.append("%s dir %d dist %.1f" % [str(hex), d, dist])
+			k += 3
+	assert_gt(roads, 0, "north Italy has road edges")
+	assert_gt(placed, 0, "north Italy has objects")
+	assert_eq(near, [] as Array[String], "no object of north Italy stands within %.0f px of a road centreline" % FieldScatter.CLEAR_PX)
 
 
 func test_objects_stay_inside_their_hex_and_apart_from_each_other() -> void:
