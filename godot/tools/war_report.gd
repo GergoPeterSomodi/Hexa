@@ -10,7 +10,7 @@
 ## for Opus's balance gate before group F and the owner; no rule reads them. Headless, no GUT.
 ##
 ##   godot --headless --path godot -s res://tools/war_report.gd -- [--seed=1480 | --seeds=1480-1484] [--seasons=12] [--wars=6]
-##       [--picks=8] [--armies=march|none] [--actions=none|random] [--weather=calm|real]
+##       [--picks=8] [--armies=march|none] [--actions=none|random] [--weather=calm|real] [--plans=on|off]
 extends SceneTree
 
 const MAP_PATH := "res://data/maps/north_italy.tres"
@@ -47,6 +47,8 @@ func _initialize() -> void:  # not _init: the classes are known to the parser on
 			_random = arg.substr(10) != "none"
 		elif arg.begins_with("--weather="):
 			_calm = arg.substr(10) != "real"
+		elif arg.begins_with("--plans="):
+			CombatPlans.switched_on = arg.substr(8) != "off"
 	var totals := {"battles": 0, "attackers": 0, "defenders": 0, "sieges": 0, "falls": 0, "assaults": 0}
 	for s: int in _seeds:
 		print(_report(s, totals))

@@ -62,7 +62,7 @@ func _keep(input: Dictionary, luck_seed: int = 1480, attacker: StringName = Army
 
 
 ## A battle of up to nine companies a side with every rule that may apply, from a seed.
-func _random_input(seed_value: int) -> Dictionary:
+func _random_input(seed_value: int, plans: bool = false) -> Dictionary:
 	var rng := Rng.new()
 	rng.seed_with(seed_value * 7919)
 	var fighters: Array = []
@@ -84,6 +84,10 @@ func _random_input(seed_value: int) -> Dictionary:
 	if rng.randi_range(0, 3) == 0:
 		input["assault"] = true
 		input["garrison"] = {"men": rng.randi_range(1, 800), "full": 800, "level": rng.randi_range(1, 3), "morale": 1000}
+	# Plans on (step 4, only where asked): the computer picks for both sides, so the plan factors are in the battles too.
+	if plans:
+		input["plans"] = true
+		input["commanded"] = {"att": true, "def": true}
 	return input
 
 
@@ -138,7 +142,7 @@ func test_a_traced_replay_is_the_fight_and_its_factors_make_every_hit() -> void:
 	for entry: Dictionary in BattleSigns.SIGNS:
 		told.append(entry.kind)
 	for seed_value: int in range(1, 401):
-		var r := CombatFixture.record_of(war, _random_input(seed_value), seed_value)
+		var r := CombatFixture.record_of(war, _random_input(seed_value, true), seed_value)
 		var plain := Combat.replay(war, r)
 		var traced := Combat.replay_traced(war, r)
 		assert_eq(traced.frames, plain.frames, "P: seed %d: tracing changes no frame" % seed_value)
@@ -564,8 +568,10 @@ func test_the_short_log_is_the_newest_rounds_in_three_lines_or_fewer() -> void:
 		var entry := log[i] as Dictionary
 		assert_eq(int(entry["day"]), r.frames.size() - i, "P: the newest first")
 		var lines := entry["lines"] as Array
-		assert_true(lines.size() >= 1 and lines.size() <= 3, "P: %d lines in a round" % lines.size())
-		assert_true(str((lines[0] as Dictionary)["text"]).begins_with("Round %d:" % int(entry["day"])))
+		# With plans, the round opens with its reveal line (step 4), then at most three lines of the round.
+		assert_true(lines.size() >= 1 and lines.size() <= 4, "P: %d lines in a round" % lines.size())
+		var at := 0 if str((lines[0] as Dictionary)["text"]).begins_with("Round %d:" % int(entry["day"])) else 1
+		assert_true(str((lines[at] as Dictionary)["text"]).begins_with("Round %d:" % int(entry["day"])))
 	assert_eq((_view(r, 0, SAV) as Dictionary).get("short_log", [1]), [], "the line-up has no log")
 
 

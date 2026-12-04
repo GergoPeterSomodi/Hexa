@@ -139,7 +139,8 @@ static func play_day(game: Game, orders: Dictionary) -> Dictionary:
 # --- the actions (Actions: battle_day, battle_auto) ------------------------------------------------------------------
 
 
-## battle_day {hex, stance (absent, or "withdraw"), tag}: may the next round be fought so? {ok, reason}. Changes nothing.
+## battle_day {hex, stance (absent, or "withdraw"), plan (absent, or one of BattlePlanDef.ALL), tag}: may the next round be
+## fought so? {ok, reason}. Changes nothing.
 static func day_check(game: Game, args: Dictionary) -> Dictionary:
 	var verdict := _battle_check(game, args)
 	if not bool(verdict["ok"]):
@@ -201,9 +202,19 @@ static func _battle_check(game: Game, args: Dictionary) -> Dictionary:
 	return {"ok": true, "reason": ""}
 
 
-## The orders a battle_day names: {} with no stance (or an empty one), else {stance}.
+## The orders a battle_day names: {} with nothing given, else {stance} and/or {plan}.
 static func _orders_of(args: Dictionary) -> Dictionary:
-	return CombatOrders.normal({CombatOrders.STANCE: args.get("stance", null)})
+	return CombatOrders.normal({CombatOrders.STANCE: args.get("stance", null), CombatOrders.PLAN: args.get("plan", null)})
+
+
+## The state the window reads the plans of the coming round from: the live fight, or for the look before round 1 a fight
+## begun on a stream of its own (it is never fought). Changes nothing.
+static func plan_state(game: Game) -> CombatState:
+	var battle := live(game)
+	if battle == null:
+		return null
+	var held := game.live_battle
+	return held.state if held.state != null else Combat.begin(game.defs.war, input_for(game, battle), Rng.new())
 
 
 static func _side_of(battle: Battle, tag: StringName) -> int:

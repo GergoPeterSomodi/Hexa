@@ -166,6 +166,14 @@ static func of_wing(wing: String) -> Dictionary:
 		+ "separate fight."])
 
 
+## A plan card's hover card (BattlePlans.card's dictionary): its name and key, its maths, and why a side cannot use it.
+static func of_plan(plan: Dictionary) -> Dictionary:
+	var lines: Array = [str(plan["maths"])]
+	if not bool(plan.get("usable", true)):
+		lines.append([str(plan["reason"]), WARN])
+	return card(str(plan["name"]), lines, "Key %d" % int(plan["key"]))
+
+
 ## A button's card. `live` for a battle fought now: its footer decides the battle instead of showing it.
 static func of_button(id: StringName, next: int, live: bool = false) -> Dictionary:
 	if live:

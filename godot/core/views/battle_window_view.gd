@@ -159,6 +159,7 @@ static func _compose(game: Game, viewer: StringName, base: Dictionary, r: Battle
 		"has_line_up": replayed, "replayed": replayed, "detail": not seen, "width": width, "centre": width / 2,
 		"flee_morale": war.flee_morale, "sides": sides, "signs": _signs(ctx, blows), "strikes": blows["strikes"],
 		"dawn": dawn,
+		"plans": {} if line_up else _reveal(ctx, r, now),
 		"card": _card(ctx, viewer) if not line_up and idx == r.frames.size() - 1 and not r.end.is_empty() else {},
 	}
 
@@ -177,6 +178,9 @@ static func _short_log(ctx: Dictionary, r: BattleRecord, idx: int) -> Array[Dict
 		var text := "Round %d: %s lost %s; %s lost %s." % [day, _name(ctx, 0),
 			Words.men(killed[0] + wounded[0]), _name(ctx, 1), Words.men(killed[1] + wounded[1])]
 		var lines: Array[Dictionary] = [{"text": text, "tone": BattleView.TONE_PLAIN}]
+		var plan_words := _reveal(ctx, r, frame)
+		if not plan_words.is_empty():
+			lines.insert(0, {"text": str(plan_words["text"]), "tone": BattleView.TONE_PLAIN})
 		var broke := BattleView.int_of(frame["broke"])
 		if broke == 0 or broke == 1:
 			var cause := str(frame["cause"])
@@ -188,6 +192,15 @@ static func _short_log(ctx: Dictionary, r: BattleRecord, idx: int) -> Array[Dict
 				"tone": _side_tone(viewer, withdrew)})
 		out.append({"day": day, "lines": lines})
 	return out
+
+
+## The plans of the round of `frame` (BattlePlans.reveal): {} for a witness (it reads no plans), for a round with none in the
+## record (a record from before the plans), and before round 1. Names are the viewer's (`_name`).
+static func _reveal(ctx: Dictionary, r: BattleRecord, frame: Dictionary) -> Dictionary:
+	if bool(ctx["seen"]):
+		return {}
+	var names := PackedStringArray([_name(ctx, 0), _name(ctx, 1)])
+	return BattlePlans.reveal(BattlePlans.plans_of_day(r, BattleView.int_of(frame["day"])), names)
 
 
 ## Bad for the viewer's side, good for its enemy, plain for a viewer who is no side.

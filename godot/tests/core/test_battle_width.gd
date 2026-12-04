@@ -214,7 +214,11 @@ func test_a_live_battle_of_six_a_side_names_no_width() -> void:
 	var b := _live(6)
 	var input := Battles.input_of(_g, b)
 	assert_false(input.has("width"), "P: six a side stay on three lanes")
-	assert_eq(input.keys(), CombatInput.KEYS, "the keys of a battle of three lanes, in their order")
+	var got: Array = input.keys()
+	got.sort()
+	var want: Array = CombatInput.KEYS + ["plans", "commanded"]
+	want.sort()
+	assert_eq(got, want, "the keys of a battle of three lanes, whatever their order (step 4: plans)")
 
 
 func test_a_live_battle_of_the_committed_war_with_eight_a_side_has_five_lanes() -> void:

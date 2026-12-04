@@ -14,6 +14,14 @@ const TONE_WARN := &"warn"
 ## the lanes it applied in, {signed} the percent, {ground} the ground a fit was read on.
 const SIGNS: Array[Dictionary] = [
 	{"kind": PULLING_OUT, "label": "Pulling out", "why": ""},
+	{"kind": &"beats", "label": "Plan won",
+		"why": "{name}: its plan beat the other side's, so its hits count {signed} this round."},
+	{"kind": &"plan_charge", "label": "Charge",
+		"why": "{name} charges ({where}): its horse and flank strikes count {signed} this round."},
+	{"kind": &"plan_bombard", "label": "Bombard",
+		"why": "{name} fires first ({where}): its shot counts {signed} this round."},
+	{"kind": &"plan_stand", "label": "Stand firm",
+		"why": "{name} stands firm ({where}): the blows its front takes hand to hand count {signed}."},
 	{"kind": &"flank", "label": "Flank",
 		"why": "{name}: nobody stood in front ({where}), so the nearest enemy was struck from the side."},
 	{"kind": &"moved_up", "label": "Moved up",
@@ -37,6 +45,8 @@ const NOT_SIGNS: Array[StringName] = [&"die", &"stance", &"stance_taken", &"fit_
 		&"guard_foot", &"guard_shot", &"guard_horse", &"guard_guns"]
 ## Signs that tell a company's rank: a witness does not read them.
 const RANK_SIGNS: Array[StringName] = [&"veteran", &"elite"]
+## The battle plans' factors (step 4): a witness reads none of them (it reads no plans).
+const PLAN_SIGNS: Array[StringName] = [&"beats", &"plan_charge", &"plan_bombard", &"plan_stand"]
 ## The ground a fit factor was read on, by the fight column (open, rough, walls).
 const GROUND_WORDS: Array[String] = ["on open ground", "in rough ground", "against walls"]
 const ROLES: Array[StringName] = [&"attacker", &"defender"]
@@ -81,7 +91,7 @@ static func signed_percent(permille: int) -> String:
 ## Adds one factor of one hit to the day's signs: one sign a kind, side and multiplier.
 static func _gather(found: Dictionary, factor: Dictionary, hit: Dictionary, seen: bool) -> void:
 	var kind: StringName = factor["kind"]
-	if NOT_SIGNS.has(kind) or (seen and RANK_SIGNS.has(kind)):
+	if NOT_SIGNS.has(kind) or (seen and (RANK_SIGNS.has(kind) or PLAN_SIGNS.has(kind))):
 		return
 	var side := int(factor["side"])
 	var permille := int(factor["permille"])

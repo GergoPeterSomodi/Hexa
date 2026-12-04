@@ -366,7 +366,7 @@ func test_only_a_halt_on_sight_makes_the_seat_look_again_and_only_at_what_it_see
 
 # moves in the month (R9, R26, R27): an attack the AI orders within reach is fought inside its turn.
 func test_an_attack_within_reach_is_fought_inside_the_ais_step() -> void:
-	var s := S.near_scene(3)
+	var s := S.near_scene(2)
 	var g: Game = s["g"]
 	var mine: Army = s["mine"]
 	var theirs: Army = s["theirs"]

@@ -43,11 +43,14 @@ func read() -> Dictionary:
 	return view if view.is_empty() or view["hex"] == hex else {}
 
 
-## Fights one round, with the withdrawal or without: the rules' {ok, reason, day, ended, record}.
-func fight(withdraw: bool) -> Dictionary:
+## Fights one round, with the withdrawal or without, and with the plan the player chose ("" for the last plan stands):
+## the rules' {ok, reason, day, ended, record}.
+func fight(withdraw: bool, plan: String = "") -> Dictionary:
 	var args := {"hex": hex}
 	if withdraw:
 		args["stance"] = WITHDRAW
+	if plan != "":
+		args["plan"] = plan
 	return Session.act("battle_day", args)
 
 

@@ -16,6 +16,8 @@ const BUTTON_PX := 17
 const BUTTON_TALL := 38.0
 const MAIN_W := 210.0
 const SIDE_W := 150.0
+## Where the footer's buttons start: the plan cards (BattlePlanRow) sit between the field toggle and them.
+const ROW_LEFT := 654.0
 ## The meta of a button that names its hover card.
 const BUTTON_ID := &"battle_button"
 
@@ -52,13 +54,17 @@ func _init() -> void:
 	done = _button("Close", KitButton.Kind.SECONDARY, &"close")
 	for button: KitButton in [fight, again, withdraw, auto, done]:
 		_row.add_child(button)
+	# Hidden until sync says otherwise: the row's minimum width (which the cards' row leaves room for) counts only the
+	# buttons on show when it is first placed.
+	again.visible = false
+	done.visible = false
 
 
 ## Places the footer in a frame `wide` wide, its row in the middle.
 func place(wide: float) -> void:
 	size = Vector2(wide, HEIGHT)
-	_row.position = Vector2.ZERO
-	_row.size = size
+	_row.position = Vector2(ROW_LEFT, 0.0)
+	_row.size = Vector2(wide - ROW_LEFT, HEIGHT)
 	# The card's toggle stands apart at the footer's left: the middle row keeps Fight's and Auto's places.
 	field.size = field.custom_minimum_size
 	field.position = Vector2(Tokens.S4, floorf((HEIGHT - field.size.y) * 0.5))

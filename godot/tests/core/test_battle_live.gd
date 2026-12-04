@@ -351,7 +351,18 @@ func test_far_from_home_the_withdrawal_is_refused_and_nothing_surrenders() -> vo
 			assert_true(bool(g.act("battle_day", _args(s))["ok"]))
 		var rec := g.battle_records[0]
 		assert_ne(str(rec.end["how"]), "surrendered")
-		assert_eq(rec.orders, [] as Array[Dictionary])
+		assert_eq(_stances(rec.orders), [] as Array[Dictionary], "no stance was ordered")
+
+
+## The stance orders of a record's list, the plans taken out (step 4: every round records both sides' plan).
+static func _stances(list: Array) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for entry: Dictionary in list:
+		var parts: Dictionary = (entry["orders"] as Dictionary).duplicate()
+		parts.erase(BattleRecord.ORDER_PLAN)
+		if not parts.is_empty():
+			out.append({"day": entry["day"], "side": entry["side"], "orders": parts})
+	return out
 
 
 ## Near home it goes home; the record keeps the order, replays with it, and both views read the stance of the day. P: a
@@ -368,7 +379,7 @@ func test_an_ordered_withdrawal_goes_home_and_its_record_replays() -> void:
 	assert_eq([str(rec.end["how"]), str(rec.end["cause"]), int(rec.end["winner"])], ["withdrew", "order", 1])
 	assert_eq((rec.end["retreat"] as Dictionary).values(), [s["home"]])
 	assert_eq(Armies.by_id(g, (s["attacker"] as Army).id).hex, s["home"])
-	assert_eq(rec.orders, [{"day": 2, "side": 0, "orders": {"stance": "withdraw"}}] as Array[Dictionary])
+	assert_eq(_stances(rec.orders), [{"day": 2, "side": 0, "orders": {"stance": "withdraw"}}] as Array[Dictionary])
 	assert_eq(g.action_log.back()["args"]["stance"], "withdraw")
 	var again := Combat.replay(g.defs.war, rec)
 	assert_eq(again["frames"], rec.frames as Array)

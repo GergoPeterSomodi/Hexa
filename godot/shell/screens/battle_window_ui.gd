@@ -5,6 +5,8 @@ class_name BattleWindowUi
 extends RefCounted
 
 const TITLE_PX := 18
+## Where the plan cards start in the footer (after the field toggle).
+const PLANS_X := 166.0
 
 var pane: BattleFrame = null
 var title: BattleSpot = null
@@ -17,6 +19,7 @@ var board: BattleBoard = null
 var header: BattleHeader = null
 var result: BattleResultCard = null
 var foot: BattleFooter = null
+var plans: BattlePlanRow = null
 var hover: TileHoverCard = null
 
 
@@ -55,6 +58,8 @@ func build(window: Control) -> void:
 	field_box.add_child(board)
 	foot = BattleFooter.new()
 	inner.add_child(foot)
+	plans = BattlePlanRow.new()
+	inner.add_child(plans)
 	close = KitButton.new()
 	close.kind = KitButton.Kind.ICON
 	close.focus_mode = Control.FOCUS_ALL
@@ -88,6 +93,7 @@ func fit(area: Vector2) -> void:
 	scroll.size = Vector2(BattleWindow.INNER_W, inner_h - BattleWindow.TITLE_H - BattleWindow.FOOT_H)
 	foot.position = Vector2(0.0, inner_h - BattleWindow.FOOT_H)
 	foot.place(BattleWindow.INNER_W)
+	plans.position = Vector2(PLANS_X, inner_h - BattleWindow.FOOT_H + (BattleWindow.FOOT_H - plans.size.y) * 0.5)
 	pane.queue_redraw()
 	if result.visible:
 		result._fit()

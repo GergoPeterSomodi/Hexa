@@ -16,11 +16,31 @@ const BEATS: Dictionary = {STAND: CHARGE, CHARGE: BOMBARD, BOMBARD: STAND}
 ## What a side cannot use a plan for, in words (CombatPlans.usable gives one of these).
 const NO_HORSE := "No horse in the line"
 const NO_SHOOTER := "No company that shoots"
+## The plans' names as the window and the log say them (step 4).
+const NAMES: Dictionary = {HOLD: "Hold the line", STAND: "Stand firm", CHARGE: "Charge", BOMBARD: "Bombard"}
 
 
 ## Whether text names a plan of this version.
 static func is_plan(text: String) -> bool:
 	return ALL.has(text)
+
+
+## The name of a plan as the window says it ("Stand firm"); the text itself for a name that is no plan.
+static func name_of(plan: String) -> String:
+	return str(NAMES.get(plan, plan))
+
+
+## The plan that `plan` beats, "" for none (Hold the line beats nobody).
+static func beats_of(plan: String) -> String:
+	return str(BEATS.get(plan, ""))
+
+
+## The plan that beats `plan`, "" for none (Hold the line loses to nobody).
+static func loses_to(plan: String) -> String:
+	for key: Variant in BEATS:
+		if str(BEATS[key]) == plan:
+			return str(key)
+	return ""
 
 
 ## Whether plan a beats plan b (both plans of ALL; false for Hold the line on either side).

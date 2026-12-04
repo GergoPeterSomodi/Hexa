@@ -1,15 +1,16 @@
 @warning_ignore_start("integer_division")
-## The battle plans inside a round (docs/design/battle-upgrade-plan.md 3.3, 5 and 7; step 3, switched off): what a plan needs,
+## The battle plans inside a round (docs/design/battle-upgrade-plan.md 3.3, 5 and 7; steps 3 and 4, on in the game): what a plan needs,
 ## the one round's resolution (resolve_day: each side's plan, the commander's draw, the beats pair, the record of both sides'
 ## plans) and the named multipliers a plan adds to a hit (hit_named) and to the hits a side takes (taken_named). Only a fight
 ## whose input says `plans` has plans (CombatInput.state); a fight without them is the fight of Hold the line, with no draw and
-## no entry. The switch that turns them on for new battles is `switched_on` (tests only, off in the game). Pure: the one luck
-## draw is made through the state's rng, in one fixed place (resolve_day, before the dice).
+## no entry. The switch that gives new battles plans is `switched_on` (on in the game since step 4; a test that pins the
+## fights of step 3 turns it off). Pure: the one luck draw is made through the state's rng, in one fixed place (resolve_day,
+## before the dice).
 class_name CombatPlans
 extends RefCounted
 
-## The test-only switch (step 3): when true Battles.input_of gives new battles plans. Off in the game.
-static var switched_on := false
+## The switch (step 3, on from step 4): when true Battles.input_of gives new battles plans.
+static var switched_on := true
 ## The range of the commander's roll (CombatCommander.pick).
 const ROLL := 1000
 const NO_PLAN := "no such plan"

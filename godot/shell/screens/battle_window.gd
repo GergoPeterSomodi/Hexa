@@ -39,6 +39,8 @@ var _playing := false
 var _auto_from := 0
 var _card_up := true
 var _version := -1
+## The plan the player has chosen for the coming round (BattlePlanDef's name), "" for none: the last plan stands.
+var _pick := ""
 ## The live battle, when one is shown (show_live): `_play.on`.
 var _play := BattleLivePlay.new()
 var _ui := BattleWindowUi.new()
@@ -68,6 +70,14 @@ func on_exit() -> void:
 	_pointer.clear()
 
 
+## The plan a key names (1 to 4 without a modifier: BattlePlanDef.ALL's index), -1 for none.
+static func _plan_key(key: InputEventKey) -> int:
+	if key.ctrl_pressed or key.alt_pressed or key.shift_pressed or key.meta_pressed:
+		return -1
+	var index := key.keycode - KEY_1
+	return index if index >= 0 and index < BattlePlanDef.ALL.size() else -1
+
+
 ## Esc is the ScreenStack's: the window does not consume it, so the stack pops it. A live battle is not left: Esc asks
 ## whether to fight the rest automatically.
 func back() -> bool:
@@ -91,6 +101,12 @@ func _input(event: InputEvent) -> void:
 			if not key.echo:
 				(pair[1] as Callable).call()
 			return
+	var slot := _plan_key(key)
+	if slot >= 0 and _play.on:
+		get_viewport().set_input_as_handled()
+		if not key.echo:
+			_choose_plan(BattlePlanDef.ALL[slot])
+		return
 	if not key.is_action(&"ui_accept", true):
 		return
 	var focused := get_viewport().gui_get_focus_owner() as BaseButton
@@ -128,6 +144,7 @@ func show_record(record_id: int) -> bool:
 	_play.on = false
 	_record = record_id
 	_auto_from = 0
+	_pick = ""
 	_card_up = true
 	_apply(view)
 	_focus_default()
@@ -144,6 +161,7 @@ func show_live() -> bool:
 	_record = NO_RECORD
 	_auto_from = 0
 	_card_up = true
+	_pick = ""
 	_apply(view)
 	_focus_default()
 	return true
@@ -311,6 +329,11 @@ func again_button() -> KitButton:
 	return _ui.foot.again
 
 
+## The plan cards of the footer (BattlePlanRow).
+func plan_row() -> BattlePlanRow:
+	return _ui.plans
+
+
 func field_button() -> KitButton:
 	return _ui.foot.field
 
@@ -329,7 +352,10 @@ func _fight_live(leave: bool) -> void:
 		_finish_effects()
 		return
 	var from := _view
-	var view := _after_act(_play.fight(leave))
+	var verdict := _play.fight(leave, _pick)
+	if bool(verdict.get("ok", false)):
+		_pick = ""
+	var view := _after_act(verdict)
 	if not view.is_empty():
 		_show_round(view, from)
 
@@ -339,6 +365,7 @@ func _auto_live() -> void:
 		_finish_effects()
 		return
 	var from := 1 if bool(_view.get("line_up", true)) else int(_view["day"]) + 1
+	_pick = ""
 	var view := _after_act(_play.fight_rest())
 	if view.is_empty():
 		return
@@ -511,7 +538,52 @@ func _sync_footer() -> void:
 		state["live"] = _ui.foot.withdraw.visible
 		state["withdraw"] = {"ok": false, "reason": "The battle is over."}
 	_ui.foot.sync(state)
+	_refresh_plans()
 	# A card the pointer or the focus still asks for says the new words.
+	_pointer.show_card()
+
+
+## The plan cards of the footer: a live battle's cards for the player's side (chosen: the pick, else the last plan; greyed
+## what the side cannot use; clickable only between rounds), or the cards of the round shown, face up, for a kept battle
+## whose round had plans. Hidden when there are none (a witness, the line-up, a record from before the plans).
+func _refresh_plans() -> void:
+	var game := Session.game
+	var side := _side_index()
+	var cards: Array[Dictionary] = []
+	var can_pick := false
+	if _play.on and game != null and side >= 0:
+		var st := BattleLive.plan_state(game)
+		var war := game.defs.war
+		for plan: String in BattlePlanDef.ALL:
+			cards.append(BattlePlans.card(war, st, side, plan, _pick))
+		can_pick = not _playing
+	elif _kept() and game != null and not (_view.get("plans", {}) as Dictionary).is_empty():
+		var shown := _view["plans"] as Dictionary
+		var plans := PackedStringArray([str(shown["attacker"]), str(shown["defender"])])
+		cards = BattlePlans.shown(game.defs.war, plans, side)
+	_ui.plans.show_cards(cards, can_pick)
+
+
+## The side the viewer plays in the shown battle: 0 attacker, 1 defender, -1 for none (a witness or no battle).
+func _side_index() -> int:
+	var role := str(_view.get("viewer_side", ""))
+	return BattleWindowView.ROLES.find(StringName(role)) if role != "" else -1
+
+
+## Chooses the plan of the coming round (a card's click or its key): only between the rounds of a live battle, and only a
+## plan the side can use. A refused one says why, as a toast.
+func _choose_plan(plan: String) -> void:
+	if not _play.on or _playing or Session.game == null:
+		return
+	var side := _side_index()
+	if side < 0:
+		return
+	var verdict := BattlePlans.card(Session.game.defs.war, BattleLive.plan_state(Session.game), side, plan, "")
+	if not bool(verdict["usable"]):
+		_refused(str(verdict["reason"]))
+		return
+	_pick = plan
+	_refresh_plans()
 	_pointer.show_card()
 
 
@@ -572,6 +644,7 @@ func _ensure_ui() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.build(self)
 	_ui.foot.chosen.connect(_on_footer_chosen)
+	_ui.plans.picked.connect(_choose_plan)
 	_ui.foot.pointed.connect(_on_button_pointed)
 	_ui.close.pressed.connect(_on_close_pressed)
 	_ui.close.mouse_entered.connect(_on_button_pointed.bind(_ui.close, true))

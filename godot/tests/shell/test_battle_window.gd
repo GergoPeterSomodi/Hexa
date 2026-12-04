@@ -150,7 +150,9 @@ func test_it_opens_on_the_line_up_and_fight_round_steps_one_day() -> void:
 	await _frames()
 	var fight := _in_pane(_window.fight_button())
 	var auto := _in_pane(_window.auto_button())
-	assert_almost_eq((fight.position.x + auto.end.x) * 0.5, _window.pane().size.x * 0.5, 1.0, "the pair is centred")
+	# Step 4: the buttons sit right of the plan cards, centred in that place (BattleFooter.ROW_LEFT to the footer's edge).
+	var place := BattleWindow.BORDER + BattleFooter.ROW_LEFT + (BattleWindow.INNER_W - BattleFooter.ROW_LEFT) * 0.5
+	assert_almost_eq((fight.position.x + auto.end.x) * 0.5, place, 1.0, "the pair is centred in the buttons' place")
 	assert_almost_eq(auto.position.x - fight.end.x, float(Tokens.S4), 0.5, "P: an empty place between them")
 	_window.fight_button().pressed.emit()
 	assert_eq([_window.shown_day(), _window.header().round_text()], [1, "Round 1"])

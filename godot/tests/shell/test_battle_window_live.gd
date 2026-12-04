@@ -51,6 +51,17 @@ func _open(home: bool = true, motion: bool = false, slow: bool = true) -> void:
 	await _frames()
 
 
+## The stance orders of a record's list, the plans taken out (step 4: every round records both sides' plan).
+func _stances(list: Array) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for entry: Dictionary in list:
+		var parts: Dictionary = (entry["orders"] as Dictionary).duplicate()
+		parts.erase(BattleRecord.ORDER_PLAN)
+		if not parts.is_empty():
+			out.append({"day": entry["day"], "side": entry["side"], "orders": parts})
+	return out
+
+
 func _frames(n: int = 3) -> void:
 	for _i: int in n:
 		await get_tree().process_frame
@@ -174,8 +185,8 @@ func test_shift_w_is_refused_on_round_one_and_withdraws_from_round_two() -> void
 	assert_eq(_days, [1, 2] as Array[int])
 	assert_eq([_window.is_live(), BattleLive.live(_g)], [false, null])
 	var record := _g.battle_records.back() as BattleRecord
-	assert_eq([_window.shown_record(), record.end["how"], record.orders.size()], [record.id, "withdrew", 1])
-	assert_eq(record.orders[0]["orders"], {"stance": "withdraw"})
+	assert_eq([_window.shown_record(), record.end["how"], _stances(record.orders).size()], [record.id, "withdrew", 1])
+	assert_eq(_stances(record.orders)[0]["orders"], {"stance": "withdraw"})
 	assert_true(_window.result_card().visible)
 	var words := " | ".join(_window.result_card().words())
 	assert_string_contains(words, "pulled out")
@@ -227,7 +238,7 @@ func test_auto_and_shift_a_fight_the_rest_and_the_card_says_which_rounds() -> vo
 	assert_eq([_days.size(), _window.shown_day()], [record.frames.size(), record.frames.size()])
 	assert_true(_window.result_card().visible)
 	assert_string_contains(" | ".join(_window.result_card().words()), "Auto fought rounds 2 to %d." % record.frames.size())
-	assert_eq(record.orders, [] as Array[Dictionary], "P: Auto withdraws the player's army")
+	assert_eq(_stances(record.orders), [] as Array[Dictionary], "P: Auto withdraws the player's army")
 
 
 func test_fought_to_the_end_by_clicks_it_ends_on_the_card_and_can_be_watched_again() -> void:
