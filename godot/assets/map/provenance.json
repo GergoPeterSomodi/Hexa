@@ -1,0 +1,12 @@
+{
+ "made_by": "image model (Gemini), painted sprite sheets, outside the repo; cut with C:/hxr/tools/cut_sheet.py and choked at the edges",
+ "date": "2026-12-04",
+ "sheets": {
+  "settlements": "map-pieces-2/towns-spread.png",
+  "trees": "map-pieces-2/woods-oblique.png",
+  "fields": "map-pieces-1/pieces-fields.png",
+  "relief": "map-pieces-1/pieces-mountains.png"
+ },
+ "licence": "TODO owner: licence and credit line for AI-made art not decided",
+ "status": "pilot, opt-in (graphics/map_pieces_pilot, default off)"
+}

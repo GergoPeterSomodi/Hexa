@@ -1,7 +1,8 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://shell/map/map_scene.gd" id="1_scene"]
 [ext_resource type="Script" path="res://shell/mapview/tile_map_view.gd" id="2_view"]
+[ext_resource type="Script" path="res://shell/mapview/pilot_pieces.gd" id="pilot_pieces"]
 [ext_resource type="Script" path="res://shell/mapview/far_map.gd" id="3_far"]
 [ext_resource type="Script" path="res://shell/input/map_input.gd" id="4_input"]
 [ext_resource type="Script" path="res://shell/map/mode_overlay.gd" id="5_overlay"]
@@ -23,6 +24,9 @@ script = ExtResource("1_scene")
 
 [node name="View" type="Node2D" parent="."]
 script = ExtResource("2_view")
+
+[node name="PilotPieces" type="Node2D" parent="View"]
+script = ExtResource("pilot_pieces")
 
 [node name="Far" type="Node2D" parent="."]
 z_index = 75

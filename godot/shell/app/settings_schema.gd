@@ -126,6 +126,14 @@ const SCHEMA: Dictionary = {
 		"label": "Relief shading",
 		"applies": "immediate",
 	},
+	"graphics/map_pieces_pilot": {  # docs/notes/map-pieces-pilot-2026-12-04.md: read when a map opens; no row yet
+		"type": TYPE_BOOL,
+		"default": false,
+		"page": "",
+		"since": "7",
+		"label": "Map pieces pilot",
+		"applies": "immediate",
+	},
 	"graphics/preload_next_season": {
 		"type": TYPE_BOOL,
 		"default": true,

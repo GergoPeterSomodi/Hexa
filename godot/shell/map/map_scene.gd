@@ -72,6 +72,7 @@ var _last_hovered_country := &""
 @onready var _camera: Camera2D = $Camera
 @onready var _rig: CameraRig = $CameraRig
 @onready var _view: TileMapView = $View
+@onready var _pilot: PilotPiecesLayer = $View/PilotPieces
 @onready var _far: FarMap = $Far
 @onready var _overlay: ModeOverlay = $Overlay
 @onready var _capitals: CapitalMarks = $Capitals
@@ -236,7 +237,7 @@ func _on_game_started() -> void:
 	_preview.clear_marks()
 	_labels.setup(map, MapLabels.capitals_from(game), MapLabels.names_from(game))
 	_view.set_climates(map.cols, map.climate)
-	_view.begin_fill(map.cols, map.rows, func(hex: Vector2i, names: PackedStringArray) -> void: MapCells.fill_hex(map, state, hex, names),
+	_view.begin_fill(map.cols, map.rows, _pilot.begin(map, state, _settings),
 		_hex_under_camera(), MapCells.LAYERS)
 	_view.set_process(false)  # the scene slices the fill by time (_load_step)
 	_loading_map = map

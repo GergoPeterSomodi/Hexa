@@ -419,9 +419,9 @@ func _mount_map_scene(map_id_val: String, seed_val: int) -> void:
 	if _settings != null:
 		scene.preload_next_season = bool(_settings.get_value("graphics/preload_next_season"))
 		scene.texture_quality = str(_settings.get_value("graphics/texture_quality"))
+	scene.configure(_settings)  # before the scene is in the tree: its _ready opens the map with these settings
 	_world.add_child(scene)
 	_map_scene = scene
-	scene.configure(_settings)
 	scene.set_panel(_hud.tile_window())
 	_hud.bind_map_scene(scene)
 	_routes.bind_scene(scene)

@@ -1,0 +1,329 @@
+{
+ "settlements": [
+  {
+   "file": "town_1.png",
+   "src_size": [
+    164,
+    123
+   ],
+   "size": [
+    164,
+    123
+   ]
+  },
+  {
+   "file": "town_2.png",
+   "src_size": [
+    203,
+    148
+   ],
+   "size": [
+    203,
+    148
+   ]
+  },
+  {
+   "file": "town_3.png",
+   "src_size": [
+    242,
+    187
+   ],
+   "size": [
+    242,
+    187
+   ]
+  },
+  {
+   "file": "town_4.png",
+   "src_size": [
+    281,
+    231
+   ],
+   "size": [
+    256,
+    210
+   ]
+  },
+  {
+   "file": "town_5.png",
+   "src_size": [
+    320,
+    351
+   ],
+   "size": [
+    233,
+    256
+   ]
+  }
+ ],
+ "trees": [
+  {
+   "file": "woods_1.png",
+   "src_size": [
+    349,
+    296
+   ],
+   "size": [
+    256,
+    217
+   ]
+  },
+  {
+   "file": "woods_2.png",
+   "src_size": [
+    331,
+    303
+   ],
+   "size": [
+    256,
+    234
+   ]
+  },
+  {
+   "file": "woods_3.png",
+   "src_size": [
+    341,
+    295
+   ],
+   "size": [
+    256,
+    221
+   ]
+  },
+  {
+   "file": "woods_4.png",
+   "src_size": [
+    243,
+    229
+   ],
+   "size": [
+    243,
+    229
+   ]
+  },
+  {
+   "file": "woods_5.png",
+   "src_size": [
+    343,
+    306
+   ],
+   "size": [
+    256,
+    228
+   ]
+  },
+  {
+   "file": "woods_6.png",
+   "src_size": [
+    315,
+    316
+   ],
+   "size": [
+    255,
+    256
+   ]
+  },
+  {
+   "file": "woods_7.png",
+   "src_size": [
+    354,
+    328
+   ],
+   "size": [
+    256,
+    237
+   ]
+  },
+  {
+   "file": "woods_8.png",
+   "src_size": [
+    329,
+    291
+   ],
+   "size": [
+    256,
+    226
+   ]
+  }
+ ],
+ "fields": [
+  {
+   "file": "fields_1.png",
+   "src_size": [
+    336,
+    347
+   ],
+   "size": [
+    248,
+    256
+   ]
+  },
+  {
+   "file": "fields_2.png",
+   "src_size": [
+    335,
+    347
+   ],
+   "size": [
+    247,
+    256
+   ]
+  },
+  {
+   "file": "fields_3.png",
+   "src_size": [
+    336,
+    348
+   ],
+   "size": [
+    247,
+    256
+   ]
+  },
+  {
+   "file": "fields_4.png",
+   "src_size": [
+    342,
+    347
+   ],
+   "size": [
+    252,
+    256
+   ]
+  },
+  {
+   "file": "fields_5.png",
+   "src_size": [
+    336,
+    347
+   ],
+   "size": [
+    248,
+    256
+   ]
+  },
+  {
+   "file": "fields_6.png",
+   "src_size": [
+    335,
+    347
+   ],
+   "size": [
+    247,
+    256
+   ]
+  },
+  {
+   "file": "fields_7.png",
+   "src_size": [
+    336,
+    347
+   ],
+   "size": [
+    248,
+    256
+   ]
+  },
+  {
+   "file": "fields_8.png",
+   "src_size": [
+    342,
+    347
+   ],
+   "size": [
+    252,
+    256
+   ]
+  }
+ ],
+ "relief": [
+  {
+   "file": "mountains_1.png",
+   "src_size": [
+    310,
+    136
+   ],
+   "size": [
+    256,
+    112
+   ]
+  },
+  {
+   "file": "mountains_2.png",
+   "src_size": [
+    359,
+    198
+   ],
+   "size": [
+    256,
+    141
+   ]
+  },
+  {
+   "file": "mountains_3.png",
+   "src_size": [
+    312,
+    189
+   ],
+   "size": [
+    256,
+    155
+   ]
+  },
+  {
+   "file": "mountains_4.png",
+   "src_size": [
+    327,
+    212
+   ],
+   "size": [
+    256,
+    166
+   ]
+  },
+  {
+   "file": "mountains_5.png",
+   "src_size": [
+    390,
+    178
+   ],
+   "size": [
+    256,
+    117
+   ]
+  },
+  {
+   "file": "mountains_6.png",
+   "src_size": [
+    340,
+    279
+   ],
+   "size": [
+    256,
+    210
+   ]
+  },
+  {
+   "file": "mountains_7.png",
+   "src_size": [
+    372,
+    249
+   ],
+   "size": [
+    256,
+    171
+   ]
+  },
+  {
+   "file": "mountains_8.png",
+   "src_size": [
+    338,
+    253
+   ],
+   "size": [
+    256,
+    192
+   ]
+  }
+ ]
+}
