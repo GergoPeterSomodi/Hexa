@@ -48,6 +48,7 @@ var _view: TileMapView = null
 var _tokens: ArmyTokens = null
 var _route: PathMarks = null
 var _stored: PathMarks = null
+var _walk_lines: WalkLines = null
 var _look: StringName = PathMarks.LOOK_RIBBON
 var _menu: HexMenu = null
 var _army := -1
@@ -96,6 +97,10 @@ func _ready() -> void:
 	_stored = PathMarks.new()
 	_stored.setup(_view)
 	add_child(_stored)
+	_walk_lines = WalkLines.new()  # the route of a walk in progress (issue 520), fed by the tokens' poses
+	_walk_lines.setup(_view)
+	add_child(_walk_lines)
+	_tokens.poses_shown.connect(_on_poses_shown)
 	_set_look_all()
 	_menu = HexMenu.new()  # the hex menu (L19): no army of yours selected, a right click or O on an own hex
 	add_child(_menu)
@@ -612,6 +617,16 @@ func _on_view_moved(_zoom_now: float, _visible_rect: Rect2) -> void:
 	_scene.map_input().refresh_hover()
 
 
+func _on_poses_shown(poses: Array[Dictionary]) -> void:
+	_walk_lines.set_viewer(Session.player_tag())
+	_walk_lines.show_poses(poses)
+
+
+## The route lines of the walks in progress (WalkLines), for the tests and the pictures.
+func walk_lines() -> WalkLines:
+	return _walk_lines
+
+
 func _sync_zoom() -> void:
 	var z := _scene.zoom()
 	if not is_equal_approx(z, _zoom):
@@ -619,6 +634,7 @@ func _sync_zoom() -> void:
 		_tokens.set_zoom(z)
 		_route.set_zoom(z)
 		_stored.set_zoom(z)
+		_walk_lines.set_zoom(z)
 		_highlight.set_zoom(z)
 		_edge.set_zoom(z)
 
@@ -712,6 +728,7 @@ func _set_look_all() -> void:
 	if _route != null:
 		_route.set_look(_look)
 		_stored.set_look(_look)
+		_walk_lines.set_look(_look)
 
 
 ## The preview with `beyond` added: one byte a hex, 1 where the hex is out of supply for the player (SupplyView.at), and `from`,

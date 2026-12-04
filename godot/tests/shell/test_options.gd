@@ -324,7 +324,7 @@ func test_game_page_shows_the_milestone_three_rows_and_the_two_works_rows_of_mil
 	for row: OptionRow in options.page_rows(&"game"):
 		keys.append(row.key())
 	keys.sort()
-	assert_eq(keys, ["game/autosave", "game/battles_at_end", "game/confirm_moves", "game/confirm_works", "game/movement", "game/preview_on_map", "game/season_report", "game/task_flag"], "M6: the movement replay row shows; moves in the month: Confirm risky moves; BB7: Battles at End season")
+	assert_eq(keys, ["game/autosave", "game/battles_at_end", "game/confirm_moves", "game/confirm_works", "game/movement", "game/preview_on_map", "game/season_report", "game/task_flag", "game/walk_pace"], "M6: the movement replay row shows; moves in the month: Confirm risky moves; BB7: Battles at End season")
 	assert_true(options.option_row("game/battles_at_end").visible, "BB7: the Battles at End season row shows")
 	assert_true(options.option_row("game/confirm_moves").visible)
 	assert_eq(options.option_row("game/confirm_moves").key(), "game/confirm_moves", "Confirm risky moves on the Game page")

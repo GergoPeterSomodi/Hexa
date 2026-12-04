@@ -14,7 +14,12 @@ const INFO := {"build": "0.3.0", "name": "Loss", "saved_unix": 1700000000, "play
 var _dirs: Array[String] = []
 
 
+func before_each() -> void:
+	MovementPhase.end_turn_leg = true  # these tests keep the R22a End-turn leg (switched off for the game by issue 524)
+
+
 func after_each() -> void:
+	MovementPhase.end_turn_leg = false
 	for dir: String in _dirs:
 		for file: String in DirAccess.get_files_at(dir):
 			DirAccess.remove_absolute(dir.path_join(file))

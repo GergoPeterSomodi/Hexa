@@ -18,9 +18,11 @@ func before_each() -> void:
 	_g = ArmyFixture.game()
 	_g.turn = SUMMER_1480
 	Movement.clear_test_hostility()
+	MovementPhase.end_turn_leg = true  # issue 524 switched the leg off for the game; these tests keep the rule itself
 
 
 func after_each() -> void:
+	MovementPhase.end_turn_leg = false
 	Movement.clear_test_hostility()
 
 

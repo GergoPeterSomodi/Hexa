@@ -71,7 +71,7 @@ func setup() -> void:
 	flow.replay_start = func(speed: StringName) -> bool: return replay.start(speed, ai_turn.replay_focus())
 	flow.replay_skip = replay.skip
 	flow.live_skip = replay.skip_live
-	replay.live_speed = flow.speed
+	replay.live_speed = flow.speed; replay.pace = flow.pace
 	flow.hold_ribbons = _hold_ribbons
 	decisions.emptied.connect(flow.decisions_done)
 	flow.decisions_start = func(_on_done: Callable) -> bool:

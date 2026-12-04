@@ -564,11 +564,10 @@ func test_a_season_of_moves_through_the_app() -> void:
 	await _march_beside(vp, app, turin)
 	var second_hex := _army(second).hex
 	await _end_season(vp, app)
-	# Issue 474 (owner playtest 2026-11-27, moves-build-spec.md R22a): End turn walks the standing march's next leg, with the
-	# next season's points.
-	assert_ne(_army(second).hex, second_hex, "P: End turn does not move the standing march (issue 474)")
+	# Issue 524: the End-turn leg is off; the army that walked at the click stands still in the new season, its march kept.
+	assert_eq(_army(second).hex, second_hex, "#524: the new season opens with the standing march standing still")
 	assert_true(_army(second).hex == NICE or _army(second).order == Army.ORDER_MARCH, "there, or still marching")
-	assert_true(_army(second).points < Allowance.full(Session.game, _army(second)), "the leg spent the next season's points")
+	assert_eq(_army(second).points, Allowance.full(Session.game, _army(second)), "with the new season's points whole")
 	await _close_report(vp, app)
 	await _attack_como(vp, app, turin)
 	await _the_computer_answers(vp, app, turin, second)
@@ -699,7 +698,6 @@ func _walk_on_past_the_stop(vp: SubViewport, app: App, army: int) -> void:
 	var here := _army(army).hex
 	await _end_season(vp, app)
 	await _close_report(vp, app)
-	assert_ne(_army(army).hex, here, "P: the End turn after the order walks nothing (issue 474)")
 	for _season: int in 4:
 		await _end_season(vp, app)
 		await _close_report(vp, app)

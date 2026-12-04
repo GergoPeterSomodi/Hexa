@@ -417,6 +417,15 @@ const SCHEMA: Dictionary = {
 		"label": "Movement replay speed",
 		"applies": "immediate",
 	},
+	"game/walk_pace": {
+		"type": TYPE_INT,
+		"default": 100,
+		"range": [20, 200],
+		"page": "game",
+		"since": "6",
+		"label": "Walking speed (percent)",
+		"applies": "immediate",
+	},
 	"game/confirm_moves": {
 		"type": TYPE_BOOL,
 		"default": true,

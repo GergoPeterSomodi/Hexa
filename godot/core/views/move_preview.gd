@@ -63,12 +63,17 @@ static func _make_reach(game: Game, army_id: int) -> Dictionary:
 	var a := Armies.by_id(game, army_id)
 	if a == null:
 		return {"season": PackedInt32Array(), "next": PackedInt32Array()}
+	if a.points <= 0:  # #522: no movement left this season, so no reach (green area and edge) until the next season
+		return {"season": PackedInt32Array(), "next": PackedInt32Array()}
 	var mp := Movement.mp_of(game, a)
 	var steps := StepCosts.of(game.map, game.defs)
 	var allowed := MarchKnow.discovered_only(game, a.tag, Movement.open_mask(game, a.tag))  # #487: no reach in the unknown
 	var winter := Calendar.is_winter(game.turn)
-	var season := _indices(PathSearch.reach(game.map, steps, allowed, a.hex, mp, winter))
-	var next := _indices(PathSearch.reach(game.map, steps, allowed, a.hex, 2 * mp, winter))
+	var left := mini(a.points, mp)  # the points the army has left this season (an army that walked some has fewer)
+	var season := _indices(PathSearch.reach(game.map, steps, allowed, a.hex, left, winter))
+	if season.size() <= 1:  # #522: not one step left to take this season (the own hex only): no reach until the next season
+		return {"season": PackedInt32Array(), "next": PackedInt32Array()}
+	var next := _indices(PathSearch.reach(game.map, steps, allowed, a.hex, left + mp, winter))
 	return {"season": season, "next": next}
 
 

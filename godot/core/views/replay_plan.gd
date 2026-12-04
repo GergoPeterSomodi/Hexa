@@ -20,7 +20,11 @@ extends RefCounted
 
 ## Seconds a shown step takes at each speed (`game/movement`). `instant` is not a plan: MoveReplay refuses it.
 const STEP_SECONDS := {&"normal": 0.32, &"slow": 0.8}
-## The longest a replay runs, in seconds, however many ticks it has.
+## The walking pace (the setting game/walk_pace, issue 521) in percent of the speed's seconds a step: 100 is the speed as it is,
+## 40 turns normal (0.32 s) into slow's 0.8 s, 21 is about 1.5 s, PACE_MIN the slowest. Set before setup.
+const PACE_MIN := 20
+const PACE_MAX := 200
+## The longest a replay runs, in seconds, however many ticks it has (longer at a pace under 100: the cap grows with it).
 const MAX_SECONDS := 9.6
 ## The shortest a shown step gets, in seconds.
 const MIN_STEP := 0.064
@@ -38,6 +42,8 @@ var _duration := 0.0
 var _time := 0.0
 ## The hexes in view at the replay's start (set_focus); an empty rect times every seen step (M6).
 var _focus := Rect2i()
+## The walking pace in percent (see PACE_MIN); set before setup.
+var pace := 100
 
 
 ## A battle at `hex` that began at movement `tick` (the step that ends on the hex). `shown` is what the viewer may see of it.
@@ -139,10 +145,10 @@ func setup(records: Array[Dictionary], speed: StringName) -> void:
 	var shown_count := 0
 	for t: int in range(1, last_tick + 1):
 		shown_count += shown_tick[t]
-	var base := float(STEP_SECONDS.get(speed, STEP_SECONDS[&"normal"]))
+	var base := step_seconds(speed, pace)
 	var step := base
 	if shown_count > 0:
-		step = minf(base, maxf(MIN_STEP, MAX_SECONDS / float(shown_count)))
+		step = minf(base, maxf(MIN_STEP, MAX_SECONDS * maxf(1.0, 100.0 / float(clampi(pace, PACE_MIN, PACE_MAX))) / float(shown_count)))
 	var tick_start := PackedFloat64Array()
 	tick_start.resize(last_tick + 2)
 	tick_start.fill(0.0)
@@ -155,6 +161,11 @@ func setup(records: Array[Dictionary], speed: StringName) -> void:
 	_duration = maxf(0.0, tick_start[last_tick + 1]) if last_tick > 0 else 0.0
 	if _walks.any(func(w: Dictionary) -> bool: return bool(w["closing"]) and (w["timed"] as PackedByteArray).has(1)):
 		_duration += ARRIVE_HOLD
+
+
+## The seconds a shown step takes at `speed` (an unknown one takes normal) and `pace` percent (clamped to PACE_MIN..PACE_MAX).
+static func step_seconds(speed: StringName, pace_percent: int = 100) -> float:
+	return float(STEP_SECONDS.get(speed, STEP_SECONDS[&"normal"])) * 100.0 / float(clampi(pace_percent, PACE_MIN, PACE_MAX))
 
 
 ## The seconds the whole replay takes (0 for nothing to show).
@@ -184,8 +195,9 @@ func skip() -> void:
 ## Where each walk is now, one Dictionary a walk not yet finished, in record order: {army, tag, from, to, t, shown}. A walk
 ## that waits (before its first step, or between two steps) is at `from` with `to` the same hex and t 0. `shown` is false
 ## for a step the viewer did not see. A finished walk is left out: its army is then drawn where the core put it. A done walk
-## has no pose, and an army with several walks has the pose of its first unfinished one. A closing walk's pose also carries
-## `last` before its first step begins and `lead` from then on (the camera follows it).
+## has no pose, and an army with several walks has the pose of its first unfinished one. Every pose carries
+## `ahead` (issue 520): the hexes of the walk after the step in progress, the route line the viewer still sees ahead of the army.
+## A closing walk's pose also carries `last` before its first step begins and `lead` from then on (the camera follows it).
 func poses() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var posed := {}
@@ -366,8 +378,9 @@ func _pose(w: Dictionary) -> Dictionary:
 		var army := int(w["army"])
 		var tag := StringName(w["tag"])
 		if _time < starts[i]:
-			return {"army": army, "tag": tag, "from": path[i], "to": path[i], "t": 0.0, "shown": seen[i] == 1}
+			return {"army": army, "tag": tag, "from": path[i], "to": path[i], "t": 0.0, "shown": seen[i] == 1,
+				"ahead": path.slice(i + 1)}
 		var span := ends[i] - starts[i]
 		return {"army": army, "tag": tag, "from": path[i], "to": path[i + 1],
-			"t": clampf((_time - starts[i]) / span, 0.0, 1.0), "shown": _shown_step(seen, i)}
+			"t": clampf((_time - starts[i]) / span, 0.0, 1.0), "shown": _shown_step(seen, i), "ahead": path.slice(i + 2)}
 	return {}

@@ -10,6 +10,9 @@ extends Node2D
 
 const LAYER_Z := 88
 
+## The poses show_poses drew (issue 520: the route line of a walk follows them).
+signal poses_shown(poses: Array[Dictionary])
+
 var _view: TileMapView = null
 var _tokens: Dictionary = {}  # "x,y,tag" -> ArmyToken
 ## "x,y,tag" -> {token (ArmyView's dictionary), colour, walking (the walking army ids drawn now)}: what a token is redrawn from.
@@ -207,6 +210,7 @@ func set_zoom(zoom: float) -> void:
 ## and `to` at fraction `t`, and is hidden for a step the viewer did not see. The token of a walking army is hidden while it
 ## walks. An empty list takes the walkers away and shows every token again.
 func show_poses(poses: Array[Dictionary]) -> void:
+	poses_shown.emit(poses)
 	if poses.is_empty():
 		_free_walkers()
 		_poses_up = false

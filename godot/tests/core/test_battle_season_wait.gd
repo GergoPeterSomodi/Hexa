@@ -14,11 +14,13 @@ var _dir := ""
 
 
 func before_each() -> void:
+	MovementPhase.end_turn_leg = true  # these tests keep the R22a End-turn leg (switched off for the game by issue 524)
 	Movement.clear_test_hostility()
 	_dir = "user://test_season_wait_%d/" % Time.get_ticks_usec()
 
 
 func after_each() -> void:
+	MovementPhase.end_turn_leg = false
 	if DirAccess.dir_exists_absolute(_dir):
 		for f: String in DirAccess.get_files_at(_dir):
 			DirAccess.remove_absolute(_dir + f)

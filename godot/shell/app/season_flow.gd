@@ -554,6 +554,13 @@ func speed() -> StringName:
 	return StringName(_setting("game/movement", "normal"))
 
 
+## The walking pace of the replays and live walks in percent of the speed's seconds a step (the setting game/walk_pace, #521):
+## 100 is today's, 40 makes normal as slow as `slow`, 20 is the slowest.
+func pace() -> int:
+	var set := int(settings.get_value("game/walk_pace")) if settings != null else 100
+	return clampi(set, ReplayPlan.PACE_MIN, ReplayPlan.PACE_MAX)
+
+
 func _hold(on: bool) -> void:
 	if hold_ribbons.is_valid():
 		hold_ribbons.call(on)

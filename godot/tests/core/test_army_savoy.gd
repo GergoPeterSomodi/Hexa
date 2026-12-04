@@ -28,6 +28,7 @@ var _g: Game = null
 
 ## Savoy on the 1480 scenario: calm weather, Normal taxes, the treasury at 1,500 and iron at 20, Turin a town of 10,000.
 func before_each() -> void:
+	MovementPhase.end_turn_leg = true  # these tests keep the R22a End-turn leg (switched off for the game by issue 524)
 	_g = EconomyFixture.game(SAV, false, true, EconomyFixture.SEED, false)
 	Movement.clear_test_hostility()
 	var c := Countries.by_tag(_g, SAV)
@@ -40,6 +41,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	MovementPhase.end_turn_leg = false
 	Movement.clear_test_hostility()
 
 

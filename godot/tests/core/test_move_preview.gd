@@ -53,6 +53,24 @@ func test_reach_of_an_army_with_a_company_raised_this_season_is_that_of_any_army
 	assert_eq([got.season, got.next], [want.season, want.next])
 
 
+func test_reach_of_an_army_with_no_movement_left_is_empty_until_the_next_season() -> void:
+	var a := ArmyFixture.army(_g, ArmyFixture.TAG, _gen_hex(), 0, 1)
+	assert_gt((MovePreview.reach(_g, ArmyFixture.TAG, a.id).season as PackedInt32Array).size(), 1, "it has a reach to start with")
+	var full := (MovePreview.reach(_g, ArmyFixture.TAG, a.id).season as PackedInt32Array).size()
+	Armies.set_points(_g, a, 1)
+	_g.version += 1
+	var some := (MovePreview.reach(_g, ArmyFixture.TAG, a.id).season as PackedInt32Array).size()
+	assert_true(some == 0 or some < full, "with one point left the reach is the one point's (or empty when no step costs one)")
+	Armies.set_points(_g, a, 0)
+	_g.version += 1
+	var r := MovePreview.reach(_g, ArmyFixture.TAG, a.id)
+	assert_true((r.season as PackedInt32Array).is_empty(), "#522: no green area with no movement left")
+	assert_true((r.next as PackedInt32Array).is_empty(), "#522: and no next-season hatch either")
+	Allowance.refill(_g)
+	_g.version += 1
+	assert_gt((MovePreview.reach(_g, ArmyFixture.TAG, a.id).season as PackedInt32Array).size(), 1, "the next season gives it back")
+
+
 func test_reach_of_a_foreign_army_is_empty_for_the_player() -> void:
 	var foreign := ArmyFixture.army(_g, ArmyFixture.other_tag(_g), _foreign_land(), 0, 1)
 	var r := MovePreview.reach(_g, ArmyFixture.TAG, foreign.id)

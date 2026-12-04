@@ -80,6 +80,18 @@ func show_route(preview: Dictionary, thin: bool = false) -> void:
 	_rebuild()
 
 
+## Draws a line through map points (the walk of an army in progress, issue 520): the line only, no stops or crossings.
+func show_points(points: Array[Vector2]) -> void:
+	_thin = false
+	_points = points.duplicate()
+	_warn = PackedByteArray()
+	_warn.resize(_points.size())
+	_stops.clear()
+	_crossings.clear()
+	_pins.clear()
+	_rebuild()
+
+
 ## Forgets the route and redraws nothing.
 func clear_route() -> void:
 	_points.clear()

@@ -47,6 +47,8 @@ var _pending_battles: Array[Dictionary] = []
 var _battle_hexes: Array[Vector2i] = []
 ## () -> StringName, set by GameRequests: the speed a live walk plays at (instant under reduce motion). Unset: normal.
 var live_speed: Callable = Callable()
+## () -> int: the walking pace in percent (ReplayPlan.pace; the setting game/walk_pace), for every plan this makes.
+var pace: Callable = Callable()
 ## The live batch (an act's walks and battle events, kept while no season runs) and its battle record; played from the next frame.
 var _live: Array[Dictionary] = []
 var _live_battles: Array[Dictionary] = []
@@ -187,6 +189,8 @@ func _make_plan(walks: Array[Dictionary], battles: Array[Dictionary], speed: Str
 	var chained := ReplayPlan.chain(walks)
 	var plan := ReplayPlan.new()
 	plan.set_focus(focus)
+	if pace.is_valid():
+		plan.pace = int(pace.call())
 	var hexes: Array[Vector2i] = []
 	for b: Dictionary in ReplayMarks.battles(chained, battles, Session.game, Session.player_tag()):
 		var hex := b["hex"] as Vector2i
