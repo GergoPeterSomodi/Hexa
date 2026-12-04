@@ -264,11 +264,14 @@ jobs:
   # (fill, season swap, chunk rebuild, one build) and the memory limits fail the job; the runner is about twice as slow
   # as the PC the limits were read on, hence --cpu-scale. The software renderer draws the whole-map zooms so slowly that the
   # fixed 240 frames a pan did not finish in 30 minutes: --pan-seconds ends a timed pan after 10 s (at least 10 frames).
+  # The step limit is wall time, not a row: on the runner the fill took 1,301 s and 2,294 s (the night of 1 and 3 December),
+  # the season swaps 801 s, and the measure was still running when the 45-minute step limit ended it (#491). The job limit
+  # sits above the step's; both are set from those nights, to be tightened once a full run has been timed.
   perf-map:
     name: map speed (fake Europe)
     if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 165
     steps:
       - uses: actions/checkout@v4
       - name: Set up Godot
@@ -286,7 +289,7 @@ jobs:
         run: |
           "$GODOT" --headless --path godot --import > import.log 2>&1 || { cat import.log; exit 1; }
       - name: Measure (section 9 table in the job summary)
-        timeout-minutes: 45
+        timeout-minutes: 150
         run: |
           set -uo pipefail
           xvfb-run -a -s "-screen 0 1920x1080x24" "$GODOT" --path godot --rendering-driver opengl3 \

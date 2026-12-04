@@ -325,6 +325,7 @@ python -m unittest tests/test_bake_ui.py
 # Rebuild the committed scenario files (pins, owner bytes, map digest); --scenario=<id> picks one
 "$GODOT" --headless --path godot -s res://tools/build_scenario.gd
 
+# GUT tests: use tools/run_gut.py (it gives every run its own scratch user:// folder). A bare gut_cmdln call is refused unless HEXA_TEST_SANDBOX and APPDATA point at a scratch folder, so tests can never write into the player's saves.
 # GUT tests, headless, with a JUnit report (includes tests/shell/test_ui_monkey.gd)
 "$GODOT" --headless --path godot -s res://addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit -gjunit_xml_file=gut-junit.xml
 

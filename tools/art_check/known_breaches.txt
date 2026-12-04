@@ -1,0 +1,25 @@
+# Known breaches of map-art-standard section 12 on the atlases as they are (see check_map_art.py).
+# One key per line; a key listed here is reported but does not fail. Remove a line when it is fixed.
+full/ground: density below 2.0 texel per map px
+full/ground: ground value p50 outside 0.55 to 0.85
+full/ground: saturation p95 above 0.55
+full/pieces_0: density below 2.0 texel per map px
+full/pieces_1: density below 2.0 texel per map px
+full/pieces_2: density below 2.0 texel per map px
+full/pieces_2: saturation p95 above 0.65
+full/relief: partial-alpha edge share below 0.25
+full/trees: partial-alpha edge share below 0.25
+full/trees: saturation p95 above 0.65
+half/coast_0: density below 1.0 texel per map px
+half/coast_1: density below 1.0 texel per map px
+half/ground: density below 1.0 texel per map px
+half/ground: ground value p50 outside 0.55 to 0.85
+half/ground: saturation p95 above 0.55
+half/marks: density below 1.0 texel per map px
+half/pieces_0: density below 1.0 texel per map px
+half/pieces_1: density below 1.0 texel per map px
+half/pieces_2: density below 1.0 texel per map px
+half/pieces_2: saturation p95 above 0.65
+half/relief: partial-alpha edge share below 0.25
+half/shade: density below 1.0 texel per map px
+half/trees: saturation p95 above 0.65

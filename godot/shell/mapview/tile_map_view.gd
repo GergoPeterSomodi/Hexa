@@ -9,7 +9,8 @@
 ## then the marks (OVERLAYS). The parchment map over it takes the ground and the lines away (set_ground_shown,
 ## set_lines_alpha).
 ##
-## Seasons: every layer but two shares the season's TileSet (TilesetBuilder), which has three climate slots a source; a
+## Seasons: every layer but the standing ones (relief, trees: their own TileSet at half scale, see _scale_for) and the two
+## that are not the season's (the grid and the marks) shares the season's TileSet (TilesetBuilder), which has three climate slots a source; a
 ## cell is set with the slot of its hex's climate (set_climates), so a season swap writes no cell. Godot rebuilds a
 ## TileMapLayer when its TileSet changes (about 1 ms for 1,000 cells), so two things keep a swap from stopping the game:
 ## the grid and the marks have a TileSet of their own that is the same in every season (they never swap), and every
@@ -68,6 +69,7 @@ var _chunk := CHUNK
 var _climate := PackedByteArray()
 var _layer_names: Array[String] = []  # every layer, in stacking order
 var _layer_at: Dictionary[String, int] = {}
+var _standing: Array[bool] = []  # per layer: a standing layer (relief, trees), on TilesetBuilder.standing_set
 var _specs: Array[Array] = []  # per layer: [z index, kind]
 var _whole: Array[TileMapLayer] = []  # per layer: the layer of a WHOLE name, else null
 var _chunks: Dictionary[Vector2i, Array] = {}  # chunk -> per layer: its TileMapLayer or null
@@ -94,6 +96,7 @@ var _fill_at := 0
 var _fill_total := 0
 var _fill_done := 0
 var _swap_to: TileSet = null
+var _swap_standing: TileSet = null
 var _swap_scale := Vector2.ONE
 var _swap_chunks: Array[Vector2i] = []
 var _swap_focus := Rect2i()
@@ -133,6 +136,7 @@ func setup(tiles: TilesetBuilder) -> void:
 		_layer_at[layer_name] = _layer_names.size()
 		_layer_names.append(layer_name)
 		_specs.append(spec)
+		_standing.append(layer_name == "relief" or layer_name.begins_with("trees"))
 		var blend: Material = null
 		var parent: Node = self
 		match str(spec[1]):
@@ -231,6 +235,7 @@ func begin_season_swap(tiles: TilesetBuilder, focus: Rect2i = Rect2i()) -> void:
 	_slots = tiles.slots
 	_half = tiles.half
 	_swap_to = tiles.tile_set
+	_swap_standing = tiles.standing_set
 	_swap_scale = Vector2(2.0, 2.0) if _half else Vector2.ONE
 	_swap_focus = focus
 	_swap_chunks.clear()
@@ -263,11 +268,13 @@ func swap_step(budget_ms: float) -> bool:
 		var chunk := _swap_chunks[_swap_at]
 		var layers: Array = _chunks[chunk] if _chunks.has(chunk) else []
 		while _swap_layer < layers.size():
-			var layer := layers[_swap_layer] as TileMapLayer
+			var k := _swap_layer
+			var layer := layers[k] as TileMapLayer
 			_swap_layer += 1
-			if layer != null and (layer.tile_set != _swap_to or layer.scale != _swap_scale):
-				layer.tile_set = _swap_to
-				layer.scale = _swap_scale
+			var to := _swap_standing if _standing[k] else _swap_to
+			if layer != null and (layer.tile_set != to or layer.scale != _scale_for(k)):
+				layer.tile_set = to
+				layer.scale = _scale_for(k)
 				layer.update_internals()  # the rebuild happens here, inside the slice, not at the end of the frame
 				if SimClock.usec() >= until:
 					return _finish_swap_step()
@@ -374,6 +381,13 @@ func _layer_of(k: int, cell: Vector2i, make: bool) -> TileMapLayer:
 	return layer
 
 
+## The scale of layer k: the half quality's TileSets are half size, so its layers are drawn at 2x. A standing layer's
+## TileSet has cells twice the size (its pictures are 2x masters), so it goes at half of that: the picture keeps its size.
+func _scale_for(k: int) -> Vector2:
+	var base := Vector2(2.0, 2.0) if _half else Vector2.ONE
+	return base * 0.5 if _standing[k] else base
+
+
 ## A TileMapLayer for a layer of the table in a chunk, in the place its stacking order gives it under its parent (equal
 ## depths are drawn in tree order, so the layers keep the order of the table, and a layer's chunks follow each other).
 func _new_layer(k: int, chunk: Vector2i) -> TileMapLayer:
@@ -382,10 +396,13 @@ func _new_layer(k: int, chunk: Vector2i) -> TileMapLayer:
 	var spec := _specs[k]
 	layer.name = layer_name.to_pascal_case() if chunk == Vector2i.ZERO else "%s_%d_%d" % [layer_name.to_pascal_case(), chunk.x, chunk.y]
 	var uses_marks := _marks_set != null and WHOLE.has(layer_name)
-	layer.tile_set = _marks_set if uses_marks else _tiles.tile_set
-	layer.scale = Vector2(2.0, 2.0) if (_half and not uses_marks) else Vector2.ONE
+	layer.tile_set = _marks_set if uses_marks else (_tiles.standing_set if _standing[k] else _tiles.tile_set)
+	layer.scale = Vector2.ONE if uses_marks else _scale_for(k)
 	layer.z_index = int(spec[0])
 	layer.material = _materials[k]
+	# Map atlases only (map-art-standard section 7): the layers sample mipmaps, so a 50 % view does not skip texels.
+	# The UI kit is drawn elsewhere and keeps the default filter.
+	layer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	layer.y_sort_enabled = str(spec[1]) == "stand"
 	layer.visible = not _hidden.get(layer_name, false)
 	layer.modulate.a = _layer_alpha(k)
@@ -424,9 +441,9 @@ func clear() -> void:
 				layer.queue_free()
 		if chunk != Vector2i.ZERO:
 			_chunks.erase(chunk)
-	_clear_edge_chunks(_lines, _line_chunks)
-	_clear_edge_chunks(_borders, _border_chunks)
-	_clear_edge_chunks(_areas, _area_chunks)
+	EdgeChunks.clear_chunks(_lines, _line_chunks)
+	EdgeChunks.clear_chunks(_borders, _border_chunks)
+	EdgeChunks.clear_chunks(_areas, _area_chunks)
 
 
 # ----- the sliced fill ----------------------------------------------------------------------------------------------
@@ -561,17 +578,17 @@ func _process(_delta: float) -> void:
 ## Rivers, streams and roads of one chunk (EdgeLines.for_chunk): one mesh node for the chunk, replaced when the
 ## chunk's lines change; no lines frees it.
 func set_chunk_lines(chunk: Vector2i, lines: Array[Dictionary]) -> void:
-	_set_chunk_edge_layer(_lines, _line_chunks, "Lines", chunk, lines)
+	EdgeChunks.set_chunk(_lines, _line_chunks, "Lines", chunk, lines)
 
 
 ## The chunks that have a line node.
 func line_chunks() -> Array[Vector2i]:
-	return _edge_chunk_keys(_line_chunks)
+	return EdgeChunks.keys_of(_line_chunks)
 
 
 ## All the lines of the map at once (the trial's way): cut at the chunk borders, one node a chunk.
 func set_lines(lines: Array[Dictionary]) -> void:
-	_clear_edge_chunks(_lines, _line_chunks)
+	EdgeChunks.clear_chunks(_lines, _line_chunks)
 	var cut := EdgeLines.cut(lines)
 	for chunk: Vector2i in cut:
 		var list: Array[Dictionary] = []
@@ -585,17 +602,17 @@ func set_lines(lines: Array[Dictionary]) -> void:
 ## Country borders and inner tinted bands of one chunk (BorderLines.for_chunk): one mesh node for the chunk,
 ## replaced when the chunk's borders change; [] frees it.
 func set_chunk_borders(chunk: Vector2i, lines: Array[Dictionary]) -> void:
-	_set_chunk_edge_layer(_borders, _border_chunks, "Borders", chunk, lines)
+	EdgeChunks.set_chunk(_borders, _border_chunks, "Borders", chunk, lines)
 
 
 ## The chunks that have a border node.
 func border_chunks() -> Array[Vector2i]:
-	return _edge_chunk_keys(_border_chunks)
+	return EdgeChunks.keys_of(_border_chunks)
 
 
 ## Builds every border chunk of `map` from `owner` and `palette`.
 func set_borders(map: MapData, owner: PackedByteArray, palette: PackedColorArray) -> void:
-	_clear_edge_chunks(_borders, _border_chunks)
+	EdgeChunks.clear_chunks(_borders, _border_chunks)
 	if map == null:
 		return
 	var chunks_x := ceili(float(map.cols) / float(EdgeLines.CHUNK))
@@ -626,49 +643,17 @@ func set_borders_visible(value: bool) -> void:
 ## The castle-area dashed lines of one chunk (AreaLines.for_chunk, each with its "colour" set): one mesh node for the chunk,
 ## replaced when the chunk's lines change; [] frees it. M7 6.3: z 82, under the borders.
 func set_chunk_areas(chunk: Vector2i, lines: Array[Dictionary]) -> void:
-	_set_chunk_edge_layer(_areas, _area_chunks, "Areas", chunk, lines)
+	EdgeChunks.set_chunk(_areas, _area_chunks, "Areas", chunk, lines)
 
 
 ## The chunks that have an area node.
 func area_chunks() -> Array[Vector2i]:
-	return _edge_chunk_keys(_area_chunks)
+	return EdgeChunks.keys_of(_area_chunks)
 
 
 ## Frees every area node (the gate went off, a peace, a new game).
 func clear_areas() -> void:
-	_clear_edge_chunks(_areas, _area_chunks)
-
-
-func _set_chunk_edge_layer(parent: Node2D, store: Dictionary[Vector2i, EdgeLineLayer], prefix: String,
-		chunk: Vector2i, lines: Array[Dictionary]) -> void:
-	if store.has(chunk):
-		var old := store[chunk]
-		if parent != null and old.get_parent() == parent:
-			parent.remove_child(old)
-		old.queue_free()
-		store.erase(chunk)
-	if lines.is_empty():
-		return
-	var node := EdgeLineLayer.new()
-	node.name = "%s_%d_%d" % [prefix, chunk.x, chunk.y]
-	parent.add_child(node)
-	node.set_lines(lines)
-	store[chunk] = node
-
-
-func _clear_edge_chunks(parent: Node2D, store: Dictionary[Vector2i, EdgeLineLayer]) -> void:
-	for chunk: Vector2i in store:
-		var old := store[chunk]
-		if parent != null and old.get_parent() == parent:
-			parent.remove_child(old)
-		old.queue_free()
-	store.clear()
-
-
-func _edge_chunk_keys(store: Dictionary[Vector2i, EdgeLineLayer]) -> Array[Vector2i]:
-	var out: Array[Vector2i] = []
-	out.assign(store.keys())
-	return out
+	EdgeChunks.clear_chunks(_areas, _area_chunks)
 
 
 # ----- under the parchment ------------------------------------------------------------------------------------------
