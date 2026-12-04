@@ -10,6 +10,7 @@ const SETTING := "map/ground_look"
 
 var _scene: MapScene = null
 var _blend: GroundBlend = null
+var _fields: FieldLayer = null  # the plain fields, over the blended ground (spec 2; with the blend only)
 var _game: Game = null  # the game the blend was set up for
 var _season := ""
 var _soft := false
@@ -25,13 +26,15 @@ func tick(settings: Settings) -> void:
 	var game := Session.game
 	var want := settings != null and str(settings.get_value(SETTING)) == "blend" and game != null and game.map != null
 	if not want:
-		if _blend != null or _soft:
+		if _blend != null or _soft or _fields != null:
 			_off()
 		return
 	if _blend == null or _game != game:
 		_begin(game)
 	_blend.sync(game)
 	_blend.visible = _scene.view().ground_shown()
+	_fields.sync(game)
+	_fields.visible = FieldLayer.enabled and _scene.view().ground_shown()
 	if _season != _scene.season:
 		_season = _scene.season
 		_blend.set_season(_season)
@@ -49,8 +52,14 @@ func _begin(game: Game) -> void:
 		_blend.name = "GroundBlend"
 		_scene.add_child(_blend)
 		_scene.move_child(_blend, _scene.view().get_index())  # under the tile view: its layers draw over the ground
+	if _fields == null:
+		_fields = FieldLayer.new()
+		_fields.name = "PlainFields"
+		_scene.add_child(_fields)
+		_scene.move_child(_fields, _scene.view().get_index())  # between the ground and the tile view: shade and trees draw over the fields
 	_game = game
 	_blend.setup(game.map, GroundTextures.load_array(_scene.is_half_textures()))
+	_fields.setup(game.map)
 	_season = ""
 	_scene.view().set_layer_visible("ground", false)
 
@@ -61,6 +70,9 @@ func _off() -> void:
 		_blend = null
 		_game = null
 		_scene.view().set_layer_visible("ground", true)
+	if _fields != null:
+		_fields.queue_free()
+		_fields = null
 	_set_soft(false)
 
 

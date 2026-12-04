@@ -4,6 +4,8 @@
 ##   --plan=a      close-1 at 200 % with the owner tint, the sight veil, the slope shade and the ground fringe switched off
 ##                 one at a time (and all four), to show which layer makes which hex patch (P0 a)
 ##   --plan=judge  close-1, ridge-1 (200 %, 100 %) and mid-1 (50 %) with map/ground_look = tiles and then blend (section 9)
+##   --plan=fields a plains-heavy spot (plains-1) at 200 %, 100 %, 50 %: blend without the plain fields (FieldLayer.enabled false)
+##                 and with them (true), for the fields of FieldLayer (the owner's order of 2026-12-04)
 ## godot --path godot -s res://tools/probes/probe_blend_shots.gd -- --plan=a --out=C:/hxr/shots/blend
 extends SceneTree
 
@@ -50,6 +52,8 @@ func _run() -> void:
 		_find_spots()
 		if _plan == "a":
 			await _plan_a()
+		elif _plan == "fields":
+			await _plan_fields()
 		else:
 			await _plan_judge()
 	_session.call("end_game")
@@ -114,6 +118,24 @@ func _score(g: Game, half: Vector2, relief_mode: bool) -> Array:
 	return out
 
 
+## Plains-heavy spots: the hexes with the most farmland and grassland in the window (the fields' picture).
+func _plains(g: Game, half: Vector2) -> Array:
+	var m: MapData = g.map
+	var out: Array = []
+	for i: int in m.hex_count():
+		if m.land[i] == 0 or m.cover[i] > 1:
+			continue
+		var c := MapTiles.cell_centre(m.hex_of(i))
+		var n := 0
+		for j: int in m.hex_count():
+			var d := (MapTiles.cell_centre(m.hex_of(j)) - c).abs()
+			if d.x <= half.x and d.y <= half.y and m.land[j] != 0 and m.cover[j] <= 1 and m.place_id[j] < 0:
+				n += 1
+		out.append([float(n), i, 0, 0, 0, 0])
+	out.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	return out
+
+
 func _pick(g: Game, ranked: Array, count: int, min_dist: float, max_from_genoa: float) -> Array:
 	var chosen: Array = []
 	var gc := MapTiles.cell_centre(GENOA)
@@ -146,6 +168,8 @@ func _find_spots() -> void:
 	_spots["mid-1"] = mids[0][0]
 	var ridge := _pick(g, _score(g, half_c, true), 1, 100.0, 4000.0)
 	_spots["ridge-1"] = ridge[0][0]
+	var plains := _pick(g, _plains(g, half_m), 1, 100.0, 2600.0)
+	_spots["plains-1"] = plains[0][0]
 	_spots["zmax"] = zc
 	print("spots: ", _spots)
 
@@ -191,6 +215,20 @@ func _plan_a() -> void:
 	await _take("a-6-tint-veil-off", "close-1", zc, {"map/owner_tint": false, "map/sight_veil": false})
 	await _take("a-7-z1-baseline", "close-1", 1.0)
 	await _take("a-8-z1-all-off", "close-1", 1.0, {"map/owner_tint": false, "map/sight_veil": false, "graphics/relief_shading": false}, true)
+
+
+func _plan_fields() -> void:
+	_settings.set_value("map/ground_look", "blend")
+	await _frames(20)
+	var zc := float(_spots["zmax"])
+	for on: bool in [false, true]:
+		FieldLayer.enabled = on
+		await _frames(10)
+		var tag := "on" if on else "off"
+		await _take("f-%s-plains-1-z200" % tag, "plains-1", zc)
+		await _take("f-%s-plains-1-z100" % tag, "plains-1", 1.0)
+		await _take("f-%s-plains-1-z50" % tag, "plains-1", 0.5)
+	FieldLayer.enabled = true
 
 
 func _plan_judge() -> void:

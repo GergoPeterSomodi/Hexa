@@ -61,7 +61,12 @@ func _soft_on() -> bool:
 
 
 func test_without_painted_files_each_cover_is_a_flat_colour_of_todays_palette() -> void:
+	# An empty folder (no manifest): the painted files in assets/ must not count here.
+	var empty := OS.get_temp_dir().path_join("ground_tex_empty_%d" % Time.get_ticks_usec())
+	DirAccess.make_dir_recursive_absolute(empty)
+	GroundTextures.override_dir = empty
 	var images := GroundTextures.load_images()
+	GroundTextures.override_dir = ""
 	assert_eq(images.size(), 8, "one image a cover")
 	var bad: Array[String] = []
 	for c: int in 8:
