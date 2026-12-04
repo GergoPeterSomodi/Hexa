@@ -7,6 +7,9 @@
 ## slots hold the same pictures; in winter the three winter sets. A cell uses the slot of its hex's climate, so a season
 ## change is `layer.tile_set = other` and touches no cell. The four TileSets are committed as
 ## assets/tiles/tiles_<season>.tres (tools/build_tileset.gd writes them; its --check mode fails when they differ).
+## The STANDING pictures (trees and relief, 2x masters, see _is_standing) are not in that TileSet: they are in
+## assets/tiles/tiles_<season>_standing.tres, on cells twice as big (the same source ids), and their layers go at half
+## scale (tile_map_view.gd _scale_for). So a standing picture keeps its size on the screen.
 class_name TilesetBuilder
 extends RefCounted
 
@@ -33,6 +36,8 @@ const MARK_TILE := "mark/grid"
 
 ## The TileSet, or null when the index is missing.
 var tile_set: TileSet = null
+## The TileSet of the standing pictures (trees, relief): the same source ids, on cells twice `tile_set`'s.
+var standing_set: TileSet = null
 ## Tile name -> Vector3i(source in the index, atlas column, atlas row).
 var names: Dictionary[String, Vector3i] = {}
 ## 3 for a season's TileSet (the view adds the hex's climate: source id = slots * source + climate), 1 for a single set.
@@ -80,6 +85,7 @@ static func assemble(season_name: String, is_half: bool = false) -> TilesetBuild
 			return out
 		indexes.append(index)
 	var tiles := _new_tile_set(indexes[0], is_half)
+	var standing := _new_tile_set(indexes[0], is_half, true)
 	var count := (indexes[0]["sources"] as Array).size()
 	var tex_root := HALF_ROOT if is_half else ROOT
 	var textures: Dictionary[String, Texture2D] = {}  # md5 of the file -> its texture
@@ -94,9 +100,20 @@ static func assemble(season_name: String, is_half: bool = false) -> TilesetBuild
 			if textures[key] == null:
 				out.error = "%s does not load" % path
 				return out
-			_add_atlas(tiles, source, textures[key], CLIMATES * s + slot, s, out.names if slot == 0 else {}, is_half)
+			var target := standing if _is_standing(source) else tiles
+			_add_atlas(target, source, textures[key], CLIMATES * s + slot, s, out.names if slot == 0 else {}, is_half)
 	out.tile_set = tiles
+	out.standing_set = standing
 	return out
+
+
+## The standing pictures are the trees and the relief: 2x masters (the bake's TEX), drawn at half scale.
+static func _is_standing(source: Dictionary) -> bool:
+	var rows: Array = source["tiles"]
+	if rows.is_empty():
+		return false
+	var first := str((rows[0] as Dictionary)["name"])
+	return first.begins_with("trees/") or first.begins_with("relief/")
 
 
 ## A season's TileSet from its committed file. Loading it loads that season's pictures (and no other season's):
@@ -107,14 +124,13 @@ static func load_season(season_name: String, is_half: bool = false) -> TilesetBu
 	out.season = season_name
 	out.half = is_half
 	var path := tres_path(season_name, is_half)
-	if not ResourceLoader.exists(path):
-		out.error = "%s is not there (tools/build_tileset.gd writes it)" % path
-		return out
-	# A request_season that is under way (or done) is taken over: that also lets the loader let go of it.
-	if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-		out.tile_set = ResourceLoader.load_threaded_get(path) as TileSet
-	else:
-		out.tile_set = load(path) as TileSet
+	var standing_file := standing_path(season_name, is_half)
+	for want: String in [path, standing_file]:
+		if not ResourceLoader.exists(want):
+			out.error = "%s is not there (tools/build_tileset.gd writes it)" % want
+			return out
+	out.tile_set = _take(path)
+	out.standing_set = _take(standing_file)
 	if _season_names.is_empty():
 		var reader := TilesetBuilder.new()
 		var index := _read_index(ROOT + "summer/", reader)
@@ -131,6 +147,13 @@ static func load_season(season_name: String, is_half: bool = false) -> TilesetBu
 		out.error = reader.error
 	out.names = _season_names
 	return out
+
+
+## A committed TileSet, taken over from its request_season when there is one (that also lets the loader let go of it).
+static func _take(path: String) -> TileSet:
+	if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		return ResourceLoader.load_threaded_get(path) as TileSet
+	return load(path) as TileSet
 
 
 ## A TileSet of the marks source alone (the grid line, the selection ring), the same picture in every season, with the
@@ -173,9 +196,9 @@ static func marks_source() -> int:
 ## Starts loading a season's TileSet and pictures on another thread (the swap then does not wait for the disk:
 ## load_season finds the resource ready). Ask a moment before the swap, e.g. when the season is about to change.
 static func request_season(season_name: String, is_half: bool = false) -> void:
-	var path := tres_path(season_name, is_half)
-	if ResourceLoader.exists(path):
-		ResourceLoader.load_threaded_request(path)
+	for path: String in [tres_path(season_name, is_half), standing_path(season_name, is_half)]:
+		if ResourceLoader.exists(path):
+			ResourceLoader.load_threaded_request(path)
 
 
 ## Takes every season request_season asked for and load_season never took, waiting for those still loading (the App
@@ -183,18 +206,25 @@ static func request_season(season_name: String, is_half: bool = false) -> void:
 static func finish_requests() -> void:
 	for season_name: String in SEASONS:
 		for is_half: bool in [false, true]:
-			var path := tres_path(season_name, is_half)
-			while ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-				ResourceLoader.load_threaded_get(path)
+			for path: String in [tres_path(season_name, is_half), standing_path(season_name, is_half)]:
+				while ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+					ResourceLoader.load_threaded_get(path)
 
 
 ## Whether a season's TileSet has been loaded (by request_season) and waits to be taken by load_season.
 static func is_loaded(season_name: String, is_half: bool = false) -> bool:
-	return ResourceLoader.load_threaded_get_status(tres_path(season_name, is_half)) == ResourceLoader.THREAD_LOAD_LOADED
+	for path: String in [tres_path(season_name, is_half), standing_path(season_name, is_half)]:
+		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_LOADED:
+			return false
+	return true
 
 
 static func tres_path(season_name: String, is_half: bool = false) -> String:
 	return ROOT + ("tiles_%s_half.tres" % season_name if is_half else "tiles_%s.tres" % season_name)
+
+
+static func standing_path(season_name: String, is_half: bool = false) -> String:
+	return ROOT + ("tiles_%s_standing_half.tres" if is_half else "tiles_%s_standing.tres") % season_name
 
 
 ## The index of a folder, or {} (and out.error says why).
@@ -211,7 +241,7 @@ static func _read_index(folder: String, out: TilesetBuilder) -> Dictionary:
 	return index
 
 
-static func _new_tile_set(index: Dictionary, is_half: bool = false) -> TileSet:
+static func _new_tile_set(index: Dictionary, is_half: bool = false, standing: bool = false) -> TileSet:
 	var cell: Array = index["cell"]
 	var tiles := TileSet.new()
 	tiles.tile_shape = TileSet.TILE_SHAPE_HEXAGON
@@ -220,6 +250,8 @@ static func _new_tile_set(index: Dictionary, is_half: bool = false) -> TileSet:
 	var cell_size := Vector2i(int(cell[0]), int(cell[1]))
 	if is_half:
 		cell_size = Vector2i(roundi(float(cell_size.x) * 0.5), roundi(float(cell_size.y) * 0.5))
+	if standing:  # a standing picture is 2x its cell: its cells are double (the layer is drawn at half scale)
+		cell_size = cell_size * 2
 	tiles.tile_size = cell_size
 	return tiles
 

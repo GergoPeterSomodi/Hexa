@@ -140,7 +140,7 @@ def run_task(task):
         import decor_tiles as D
         _, name, tkind = task
         season, climate = SETS[name]
-        painter = art.Painter(season, climate)
+        painter = art.Painter(season, climate, std=True)
         out = []
         for opt in D.TREE_OPTS:
             for d in range(6):
@@ -152,7 +152,7 @@ def run_task(task):
         import decor_tiles as D
         _, name, rkind = task
         season, climate = SETS[name]
-        painter = art.Painter(season, climate)
+        painter = art.Painter(season, climate, std=True)
         return task, [("relief/%s/%s/%d" % (rkind, f, v), _raw(D.relief_tile(painter, rkind, f, v)))
                       for f in D.RELIEF_FORMS for v in range(D.RELIEF_VARIANTS)]
     if kind == "pieces":
@@ -251,14 +251,14 @@ def build_set(name, out_dir, results, shared, pieces_plan, log):
             continue                                    # a quick bake draws only some of them
         coast.add(tname, _surf(results["_coast"][tname][k], coast.region))
     atlases += coast.atlases
-    trees = GridAtlas("trees", (D.T_W, D.T_H))
+    trees = standing_atlas("trees")
     for tname in tree_names():
         d = int(tname.split("/")[3])
-        trees.add(tname, _surf(by.pop(tname), trees.region), anchor=D.T_ANCHOR[d], y_sort=D.T_SORT[d])
-    relief = GridAtlas("relief", (D.R_W, D.R_H), D.R_ANCHOR)
+        trees.add(tname, _surf(by.pop(tname), trees.region), anchor=D.scaled(D.T_ANCHOR[d]), y_sort=D.T_SORT[d] * D.TEX)
+    relief = standing_atlas("relief")
     for tname in relief_names():
         form = tname.split("/")[2]
-        relief.add(tname, _surf(by.pop(tname), relief.region), y_sort=D.relief_sort(form))
+        relief.add(tname, _surf(by.pop(tname), relief.region), y_sort=D.relief_sort(form) * D.TEX)
     atlases += [trees, relief]
     import piece_tiles as PT
     packers = {}
@@ -288,6 +288,54 @@ def build_set(name, out_dir, results, shared, pieces_plan, log):
     with open(os.path.join(out_dir, "index.json"), "w", encoding="utf-8") as f:
         json.dump(index, f, separators=(",", ":"))
     return index
+
+
+def standing_atlas(name):
+    """The trees and relief atlases: standing things, 2x masters (TEX texels a map px); anchors and y-sort in texels."""
+    import decor_tiles as D
+    from tile_atlas import GridAtlas
+    if name == "trees":
+        return GridAtlas("trees", (D.T_W * D.TEX, D.T_H * D.TEX))
+    return GridAtlas("relief", (D.R_W * D.TEX, D.R_H * D.TEX), D.scaled(D.R_ANCHOR))
+
+
+def run_standing(out_root, sets=None, jobs=None, log=print):
+    """Only the trees and relief atlases: redrawn for each set and patched into its index.json; every other atlas and
+    entry stays as it is. Returns {set: {"trees": source, "relief": source}}."""
+    import decor_tiles as D
+    t0 = time.time()
+    sets = list(sets or SETS)
+    jobs = jobs or max(1, (os.cpu_count() or 2) - 1)
+    tasks = []
+    for n in sets:
+        tasks += [("trees", n, k) for k in D.TREE_KINDS] + [("relief", n, k) for k in D.RELIEF_KINDS]
+    got = {n: {"trees": {}, "relief": {}} for n in sets}
+    ctx = multiprocessing.get_context("spawn")
+    with ctx.Pool(jobs, initializer=_init_worker) as pool:
+        for task, res in pool.imap_unordered(run_task, tasks, chunksize=1):
+            got[task[1]][task[0]].update(dict(res))
+    out = {}
+    for n in sets:
+        out_dir = os.path.join(out_root, n)
+        trees, relief = standing_atlas("trees"), standing_atlas("relief")
+        for tname in tree_names():
+            d = int(tname.split("/")[3])
+            trees.add(tname, _surf(got[n]["trees"].pop(tname), trees.region), anchor=D.scaled(D.T_ANCHOR[d]),
+                      y_sort=D.T_SORT[d] * D.TEX)
+        for tname in relief_names():
+            relief.add(tname, _surf(got[n]["relief"].pop(tname), relief.region),
+                       y_sort=D.relief_sort(tname.split("/")[2]) * D.TEX)
+        entries = {"trees.png": trees.save(out_dir), "relief.png": relief.save(out_dir)}
+        path = os.path.join(out_dir, "index.json")
+        with open(path, encoding="utf-8") as f:
+            index = json.load(f)
+        index["sources"] = [entries.get(s["file"], s) for s in index["sources"]]
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(index, f, separators=(",", ":"))
+        out[n] = {"trees": entries["trees.png"], "relief": entries["relief.png"]}
+        log("%s: trees %s, relief %s" % (n, entries["trees.png"]["size"], entries["relief.png"]["size"]))
+    log("standing pictures in %.0f s" % (time.time() - t0))
+    return out
 
 
 def make_tasks(sets, quick):
@@ -387,12 +435,17 @@ def main(argv=None):
     ap.add_argument("--sets", default="", help="comma list of %s (default: all six)" % ", ".join(SETS))
     ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) - 1))
     ap.add_argument("--quick", action="store_true", help="a few coast tiles and pieces only")
+    ap.add_argument("--standing", action="store_true",
+                    help="only the trees and relief atlases (2x masters), patched into each set's index.json")
     a = ap.parse_args(argv)
     sets = [s for s in a.sets.split(",") if s] or list(SETS)
     for s in sets:
         if s not in SETS:
             ap.error("unknown set %s" % s)
-    run(a.out, sets, a.jobs, a.quick)
+    if a.standing:
+        run_standing(a.out, sets, a.jobs)
+    else:
+        run(a.out, sets, a.jobs, a.quick)
     return 0
 
 

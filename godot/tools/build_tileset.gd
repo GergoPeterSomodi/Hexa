@@ -37,30 +37,36 @@ func _process_variants(is_half: bool, check: bool) -> int:
 			printerr("build_tileset: %s (half=%s): %s" % [season, str(is_half), built.error])
 			failed += 1
 			continue
-		var path := TilesetBuilder.tres_path(season, is_half)
 		var suffix := "_half" if is_half else ""
-		var temp := "user://build_%s%s.tres" % [season, suffix]
-		var result := ResourceSaver.save(built.tile_set, temp)
-		if result != OK:
-			printerr("build_tileset: cannot write %s (%d)" % [temp, result])
-			failed += 1
-			continue
-		var text := _plain(FileAccess.get_file_as_string(temp))
-		DirAccess.remove_absolute(temp)
-		if check:
-			if not FileAccess.file_exists(path) or text != FileAccess.get_file_as_string(path):
-				printerr("build_tileset: %s differs from the tileset builder's output (run tools/build_tileset.gd)" % path)
-				failed += 1
-		else:
-			var file := FileAccess.open(path, FileAccess.WRITE)
-			if file == null:
-				printerr("build_tileset: cannot write %s" % path)
-				failed += 1
-				continue
-			file.store_string(text)
-			file.close()
-			print("build_tileset: wrote %s (%d tiles)" % [path, built.names.size()])
+		failed += _write_tres(built.tile_set, TilesetBuilder.tres_path(season, is_half), "%s%s" % [season, suffix],
+				built.names.size(), check)
+		failed += _write_tres(built.standing_set, TilesetBuilder.standing_path(season, is_half),
+				"%s_standing%s" % [season, suffix], built.names.size(), check)
 	return failed
+
+
+## Saves one TileSet as the text the engine would write, and writes it to `path` (or, with check, compares it to it).
+func _write_tres(tile_set: TileSet, path: String, label: String, tile_count: int, check: bool) -> int:
+	var temp := "user://build_%s.tres" % label
+	var result := ResourceSaver.save(tile_set, temp)
+	if result != OK:
+		printerr("build_tileset: cannot write %s (%d)" % [temp, result])
+		return 1
+	var text := _plain(FileAccess.get_file_as_string(temp))
+	DirAccess.remove_absolute(temp)
+	if check:
+		if not FileAccess.file_exists(path) or text != FileAccess.get_file_as_string(path):
+			printerr("build_tileset: %s differs from the tileset builder's output (run tools/build_tileset.gd)" % path)
+			return 1
+		return 0
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		printerr("build_tileset: cannot write %s" % path)
+		return 1
+	file.store_string(text)
+	file.close()
+	print("build_tileset: wrote %s (%d tiles)" % [path, tile_count])
+	return 0
 
 
 func _ensure_half_atlases(force_regen: bool) -> int:

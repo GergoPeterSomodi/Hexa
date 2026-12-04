@@ -86,17 +86,23 @@ func _check_season(season: String, is_half: bool = false) -> void:
 	assert_eq(tiles.tile_layout, TileSet.TILE_LAYOUT_STACKED)
 	assert_eq(tiles.tile_offset_axis, TileSet.TILE_OFFSET_AXIS_HORIZONTAL)
 	assert_eq(tiles.tile_size, Vector2i(52, 51) if is_half else Vector2i(104, 102))
+	var standing := built.standing_set
+	assert_not_null(standing, "%s: the standing TileSet" % season)
+	if standing == null:
+		return
+	assert_eq(standing.tile_size, tiles.tile_size * 2, "%s: standing cells are twice the cell" % season)
 	var set_names: Array = TilesetBuilder.SETS[season]
 	var first := _index(str(set_names[0]))
 	var count := (first["sources"] as Array).size()
-	assert_eq(tiles.get_source_count(), 3 * count, "%s: three slots a source" % season)
+	assert_eq(tiles.get_source_count() + standing.get_source_count(), 3 * count, "%s: three slots a source" % season)
 	var bad := 0
 	for slot: int in 3:
 		var index := _index(str(set_names[slot]))
 		var sources: Array = index["sources"]
 		for s: int in count:
 			var source: Dictionary = sources[s]
-			var atlas := tiles.get_source(3 * s + slot) as TileSetAtlasSource
+			var target := standing if TilesetBuilder._is_standing(source) else tiles
+			var atlas := target.get_source(3 * s + slot) as TileSetAtlasSource
 			assert_not_null(atlas, "%s source %d" % [season, 3 * s + slot])
 			if atlas == null:
 				continue
@@ -185,7 +191,7 @@ func test_a_requested_season_loads_the_same() -> void:
 	var built := TilesetBuilder.load_season("autumn")
 	assert_eq(built.error, "")
 	assert_not_null(built.tile_set)
-	assert_eq(built.tile_set.get_source_count(), 30)
+	assert_eq(built.tile_set.get_source_count() + built.standing_set.get_source_count(), 30)
 
 
 func test_half_tilesets_match_indexes() -> void:
@@ -214,7 +220,7 @@ func test_half_requested_season_loads_the_same() -> void:
 	assert_eq(built.error, "")
 	assert_true(built.half)
 	assert_not_null(built.tile_set)
-	assert_eq(built.tile_set.get_source_count(), 30)
+	assert_eq(built.tile_set.get_source_count() + built.standing_set.get_source_count(), 30)
 
 
 func test_half_atlases_exist_at_half_dimensions_with_lossless_import() -> void:
