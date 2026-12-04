@@ -46,6 +46,14 @@ class JudgeTest(unittest.TestCase):
               allowed: set = ALLOWED) -> str:
         return " | ".join(run_gut.judge(text, status, self.junit, list(files), count, allowed))
 
+    def test_the_user_folder_of_a_run_is_its_scratch_folder(self) -> None:
+        # Issue 502: a test process never writes into the player's own user folder (godot/tests/user_dir_guard.gd).
+        folder = Path(self.junit.parent) / "user-data"
+        env = run_gut.user_data_env(folder)
+        self.assertEqual(env["APPDATA"], str(folder))
+        self.assertEqual(env["XDG_DATA_HOME"], str(folder))
+        self.assertEqual(env["HEXA_TEST_SANDBOX"], str(folder))
+
     def test_a_clean_run_passes(self) -> None:
         self.assertEqual(self.judge(), "")
 

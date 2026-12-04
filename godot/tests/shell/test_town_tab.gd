@@ -176,14 +176,18 @@ class TestLandFacts:
 	func test_an_undiscovered_hex_has_no_land_tab_and_its_panel_names_nothing() -> void:
 		_gen_start()
 		var game := Session.game
+		# The start game has every land hex discovered (340 of 340 for Genoa): forget one that Genoa does not see now, as
+		# test_ai_barracks does for Savoy.
+		var viewer := Countries.by_tag(game, &"GEN")
 		var hex := Vector2i(-1, -1)
 		for i: int in game.map.hex_count():
-			if game.map.land[i] == 1 and not Knowledge.discovered(game, &"GEN", game.map.hex_of(i)):
+			if game.map.land[i] == 1 and not Sight.sees(game, &"GEN", game.map.hex_of(i)):
 				hex = game.map.hex_of(i)
+				viewer.explored[i >> 3] &= ~(1 << (i & 7))
 				break
-		if hex == Vector2i(-1, -1):
-			pass_test("every land hex is discovered on this map")
-			return
+		game.version += 1
+		assert_ne(hex, Vector2i(-1, -1), "precondition: Genoa does not see a land hex")
+		assert_false(Knowledge.discovered(game, &"GEN", hex), "precondition: the hex is undiscovered")
 		var view := _view(game, &"GEN", hex)
 		assert_false(LAND.applies(view), "the Land tab does not apply on an undiscovered hex")
 

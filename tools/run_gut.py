@@ -24,6 +24,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -54,6 +55,15 @@ MAX_PEAK_MB = 6_000                  # Linux only; the GitHub runner has 16 GB
 TIMEOUT_MINUTES = 40                 # per process
 
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def user_data_env(folder: Path) -> dict[str, str]:
+    """The environment of one test process. Godot's user folder (user://, where the player's saves and settings are) is
+    %APPDATA%\\Hexa on Windows and $XDG_DATA_HOME/Hexa elsewhere, and the tests write scratch saves, locks and logs there.
+    So the process gets `folder` as both, and HEXA_TEST_SANDBOX names it for godot/tests/user_dir_guard.gd, which refuses
+    a GUT run whose user folder is not inside it (a run started by hand without this environment)."""
+    text = str(folder)
+    return {"APPDATA": text, "XDG_DATA_HOME": text, "HEXA_TEST_SANDBOX": text}
 
 
 def test_files(project: Path) -> list[str]:
@@ -187,12 +197,13 @@ def _kill_tree(process: subprocess.Popen) -> None:
             pass
 
 
-def run_process(command: list[str], log: Path, timeout_s: float) -> tuple[str, int | None, int]:
+def run_process(command: list[str], log: Path, timeout_s: float,
+                env: dict[str, str] | None = None) -> tuple[str, int | None, int]:
     """Runs the command, echoing and saving its output. Returns the output, the exit code (None: timed out) and the
-    peak memory in MB (0 when unknown)."""
+    peak memory in MB (0 when unknown). `env` is added to this process's environment."""
     lines: list[str] = []
     process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=REPO_ROOT,
-                               start_new_session=os.name != "nt")
+                               env={**os.environ, **env} if env else None, start_new_session=os.name != "nt")
 
     def pump() -> None:
         with log.open("wb") as file:
@@ -262,10 +273,14 @@ def run_group(group: str, godot: str, project: Path, out: Path, timeout_s: float
     for name, options, files, count in runs:
         junit = out / f"gut-junit-{name}.xml"
         junit.unlink(missing_ok=True)
+        # A fresh user folder per process (the scratch data of one group never reaches the next one).
+        scratch = out / "user-data" / name
+        shutil.rmtree(scratch, ignore_errors=True)
+        scratch.mkdir(parents=True)
         print(f"run_gut: {name}", flush=True)
         started = time.monotonic()
         text, status, peak = run_process(base + options + ["-gexit", f"-gjunit_xml_file={junit}"],
-                                         out / f"gut-{name}.log", timeout_s)
+                                         out / f"gut-{name}.log", timeout_s, user_data_env(scratch))
         problems = judge(text, status, junit, files, count, allowed)
         if peak > MAX_PEAK_MB:
             problems.append(f"peak memory {peak} MB (limit {MAX_PEAK_MB})")
