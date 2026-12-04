@@ -453,3 +453,14 @@ step 1; if two, steps 3 and 4.
    (a) Yes, later: the automatic line-up is the default, you may swap companies or pick a ready line-up. (b) No, keep
    it automatic.
    **Recommended: (a)**, as a later step; it is the least needed part.
+
+## 9. The owner's answers (2026-12-04)
+
+1. Plan each round; **the last plan stands** if nothing is picked (recommended option a).
+2. "Don't know": take the recommendation: three plans on the unit triangle plus Hold the line.
+3. Yes: plan cards take the place of the earlier card deck; techs add plans later.
+4. Ok: Style A figures on the field tiles, type signs on the reserve cards (mockups 1 and 2 compare the two looks).
+5. Ok: a pale flat ground plate behind the field, as a small step that can be dropped.
+6. The scouting hint: build it so that **everyone gets hints** (not only the side with more horse), and raise an issue
+   that it needs developing, with leaders and specialist units such as scouts in mind (issue below).
+7. Ok: placing companies before round 1 comes later; the automatic line-up stays the default.
