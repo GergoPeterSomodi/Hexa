@@ -3,10 +3,11 @@
 class_name BattleHeader
 extends Control
 
-const SIZE := Vector2(856.0, 156.0)
-const SIDE_X: Array[float] = [14.0, 534.0]
+const SIZE := Vector2(BattleLook.FIELD_W, BattleLook.HEADER_H)
+## The blocks stand at the header's two edges.
+const SIDE_EDGE := 14.0
 const SIDE_Y := 6.0
-const MIDDLE := Rect2(326.0, 4.0, 204.0, 150.0)
+const MIDDLE := Rect2(BattleLook.MIDDLE_X - 102.0, 4.0, 204.0, 150.0)
 const SIGNS_SHOWN := 3
 const DIE_CELL := Vector2(80.0, 36.0)
 const DIE_PX := 36.0
@@ -29,7 +30,8 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for at: int in 2:
 		var block := BattleSideBlock.new(at == 1)
-		block.position = Vector2(SIDE_X[at], SIDE_Y)
+		var x := SIDE_EDGE if at == 0 else SIZE.x - SIDE_EDGE - BattleSideBlock.SIZE.x
+		block.position = Vector2(x, SIDE_Y)
 		add_child(block)
 		_blocks.append(block)
 	_round = BattleSpot.new()

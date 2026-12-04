@@ -22,6 +22,10 @@ const FRONT_LINE := Color("#c0755a99")
 const BROKEN := Color("#34140f")
 # The arrow of a blow from the side.
 const FLANK := Color("#ffd646")
+# The field's pale ground plate, its river band and the frames of the wings.
+const PLATE := Color("#d8c59a2e")
+const RIVER := Color("#4f7c8a8c")
+const WING := Color("#c9a86a8c")
 
 ## What differs in the high-contrast set. A name that is not here nor in Tokens.HIGH_CONTRAST is as above.
 const HIGH_CONTRAST: Dictionary[String, Color] = {
@@ -34,6 +38,9 @@ const HIGH_CONTRAST: Dictionary[String, Color] = {
 	"STRIP": Color("#00000000"),
 	"FRONT_LINE": Color("#ffd646"),
 	"BROKEN": Color("#000000"),
+	"PLATE": Color("#00000000"),
+	"RIVER": Color("#ffd646"),
+	"WING": Color("#ffd646"),
 }
 
 

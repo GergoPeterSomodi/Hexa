@@ -1,18 +1,12 @@
-## A side's reserve strip: who waits, as chips from the left with "Waiting N", and who ran, greyed from the right with
-## "Ran N". The chips narrow, and then lie over one another, as the strip fills, so any number stays in sight. A witness's
-## model has one tile for the whole reserve and one for all who ran, so its strip counts nothing.
-class_name BattleReserveStrip
+## One army's reserve column on the battle window's left (BattleLook): who waits, as chips down the column with "Waiting N" at its
+## top, and who ran, greyed under "Ran N". The chips lie over one another as the column fills, so any number stays in sight
+## up to the column's room; a company past the room is not drawn, and the counts always give every company. A witness's
+## model has one tile for the whole reserve and one for all who ran, so its column counts nothing.
+class_name BattleReserveColumn
 extends BattleSpot
 
-const HEIGHT := 30.0
-const CHIP_H := 28.0
-const CHIP_MIN := 26.0
-const CHIP_MAX := 52.0
-const NOTE_ROOM := 92.0
-## The room the two notes take of the strip, so the chips share the rest.
-const NOTES_W := 160.0
-const RAN_NOTE_W := 56.0
 const NONE_TEXT := "none waiting"
+const GAP := 2.0
 
 var _waiting: Label = null
 var _ran: Label = null
@@ -24,7 +18,6 @@ func _init() -> void:
 	super()
 	_waiting = _note()
 	_ran = _note()
-	_ran.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 
 func _note() -> Label:
@@ -41,38 +34,41 @@ func show_rows(reserve: Array, ran: Array, colour: Color, witness: bool, flee: i
 		var chip := BattleCompanyTile.new()
 		add_child(chip)
 		_chips.append(chip)
-	var inner := size.x - 8.0
-	var room := inner - NOTES_W
-	var each := room / maxf(count, 1.0)
-	var width := clampf(floorf(each) - 4.0, CHIP_MIN, CHIP_MAX)
-	var step := minf(width + 4.0, each)
-	var left := 4.0
-	var right := size.x - 4.0
+	var notes := BattleLook.NOTE_H if not ran.is_empty() else 0.0
+	var room := size.y - BattleLook.CHIPS_TOP - BattleLook.CHIP_H - notes
+	var step := BattleLook.CHIP_STEP
+	if count > 1:
+		step = clampf(room / float(count - 1), BattleLook.CHIP_MIN_STEP, BattleLook.CHIP_STEP)
 	_shown.clear()
+	var y := BattleLook.CHIPS_TOP
+	var ran_at := y
 	for i: int in _chips.size():
 		var chip := _chips[i]
-		chip.visible = i < count
-		if i >= count:
+		if i == reserve.size() and not ran.is_empty():
+			ran_at = y
+			y += BattleLook.NOTE_H + GAP
+		var fits := i < count and y + BattleLook.CHIP_H <= size.y - GAP
+		chip.visible = fits
+		if not fits:
 			continue
 		var waits := i < reserve.size()
 		var entry: Dictionary = reserve[i] if waits else ran[i - reserve.size()]
-		var x := left + NOTE_ROOM + i * step if waits else right - width - 2.0 - (i - reserve.size()) * step
 		chip.high_contrast = high_contrast
 		chip.flee_morale = flee
-		chip.position = Vector2(roundf(x), 1.0)
-		chip.size = Vector2(width, CHIP_H)
+		chip.position = Vector2(2.0, roundf(y))
+		chip.size = Vector2(size.x - 4.0, BattleLook.CHIP_H)
 		chip.show_tile(entry, BattleCompanyTile.POOL if waits else BattleCompanyTile.RAN, colour)
 		chip.set_card(BattleWords.of_tile(entry))
 		_shown.append(chip)
+		y += step
 	_waiting.text = NONE_TEXT if reserve.is_empty() else "Waiting" if witness else "Waiting %d" % reserve.size()
-	_waiting.position = Vector2(left + 4.0, 5.0)
-	_waiting.size = Vector2(NOTE_ROOM - 4.0, 20.0)
+	_waiting.position = Vector2(4.0, BattleLook.NOTE_TOP)
+	_waiting.size = Vector2(size.x - 8.0, BattleLook.NOTE_H)
 	_ran.visible = not ran.is_empty()
 	var companies := ran.filter(func(t: Dictionary) -> bool: return int(t.get("kind", -1)) >= 0).size()
 	_ran.text = "Ran" if witness or companies == 0 else "Ran %d" % companies
-	_ran.size = Vector2(RAN_NOTE_W, 20.0)
-	var leftmost := right - width - 2.0 - maxi(ran.size() - 1, 0) * step
-	_ran.position = Vector2(leftmost - RAN_NOTE_W - 4.0, 5.0)
+	_ran.position = Vector2(4.0, ran_at)
+	_ran.size = Vector2(size.x - 8.0, BattleLook.NOTE_H)
 	queue_redraw()
 
 

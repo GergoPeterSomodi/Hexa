@@ -14,16 +14,16 @@
 class_name BattleWindow
 extends Screen
 
-const WIDTH := 860.0
-const HEIGHT := 578.0
-## The inside of the frame, in which every place below is given.
-const BORDER := 2.0
-const INNER_W := WIDTH - BORDER * 2.0
-const TITLE_H := 36.0
+## The window's sizes are BattleLook's (the look of battle-upgrade-plan section 6). The inside of the frame is the place below.
+const WIDTH := BattleLook.WIDTH
+const HEIGHT := BattleLook.HEIGHT
+const BORDER := BattleLook.BORDER
+const INNER_W := BattleLook.INNER_W
+const TITLE_H := BattleLook.TITLE_H
 const FOOT_H := BattleFooter.HEIGHT
-## The header and the board between the title bar and the footer: as tall as the board's last strip needs, so a screen of
-## 576 logical pixels (1280 x 720 at 1.25) shows it all.
-const FIELD := Vector2(842.0, 476.0)
+## The header, the field and the log between the title bar and the footer. A screen of 576 logical pixels (1280 x 720 at 1.25)
+## shows the window scaled down to fit (BattleWindowUi.fit).
+const FIELD := Vector2(BattleLook.FIELD_W, BattleLook.FIELD_H)
 ## The window keeps this far from the screen's edges.
 const EDGE := 2.0
 const NO_RECORD := -1

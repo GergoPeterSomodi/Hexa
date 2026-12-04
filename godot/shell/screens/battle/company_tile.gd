@@ -32,6 +32,7 @@ var glow := 0.0
 var _word: Label = null
 var _delta: Label = null
 var _mark: Label = null
+var _exposed: Label = null
 
 
 func _init() -> void:
@@ -45,6 +46,9 @@ func _init() -> void:
 	_delta = PanelKit.label("", &"NumberBad")
 	_delta.add_theme_font_size_override(&"font_size", DELTA_PX)
 	add_child(_delta)
+	_exposed = PanelKit.label("Exposed", &"TileHintBad")
+	_exposed.visible = false
+	add_child(_exposed)
 	_mark = PanelKit.label("½", &"TileValue")
 	_mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -66,6 +70,9 @@ func show_tile(entry: Dictionary, in_row: StringName, colour: Color) -> void:
 	_delta.visible = lost > 0 and (row == FRONT or row == BACK)
 	_delta.text = "%s%s" % [Words.MINUS, Words.number(lost)] if lost > 0 else ""
 	_mark.visible = company and bool(entry.get("moved_up", false)) and (row == FRONT or row == BACK)
+	# A back company behind a broken lane is exposed: its tag stands at the top right, its loss tag under it.
+	_exposed.visible = company and row == BACK and bool(entry.get("exposed", false))
+	_exposed.text = "Exposed" if _exposed.visible else ""
 	_mark.add_theme_color_override(&"font_color", ink(&"PRIMARY_INK"))
 	_sync_dim()
 	_place_labels()
@@ -89,7 +96,7 @@ func family() -> StringName:
 ## The words on the tile: the loss tag, the mark and the slot's word (tests).
 func words() -> PackedStringArray:
 	var out := PackedStringArray()
-	for label: Label in [_word, _delta, _mark]:
+	for label: Label in [_word, _delta, _mark, _exposed]:
 		if label.visible and label.text != "":
 			out.append(label.text)
 	return out
@@ -116,8 +123,13 @@ func _place_labels() -> void:
 	var delta_size := _delta.get_combined_minimum_size()
 	_delta.size = delta_size
 	_delta.position = Vector2(size.x - delta_size.x - 8.0, 8.0 if row == FRONT else 5.0)
+	if _exposed.visible:
+		var tag := _exposed.get_combined_minimum_size()
+		_exposed.size = tag
+		_exposed.position = Vector2(size.x - tag.x - BattleLook.EXPOSED_PAD, BattleLook.EXPOSED_PAD * 0.5)
+		_delta.position.y = BattleLook.EXPOSED_H + 2.0
 	_mark.size = Vector2(MARK_PX, MARK_PX)
-	_mark.position = Vector2(31.0, 0.0)
+	_mark.position = Vector2(BattleLook.FIGURE_PAD.x + BattleLook.FIGURE_MAX + 2.0, 0.0)
 
 
 func paint() -> void:
@@ -146,7 +158,8 @@ func paint() -> void:
 		BattleDraw.dashed(self, area, edge, width)
 	else:
 		BattleDraw.box(self, area, 6.0, back, edge, width)
-	_paint_sign(runner)
+	if not _paint_figure():
+		_paint_sign(runner)
 	if row == FRONT or row == BACK:
 		_paint_bars(6.0, size.x - 6.0, 6.0 if row == FRONT else 5.0, 3.0 if row == FRONT else 2.0, 4.0)
 	elif row == POOL and size.x >= BARS_FROM_PX:
@@ -175,6 +188,25 @@ func _paint_slot(area: Rect2) -> void:
 		BattleDraw.box(self, area, 6.0, ink(&"BROKEN"), Color.TRANSPARENT)
 	var edge := ink(&"BAD") if broken else ink(&"FAINT")
 	BattleDraw.dashed(self, area, ink(&"BRASS_HI") if _over else edge, 2.0)
+
+
+## The company's figure of its kind on the country's ground (the Kit's figure, tinted); false when it has none to show.
+func _paint_figure() -> bool:
+	if row != FRONT and row != BACK:
+		return false
+	var figure := str(tile.get("figure", ""))
+	if figure == "":
+		return false
+	var base := ArmyToken.kit_icon(StringName(figure + "_simple"), self)
+	if base == null:
+		return false
+	var px := minf(BattleLook.FIGURE_MAX, size.y - BattleLook.FIGURE_BARS)
+	var at := Rect2(BattleLook.FIGURE_PAD, Vector2(px, px))
+	var tint := ArmyToken.kit_icon(StringName(figure + "_simple_tint"), self)
+	if tint != null:
+		draw_texture_rect(tint, at, false, ground)
+	draw_texture_rect(base, at, false)
+	return true
 
 
 func _paint_sign(grey: bool) -> void:

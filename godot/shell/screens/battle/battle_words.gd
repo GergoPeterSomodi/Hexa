@@ -160,6 +160,12 @@ static func of_row(row: StringName) -> Dictionary:
 	return card("Reserve", ["Companies beyond the two rows wait here until a lane empties. Those who ran are greyed."])
 
 
+## A wing's label: the field's lanes in three named groups (BattleLook.wing_lanes).
+static func of_wing(wing: String) -> Dictionary:
+	return card(wing, ["The lanes of this wing fight their own opposite numbers. A wing is a place on the field, not a "
+		+ "separate fight."])
+
+
 ## A button's card. `live` for a battle fought now: its footer decides the battle instead of showing it.
 static func of_button(id: StringName, next: int, live: bool = false) -> Dictionary:
 	if live:

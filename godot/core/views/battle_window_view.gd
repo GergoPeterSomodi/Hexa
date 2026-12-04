@@ -17,6 +17,8 @@ extends RefCounted
 
 const ROLES: Array[StringName] = [&"attacker", &"defender"]
 ## The card's line for a battle that ended because it had no round left: how many it ran, and who left.
+## The rounds the battle window's log shows at once (the newest first).
+const SHORT_LOG_ROUNDS := 5
 const CAPPED_WORDS := "The battle ran %s; %s left the field"
 
 
@@ -136,6 +138,7 @@ static func _compose(game: Game, viewer: StringName, base: Dictionary, r: Battle
 		var view := _tile_view(ctx, side, held, blows)
 		var entry := _side(ctx, side)
 		entry.merge(BattleTiles.rows(view, side, now, now if line_up else before))
+		mark_exposed(entry)
 		sides[ROLES[side]] = entry
 		if not dawn_shot.is_empty():
 			var earlier: Array = []
@@ -150,12 +153,47 @@ static func _compose(game: Game, viewer: StringName, base: Dictionary, r: Battle
 		"kept": true, "access": base["access"], "id": base["id"], "name": base["name"], "year": base["year"],
 		"hex": base["hex"], "place": base["place"], "ground": base["ground"], "viewer_side": base["viewer_side"],
 		"note": base["note"], "result": base["result"], "log": [] if line_up else base["log"],
+		"short_log": [] if line_up else _short_log(ctx, r, idx),
 		"day": 0 if line_up else BattleView.int_of(now["day"]), "days": base["days"], "line_up": line_up,
 		"has_line_up": replayed, "replayed": replayed, "detail": not seen, "width": width, "centre": width / 2,
 		"flee_morale": war.flee_morale, "sides": sides, "signs": _signs(ctx, blows), "strikes": blows["strikes"],
 		"dawn": dawn,
 		"card": _card(ctx, viewer) if not line_up and idx == r.frames.size() - 1 and not r.end.is_empty() else {},
 	}
+
+
+## The last rounds fought up to round `idx`, the newest first, {day, lines: [{text, tone}]}: a line of the round's losses
+## and at most two of what broke or withdrew (BattleLook.LOG_LINES a round). Names are the viewer's (`_name`), so the fog is
+## the window's own.
+static func _short_log(ctx: Dictionary, r: BattleRecord, idx: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var viewer: StringName = (ctx["base"] as Dictionary)["viewer_side"]
+	for j: int in range(idx, maxi(idx - SHORT_LOG_ROUNDS, -1), -1):
+		var frame: Dictionary = r.frames[j]
+		var killed: PackedInt32Array = frame["killed"]
+		var wounded: PackedInt32Array = frame["wounded"]
+		var day := BattleView.int_of(frame["day"])
+		var text := "Round %d: %s lost %s; %s lost %s." % [day, _name(ctx, 0),
+			Words.men(killed[0] + wounded[0]), _name(ctx, 1), Words.men(killed[1] + wounded[1])]
+		var lines: Array[Dictionary] = [{"text": text, "tone": BattleView.TONE_PLAIN}]
+		var broke := BattleView.int_of(frame["broke"])
+		if broke == 0 or broke == 1:
+			var cause := str(frame["cause"])
+			var said := "%s broke (%s)." % [BattleView.sentence(_name(ctx, broke)), cause] if cause != "" 				else "%s broke." % BattleView.sentence(_name(ctx, broke))
+			lines.append({"text": said, "tone": _side_tone(viewer, broke)})
+		var withdrew := BattleView.int_of(frame["withdrew"]) - 1
+		if withdrew == 0 or withdrew == 1:
+			lines.append({"text": "%s withdrew." % BattleView.sentence(_name(ctx, withdrew)),
+				"tone": _side_tone(viewer, withdrew)})
+		out.append({"day": day, "lines": lines})
+	return out
+
+
+## Bad for the viewer's side, good for its enemy, plain for a viewer who is no side.
+static func _side_tone(viewer: StringName, side: int) -> StringName:
+	if viewer == &"":
+		return BattleView.TONE_PLAIN
+	return BattleView.TONE_BAD if ROLES[side] == viewer else BattleView.TONE_GOOD
 
 
 ## The moment before round 1: every company as the battle began, in the lanes of the first dawn.
@@ -188,6 +226,17 @@ static func _tile_view(ctx: Dictionary, side: int, held: Array, blows: Dictionar
 	return {"war": ctx["war"], "known": ctx["known"], "width": ctx["width"], "seen": ctx["seen"],
 		"narrow": BattleView.flag_of(BattleView.ground_of(r).get("narrow", false)), "name": _name(ctx, side), "held": held,
 		"struck": blows["struck"]}
+
+
+## The back companies behind a broken lane are exposed (the window's red tag): `rows` is a side's rows, edited in place.
+static func mark_exposed(rows: Dictionary) -> void:
+	var front: Array = rows.get("front_row", [])
+	var back: Array = rows.get("back_row", [])
+	for lane: int in mini(front.size(), back.size()):
+		var in_front := front[lane] as Dictionary
+		var behind := back[lane] as Dictionary
+		if in_front.get("state") == BattleTiles.BROKEN_LANE and behind.get("state") == BattleTiles.COMPANY:
+			behind["exposed"] = true
 
 
 # --- the day's hits --------------------------------------------------------------------------------------------------

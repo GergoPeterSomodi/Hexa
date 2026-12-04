@@ -405,7 +405,7 @@ func test_arrows_from_one_side_onto_one_company_end_apart() -> void:
 
 func test_fronts_of_three_five_and_seven_lanes_stand_inside_the_window() -> void:
 	await _open_screen()
-	for setup: Array in [[3, BattleSample.EIGHT, 128.0], [5, BattleSample.EIGHT, 128.0], [7, BattleSample.TWELVE, 96.0]]:
+	for setup: Array in [[3, BattleSample.EIGHT, 168.0], [5, BattleSample.EIGHT, 128.0], [7, BattleSample.TWELVE, 96.0]]:
 		var per_side: Array[String] = []
 		per_side.assign(setup[1])
 		await _shown(_wide(setup[0], per_side))
@@ -415,8 +415,8 @@ func test_fronts_of_three_five_and_seven_lanes_stand_inside_the_window() -> void
 			assert_eq(_window.board().tile_width(), setup[2])
 			assert_eq(_layout_faults(), [] as Array[String], "%d lanes, round %d" % [setup[0], _window.shown_day()])
 			_window.fight_round()
-		assert_eq(_window.pane().size, Vector2(860, 578))
-		assert_eq(_window.pane().position, Vector2(210, 71))
+		assert_eq(_window.pane().size, Vector2(1200, 660))
+		assert_eq(_window.pane().position, Vector2(40, 30))
 		assert_false(_window.field_scroll().get_v_scroll_bar().visible, "the whole field shows at 1280 x 720")
 	assert_true(_window.result_card().visible)
 
@@ -437,7 +437,7 @@ func test_a_fought_front_of_seven_lanes_stands_inside_the_window() -> void:
 		_window.fight_round()
 	assert_true(arrows > 0 and signs > 0, "precondition: arrows %d, signs %d" % [arrows, signs])
 	assert_true(_window.result_card().visible)
-	assert_eq(_window.pane().size, Vector2(860, 578))
+	assert_eq(_window.pane().size, Vector2(1200, 660))
 
 
 func test_a_lone_garrison_and_an_empty_lane() -> void:
@@ -448,8 +448,8 @@ func test_a_lone_garrison_and_an_empty_lane() -> void:
 	assert_true(garrison.is_company())
 	assert_true(str(garrison.card["title"]).begins_with("The garrison"), str(garrison.card["title"]))
 	assert_eq(_window.board().tile_at(&"front", 1, 0).words(), PackedStringArray(["Empty"]))
-	assert_eq(_window.board().strip_of(1).waiting_text(), "none waiting")
-	assert_eq(_window.board().strip_of(1).ran_text(), "")
+	assert_eq(_window.board().column_of(1).waiting_text(), "none waiting")
+	assert_eq(_window.board().column_of(1).ran_text(), "")
 	assert_eq(_layout_faults(), [] as Array[String])
 
 
@@ -459,7 +459,7 @@ func test_a_long_reserve_stays_in_its_strip_and_runners_are_counted() -> void:
 	for i: int in 30:
 		many.append("pikemen")
 	await _shown(_wide(3, many, 8))
-	var strip := _window.board().strip_of(0)
+	var strip := _window.board().column_of(0)
 	assert_eq(strip.waiting_text(), "Waiting 24", "30, less 3 in front and 3 behind")
 	for day: int in 4:
 		_window.fight_round()
@@ -484,7 +484,7 @@ func test_long_country_names_fit_their_block_and_the_card() -> void:
 	await _frames()
 	var block := _window.header().block(1)
 	assert_true(block.name_label().text.contains("Savoyard"))
-	assert_true(_in_pane(block.name_label()).end.x <= 842.5 + 0.5, str(_in_pane(block.name_label())))
+	assert_true(_in_pane(block.name_label()).end.x <= BattleWindow.INNER_W + BattleWindow.BORDER + 0.5, str(_in_pane(block.name_label())))
 	assert_true(block.name_label().position.x + block.name_label().size.x <= BattleSideBlock.SIZE.x + 0.5)
 	var total := Rect2(block.total_label().position, block.total_label().size)
 	assert_false(total.intersects(Rect2(block.name_label().position, block.name_label().size)), "name and men apart")
@@ -581,7 +581,9 @@ func test_small_screens_keep_the_footer_and_scroll_the_field() -> void:
 		for button: Button in [_window.fight_button(), _window.auto_button(), _window.close_button()]:
 			assert_true(inside.encloses(button.get_global_rect()), "%s: %s stays on screen" % [screen, button.text])
 		var scrolls := _window.field_scroll().get_v_scroll_bar().visible
-		assert_eq(scrolls, screen.y < 574, "%s: the field scrolls only where it must" % screen)
+		# The window keeps its size and shrinks to the screen's width; it scrolls only when it is still too tall.
+		var shrink := minf(1.0, (screen.x - 4.0) / BattleWindow.WIDTH)
+		assert_eq(scrolls, screen.y - 4.0 < BattleWindow.HEIGHT * shrink, "%s: the field scrolls only where it must" % screen)
 		_window.auto()
 		await _frames()
 		var card := _in_pane(_window.result_card())
@@ -607,10 +609,10 @@ func test_a_witness_reads_the_lines_without_back_rows_arms_or_keys() -> void:
 		for lane: int in 3:
 			assert_false(_window.board().tile_at(&"back", side, lane).visible, "P: no back row")
 		assert_false(_window.board().row_label(&"back", side).visible)
-		assert_true(_window.board().strip_of(side).chips().size() <= 2, "one tile for the reserve, one for the ran")
+		assert_true(_window.board().column_of(side).chips().size() <= 2, "one tile for the reserve, one for the ran")
 		for tile: BattleCompanyTile in _window.board().company_tiles(side):
 			assert_false(tile.tile.has("key"), "P: no company id")
-		assert_true(_window.board().strip_of(side).waiting_text() in ["Waiting", "none waiting"], "no count of the reserve")
+		assert_true(_window.board().column_of(side).waiting_text() in ["Waiting", "none waiting"], "no count of the reserve")
 	for at: int in 2:
 		for spot: BattleSpot in _window.header().block(at).spots():
 			assert_false(spot is BattleSideBlock.TypeCount, "P: no make-up of an army")

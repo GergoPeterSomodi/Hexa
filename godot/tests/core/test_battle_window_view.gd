@@ -497,6 +497,55 @@ func test_a_hidden_viewer_and_a_battle_no_longer_kept() -> void:
 	assert_eq(str(gone.note), BattleView.GONE_NOTE)
 
 
+## A back company behind a broken lane is exposed; one behind a lane that still holds a company, or one with no company, is not.
+func test_a_company_behind_a_broken_lane_is_exposed() -> void:
+	var rows := {"front_row": [{"state": &"broken"}, {"state": &"company"}, {"state": &"empty"}],
+		"back_row": [{"state": &"company", "name": "a"}, {"state": &"company", "name": "b"}, {"state": &"empty"}]}
+	BattleWindowView.mark_exposed(rows)
+	var back := rows["back_row"] as Array
+	assert_true(bool((back[0] as Dictionary).get("exposed", false)), "P: no tag behind a broken lane")
+	assert_false((back[1] as Dictionary).has("exposed"), "P: a tag behind a lane that holds a company")
+	assert_false((back[2] as Dictionary).has("exposed"), "P: a tag on nobody")
+
+
+## The log is the newest rounds, at most three lines a round, and its first line tells the round's losses.
+func test_the_short_log_is_the_newest_rounds_in_three_lines_or_fewer() -> void:
+	var r := _keep(_random_input(3), 3, SAV, MLO)
+	var v := _view(r, r.frames.size(), SAV)
+	var log := v["short_log"] as Array
+	assert_eq(log.size(), mini(BattleWindowView.SHORT_LOG_ROUNDS, r.frames.size()))
+	for i: int in log.size():
+		var entry := log[i] as Dictionary
+		assert_eq(int(entry["day"]), r.frames.size() - i, "P: the newest first")
+		var lines := entry["lines"] as Array
+		assert_true(lines.size() >= 1 and lines.size() <= 3, "P: %d lines in a round" % lines.size())
+		assert_true(str((lines[0] as Dictionary)["text"]).begins_with("Round %d:" % int(entry["day"])))
+	assert_eq((_view(r, 0, SAV) as Dictionary).get("short_log", [1]), [], "the line-up has no log")
+
+
+## The log names the sides the way the header does: the names the viewer is told (a side it does not know is "a country"), and
+## no real name of a side the viewer is not told is in any of its lines.
+func test_the_short_log_names_the_sides_as_the_viewer_is_told() -> void:
+	for seed_value: int in range(1, 9):
+		var r := _keep(_random_input(seed_value), seed_value, SAV, MLO, PackedStringArray([String(ArmyFixture.TAG)]))
+		for viewer: StringName in [ArmyFixture.TAG, SAV, MLO]:
+			var v := _view(r, -1, viewer)
+			if v.is_empty() or not bool(v.get("kept", false)):
+				continue
+			var texts := PackedStringArray()
+			for entry: Dictionary in v["short_log"] as Array:
+				for line: Dictionary in entry["lines"] as Array:
+					texts.append(str(line["text"]))
+			var said := " ".join(texts)
+			for role: String in ["attacker", "defender"]:
+				var tag := SAV if role == "attacker" else MLO
+				var shown := str((v["sides"] as Dictionary)[role]["name"])
+				if shown == BattleView.UNKNOWN_NAME:
+					assert_false(said.contains(Countries.def_of(_g, tag).name), "P: the log names %s to %s" % [tag, viewer])
+				elif not said.is_empty():
+					assert_true(said.contains(shown), "the log names the side as the header does: %s" % shown)
+
+
 func test_a_record_that_no_longer_replays_shows_its_frames_only() -> void:
 	var r := _keep(_battle_input(["pikemen", "knights"], ["pikemen", "pikemen"]))
 	r.luck_before += 1
