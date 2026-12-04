@@ -80,6 +80,8 @@ static func game(tag: StringName = &"", fixture: bool = false, calm: bool = true
 		still: bool = true) -> Game:
 	var d := defs(calm, still)
 	var g := Game.new_scenario(map(), d, d.scenarios[d.scenarios.size() - 1], seed_value)
+	if seed_value == SEED:
+		_pin_goods(g)
 	if fixture:
 		g.improvement.clear(VINEYARD_HEX)
 		g.districts.clear()
@@ -87,6 +89,34 @@ static func game(tag: StringName = &"", fixture: bool = false, calm: bool = true
 	if tag != &"":
 		g.act("choose_country", {"tag": tag})
 	return g
+
+
+## The goods districts of the 1480 game are those of commit 0943827 (fixtures/economy_districts_1480.gd): the improvement
+## search moved with the mine and quarry rule (2026-12-04), and the economy's pinned numbers stand on the old set. Clears
+## the goods that differ, then builds and upgrades the pinned ones (the rules hold for the set: they are pairwise).
+static func _pin_goods(g: Game) -> void:
+	var flat := preload("res://tests/fixtures/economy_districts_1480.gd").flat()
+	var want := {}
+	for k: int in range(0, flat.size(), 3):
+		want[flat[k]] = [flat[k + 1], flat[k + 2]]
+	for i: int in g.state.main_use.size():
+		if int(g.state.main_use[i]) < 3:
+			continue  # settlements and castles come from the data
+		var kept: Array = want.get(i, [0, 0])
+		if int(kept[0]) != int(g.state.main_use[i]) or int(kept[1]) != int(g.state.level[i]):
+			g.improvement.clear(g.map.hex_of(i))
+	for k: int in range(0, flat.size(), 3):
+		var i := flat[k]
+		if int(g.state.main_use[i]) == flat[k + 1] and int(g.state.level[i]) == flat[k + 2]:
+			continue
+		var hex := g.map.hex_of(i)
+		if not bool(g.improvement.build_on(hex, flat[k + 1])["ok"]):
+			push_error("the pinned goods district at %s does not build" % [hex])
+		for _lv: int in range(1, flat[k + 2]):
+			if not bool(g.improvement.upgrade(hex)["ok"]):
+				push_error("the pinned goods district at %s does not upgrade" % [hex])
+	g.districts.clear()
+	g.version += 1
 
 
 ## The money lines of a closed ledger as {"why": amount} (a why with several hexes added up).

@@ -309,7 +309,8 @@ Durations are M3's (`FamilyDef.work_seasons`, unchanged): 4, 8 and 16 seasons to
 | harbour | 500 / 1,000 / 2,000 | 2 / 3 / 5 | 60 + 10 timber | 150 + 20 timber | 350 + 30 timber + 20 stone | "a coast with no port beside it" |
 
 Every stage also needs its reach (M1's rules, unchanged): stage 2 a place within two hexes or a road; stage 3 a town within
-two hexes (and, but for mines and quarries, not above 1,200 m off the coast; mines and quarries a road). Weather-bound
+two hexes and not above 1,200 m off the coast, but for mines and quarries: they need a place within two hexes (removed
+2026-12-04: no town, and no road either). Weather-bound
 families and wild grain change by weather; the others never.
 
 **Settlements** (family 1; `FamilyDef` of `settlements`; level 1 is never begun, places come from the map; M3's durations: to

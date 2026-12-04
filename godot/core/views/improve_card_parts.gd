@@ -150,10 +150,10 @@ static func _reach_lines(game: Game, hex: Vector2i, family: int, level: int, fac
 	if family == ImproveRules.SETTLEMENT or family == ImproveRules.CASTLE or level < 2 or facts.is_empty():
 		return out
 	out.append({"text": "a place within two hexes", "ok": int(facts.get("place_distance", 99)) <= 2})
-	if level == 3:
+	var mining := family == ImproveRules.MINES or family == ImproveRules.QUARRY
+	if level == 3 and not mining:  # a mine or quarry needs no town (removed 2026-12-04)
 		out.append({"text": "a town within two hexes", "ok": int(facts.get("town_distance", 99)) <= 2})
-		var mining := family == ImproveRules.MINES or family == ImproveRules.QUARRY
-		if not mining and not bool(facts.get("coast", false)):
+		if not bool(facts.get("coast", false)):
 			out.append({"text": "under 1,200 m", "ok": float(facts.get("height_m", 0.0)) <= ImproveRules.HIGH_M - 200.0})
 	return out
 
@@ -253,14 +253,12 @@ static func next_stages(game: Game, hex: Vector2i, target: Dictionary) -> Array[
 
 
 static func _reach_words(game: Game, hex: Vector2i, family: int, level: int, facts: Dictionary) -> String:
-	if level == 2:
+	var mining := family == ImproveRules.MINES or family == ImproveRules.QUARRY
+	if level == 2 or mining:  # a mine or quarry at stage 3 needs a place within two hexes, like stage 2 (2026-12-04)
 		var near := _nearest_place(game, hex)
 		if near != "":
 			return near
 		return "a place within two hexes"
-	var mining := family == ImproveRules.MINES or family == ImproveRules.QUARRY
-	if mining:
-		return "a town within two hexes"
 	if bool(facts.get("coast", false)):
 		return "a town within two hexes"
 	return "a town within two hexes, under 1,200 m"

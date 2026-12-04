@@ -105,11 +105,11 @@ static func run_phase(game: Game, phase: StringName) -> bool:
 		&"muster":
 			Recruiting.season.call(game)
 		&"stats":
+			Military.refill.call(game)  # the levy is part of the closed season: people equal people_end at the close
 			StatsSystem.season(game)
 		&"calendar":
 			Calendar.season(game)
 		&"ready_units":
-			Military.refill.call(game)
 			Armies.recover_morale.call(game)
 			Allowance.refill.call(game)
 			Armies.close_season.call(game)
