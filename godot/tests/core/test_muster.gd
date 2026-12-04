@@ -120,7 +120,7 @@ func test_save_load_save_is_byte_equal_with_queued_companies() -> void:
 	var got := _through_a_file(g)
 	var back := got[0] as Game
 	assert_not_null(back)
-	assert_eq((got[1] as Dictionary)["format"], 9)
+	assert_eq((got[1] as Dictionary)["format"], 10)
 	assert_eq(_fields(back), _fields(g))
 	assert_eq(back.next_muster_id, 7)
 	assert_eq(back.digest(), g.digest())

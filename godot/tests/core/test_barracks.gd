@@ -293,7 +293,7 @@ func test_save_load_save_is_byte_equal_with_barracks() -> void:
 	assert_eq(SaveFile.write(g, "2", INFO, {}, dir_a), "")
 	var read := SaveFile.read("2", dir_a)
 	assert_eq(read["problem"], "")
-	assert_eq((read["header"] as Dictionary)["format"], 9)
+	assert_eq((read["header"] as Dictionary)["format"], 10)
 	var r := Snapshot.restore(read["body"] as Dictionary, g.map, g.defs)
 	assert_eq(r["problem"], "")
 	var back := r["game"] as Game

@@ -512,6 +512,10 @@ static func input_of(game: Game, b: Battle) -> Dictionary:
 		"stance": {"att": "attack", "def": stance_def}, "can_retreat": {"att": att_can, "def": def_can},
 		"fighters": _fighters(game, b), "garrison": garrison,
 	}
+	# Plans (step 3, switched off in the game): a commander picks for every side but the player's.
+	if CombatPlans.enabled():
+		out["plans"] = true
+		out["commanded"] = {"att": b.attacker != game.player, "def": b.defender != game.player}
 	var sides: Array = (out["fighters"] as Array).map(func(f: Dictionary) -> int: return f["side"])
 	var width := CombatInput.front_width(_war(game), sides.count(SIDE_ATTACKER), sides.count(SIDE_DEFENDER),
 		out["ground"] as Dictionary, bool(out["assault"]))

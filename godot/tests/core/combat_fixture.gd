@@ -95,4 +95,5 @@ static func record_of(war: WarDef, input: Dictionary, luck_seed: int) -> BattleR
 	rec.luck_before = before
 	rec.frames.assign(out["frames"])
 	rec.end = out["end"]
+	rec.orders.assign(out["orders"])
 	return rec

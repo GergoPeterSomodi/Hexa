@@ -419,10 +419,12 @@ func test_a_write_after_a_crash_between_the_two_renames_leaves_no_bak() -> void:
 # ----- M4: format 2, the economy and the weather (m4-build-spec.md 4.22) ----------------------------------------
 
 
-func test_the_format_is_9_and_a_format_8_save_is_older() -> void:
-	# RQ1 (recruitment-queue.md 6): the format is 9; a format-8 (moves build) save reads older and is refused quietly. So
-	# does a format-7 (fog build) one; the format-6 and older cases below are unchanged.
-	assert_eq(SaveFile.FORMAT, 9)
+func test_the_format_is_10_and_a_format_8_save_is_older() -> void:
+	# Step 3 (battle-upgrade-plan.md): the format is 10 (battle plans); a format-9 save still loads and plays
+	# (test_a_format_nine_save_loads_and_plays).
+	# A format-8 (moves build) save reads older and is refused quietly. So does a format-7 (fog build) one; the format-6 and
+	# older cases below are unchanged.
+	assert_eq(SaveFile.FORMAT, 10)
 	assert_eq(SaveFile.OLDEST_FORMAT, 9)
 	var moves := _saved("7")
 	_with_header(moves, "7", func(h: Dictionary) -> void: h["format"] = 8)
@@ -576,7 +578,7 @@ func test_save_load_save_is_byte_equal_on_north_italy_at_turn_8() -> void:
 	assert_eq(SaveFile.write(g, "2", INFO, {}, dir_a), "")
 	var read := SaveFile.read("2", dir_a)
 	assert_eq(read["problem"], "")
-	assert_eq((read["header"] as Dictionary)["format"], 9)
+	assert_eq((read["header"] as Dictionary)["format"], 10)
 	var r := Snapshot.restore(read["body"] as Dictionary, g.map, g.defs)
 	assert_eq(r["problem"], "")
 	var back := r["game"] as Game
@@ -601,3 +603,37 @@ func test_p_points_above_the_full_are_refused_on_load() -> void:
 	assert_null(r["game"], "P: points above the full that load")
 	assert_eq(r["problem"], Snapshot.PROBLEM_UNREADABLE)
 	assert_eq(g.digest(), live, "the live game is not changed")
+
+
+## Step 3 (battle-upgrade-plan.md): a format-9 save (its header and body say 9, the body as the format-9 build wrote it)
+## reads, migrates to format 10, restores to a game and plays a season.
+func test_a_format_nine_save_loads_and_plays() -> void:
+	var dir := _saved("4")
+	var path := SaveFile.path_of("4", dir)
+	var bytes := _bytes(path)
+	var end := bytes.find(10)
+	var header: Dictionary = JSON.parse_string(bytes.slice(0, end).get_string_from_utf8())
+	var body: Dictionary = bytes_to_var(bytes.slice(end + 1).decompress(int(header["body_size"]), FileAccess.COMPRESSION_ZSTD))
+	body["format"] = 9
+	var plain := var_to_bytes(body)
+	var packed := plain.compress(FileAccess.COMPRESSION_ZSTD)
+	for key: String in header:
+		if header[key] is float:
+			header[key] = int(header[key])  # JSON gives floats; the writer writes whole numbers
+	header["format"] = 9
+	header["body_bytes"] = packed.size()
+	header["body_size"] = plain.size()
+	header["body_sha256"] = SaveFile._sha(packed)
+	var line := (JSON.stringify(header) + "
+").to_utf8_buffer()
+	line.append_array(packed)
+	_put(path, line)
+	var read := SaveFile.read("4", dir)
+	assert_eq(read["problem"], "")
+	assert_eq(int((read["body"] as Dictionary)["format"]), 10, "migrated to format 10")
+	var r := Snapshot.restore(read["body"] as Dictionary, _fx["map"] as MapData, _fx["defs"] as GameDefs)
+	assert_eq(r["problem"], "")
+	var back := r["game"] as Game
+	var turn := back.turn
+	Season.run(back)
+	assert_eq(back.turn, turn + 1, "a season is played")

@@ -287,8 +287,8 @@ func test_the_pins_of_4_13() -> void:
 	assert_eq(Season.PHASES, [&"ai_orders", &"movement", &"battles", &"supply", &"sieges", &"war", &"production", &"income", &"works", &"people", &"march_on", &"muster", &"stats", &"calendar", &"ready_units", &"vision"] as Array[StringName])
 	assert_eq(Actions.NAMES, ["build", "upgrade", "clear", "cancel_work", "choose_country", "set_tax", "raise", "split_army", "merge_armies", "disband", "march", "halt", "continue_march", "declare_war", "make_peace", "storm", "set_standing", "build_barracks", "withdraw", "battle_day", "battle_auto"] as Array[String])
 	# RQ2 (recruitment-queue.md 4.2): build_barracks is appended.
-	# RQ1 (recruitment-queue.md 6): the save format is 9 since the barracks; this pin moved with it (8 was the moves build).
-	assert_eq(SaveFile.FORMAT, 9)
+	# Step 3 (battle-upgrade-plan.md): the save format is 10 (battle plans); this pin moved with it (9 was the barracks).
+	assert_eq(SaveFile.FORMAT, 10)
 	assert_eq(SaveFile.OLDEST_FORMAT, 9)
 	# M7 (4.19): the seven series of the war are appended, so 49.
 	assert_eq(Stats.SERIES.size(), 49)

@@ -158,7 +158,9 @@ static func hit(st: CombatState, striker_key: int, target_key: int, base: int, e
 	x = x * int(s["men"]) / maxi(int(s["full"]), 1)
 	x = x * int(war.stance_dealt[StringName(st.stance[ss])]) / 1000
 	x = x * int(war.stance_taken[StringName(st.stance[ts])]) / 1000
+	x = x * CombatPlans.taken_permille(st, ts) / 1000
 	x = x * extra / 1000
+	x = x * CombatPlans.hit_permille(st, ss, s) / 1000
 	x = x * shaken_permille(st, striker_key) / 1000
 	x = x * ground_mult(st, ss) / 1000
 	x = x * int(war.dice_permille[st.rolls[ss] - 1]) / 1000
@@ -202,6 +204,10 @@ static func factors(st: CombatState, striker_key: int, target_key: int, extra: i
 	_factor(out, &"river", ss, ON_HIT, river_permille(st, ss))
 	_factor(out, &"stance", ss, ON_HIT, int(war.stance_dealt[StringName(st.stance[ss])]))
 	_factor(out, &"stance_taken", ts, ON_TAKEN, int(war.stance_taken[StringName(st.stance[ts])]))
+	for plan_hit: Dictionary in CombatPlans.hit_named(st, ss, s):
+		_factor(out, plan_hit["kind"], ss, ON_HIT, int(plan_hit["permille"]))
+	for plan_taken: Dictionary in CombatPlans.taken_named(st, ts):
+		_factor(out, plan_taken["kind"], ts, ON_TAKEN, int(plan_taken["permille"]))
 	_factor(out, &"die", ss, ON_HIT, int(war.dice_permille[st.rolls[ss] - 1]))
 	return out
 

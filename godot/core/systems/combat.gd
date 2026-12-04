@@ -32,6 +32,8 @@ static func play_day(st: CombatState, orders: Array) -> Dictionary:
 		if orders[side] is Dictionary and not (orders[side] as Dictionary).is_empty():
 			CombatOrders.give(st, side, orders[side] as Dictionary)
 	st.day += 1
+	if st.plans_on:
+		CombatPlans.resolve_day(st)
 	_day(st)
 	return CombatDay.frame(st)
 

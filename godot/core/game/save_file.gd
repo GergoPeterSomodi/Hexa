@@ -5,6 +5,9 @@
 class_name SaveFile
 extends RefCounted
 
+## 10: the battle plans (battle-upgrade-plan.md step 3): a battle record's orders may carry a plan per side and round. A format-9
+## file loads and plays (`_upgrade_9` changes nothing: its records have no plans, which reads as Hold the line); a format-10 file
+## is refused by a format-9 build as newer, quietly ("Made by a newer build").
 ## 9: recruitment (recruitment-queue.md 6): map-state/6 adds `barracks` and the body `musters` (the queued companies), both
 ## in the digest, and an old `raise` record will mean something else; a format-8 file is refused as older, quietly ("Made by
 ## an older test build"). No upgrade step. One number for the whole feature: no build is handed out while it is being built,
@@ -15,7 +18,7 @@ extends RefCounted
 ## test build"); the body keeps its shape (country/4's `explored`; chronicle entries may carry `land`).
 ## 6: M8 (4.15, D34): the digest gains ai_only, the body `game.ai_only` and `log_from`, the log keeps the last 40 seasons. A
 ## format-5 (M7) file is refused as older, quietly ("Made by an older test build"). 5 had the war body (M7, 4.20).
-const FORMAT := 9
+const FORMAT := 10
 const OLDEST_FORMAT := 9
 const DIR := "user://saves"
 const SLOTS: Array[String] = ["quick", "1", "2", "3", "4", "5", "6", "7", "8"]
@@ -320,8 +323,11 @@ static func _read_file(path: String) -> Dictionary:
 	return out
 
 
-## Runs `_upgrade_<n>` steps in order, format n to n + 1 (D31). None yet: FORMAT is OLDEST_FORMAT.
+## Runs `_upgrade_<n>` steps in order, format n to n + 1 (D31). Step 9 (the battle plans) changes no data: a format-9 body is
+## a format-10 body whose battle records have no plans.
 static func _upgrade(body: Dictionary) -> Dictionary:
+	if int(body.get("format", 0)) == 9:
+		body["format"] = 10
 	return body
 
 
