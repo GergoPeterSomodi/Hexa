@@ -9,7 +9,8 @@
 ## with the withdrawal, Auto (Shift+A) acts battle_auto; one act a click, none while a round's effects play and none by a
 ## held key. It cannot be left undecided: Esc and the close button ask whether to fight the rest automatically. Its model
 ## is BattleWindowView.of_live; at the battle's end it goes on as the kept battle's window, on the result.
-## The fog and a witness's rules are the views'.
+## The fog and a witness's rules are the views'. The parts (nodes, fit, title, field) are BattleWindowUi's, the hover
+## cards BattleWindowHover's, the keys and focus BattleWindowKeys'.
 class_name BattleWindow
 extends Screen
 
@@ -26,7 +27,6 @@ const FIELD := Vector2(842.0, 476.0)
 ## The window keeps this far from the screen's edges.
 const EDGE := 2.0
 const NO_RECORD := -1
-const TITLE_PX := 18
 ## The meta of a button that names its hover card.
 const BUTTON_ID := BattleFooter.BUTTON_ID
 const ACTION_WITHDRAW := &"battle_withdraw"
@@ -41,20 +41,8 @@ var _card_up := true
 var _version := -1
 ## The live battle, when one is shown (show_live): `_play.on`.
 var _play := BattleLivePlay.new()
-var _pointed: Array[Control] = []
-
-var _pane: BattleFrame = null
-var _title: BattleSpot = null
-var _title_words: Label = null
-var _ground: BattleFrame.GroundChip = null
-var _close: KitButton = null
-var _scroll: ScrollContainer = null
-var _field_box: Control = null
-var _board: BattleBoard = null
-var _header: BattleHeader = null
-var _result: BattleResultCard = null
-var _foot: BattleFooter = null
-var _hover: TileHoverCard = null
+var _ui := BattleWindowUi.new()
+var _pointer: BattleWindowHover = null
 
 
 func _init() -> void:
@@ -77,8 +65,7 @@ func on_enter() -> void:
 
 func on_exit() -> void:
 	_stop_effects()
-	_pointed.clear()
-	_hover.clear()
+	_pointer.clear()
 
 
 ## Esc is the ScreenStack's: the window does not consume it, so the stack pops it. A live battle is not left: Esc asks
@@ -115,12 +102,12 @@ func _input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	if _playing and not _board.effects.advance(SimClock.delta(delta)):
+	if _playing and not _ui.board.effects.advance(SimClock.delta(delta)):
 		_finish_effects()
 	if _showing() and (Session.game == null or Session.game.version != _version):
 		_reload()
-	if _hover.visible:
-		_place_hover()
+	if _ui.hover.visible:
+		_pointer.place()
 
 
 func _notification(what: int) -> void:
@@ -262,70 +249,70 @@ func is_playing() -> bool:
 ## Moves a playing round's effects on by `seconds` (the window's clock does the same every frame; the pictures and the
 ## tests step it by hand).
 func advance_effects(seconds: float) -> void:
-	if _playing and not _board.effects.advance(seconds):
+	if _playing and not _ui.board.effects.advance(seconds):
 		_finish_effects()
 
 
 func board() -> BattleBoard:
-	return _board
+	return _ui.board
 
 
 func header() -> BattleHeader:
-	return _header
+	return _ui.header
 
 
 func result_card() -> BattleResultCard:
-	return _result
+	return _ui.result
 
 
 ## The frame of the window, as placed on the screen.
 func pane() -> Control:
-	return _pane
+	return _ui.pane
 
 
 func field_scroll() -> ScrollContainer:
-	return _scroll
+	return _ui.scroll
 
 
 func hover_card() -> TileHoverCard:
-	return _hover
+	return _ui.hover
 
 
 func title_text() -> String:
-	return _title_words.text
+	return _ui.title_words.text
 
 
 func ground_text() -> String:
-	return _ground.text() if _ground.visible else ""
+	return _ui.ground.text() if _ui.ground.visible else ""
 
 
 func close_button() -> KitButton:
-	return _close
+	return _ui.close
 
 
 func fight_button() -> KitButton:
-	return _foot.fight
+	return _ui.foot.fight
 
 
 func withdraw_button() -> KitButton:
-	return _foot.withdraw
+	return _ui.foot.withdraw
 
 
 func auto_button() -> KitButton:
-	return _foot.auto
+	return _ui.foot.auto
 
 
 ## The footer's Close, after the end.
 func done_button() -> KitButton:
-	return _foot.done
+	return _ui.foot.done
 
 
 func again_button() -> KitButton:
-	return _foot.again
+	return _ui.foot.again
 
 
 func field_button() -> KitButton:
-	return _foot.field
+	return _ui.foot.field
 
 
 ## The question about the rest of a live battle while it is up, else null.
@@ -447,9 +434,9 @@ func _show_round(view: Dictionary, from: Dictionary) -> void:
 	_view = view
 	_playing = true
 	_draw_field(view, from, view["dawn"] as Dictionary)
-	_board.play_round()
+	_ui.board.play_round()
 	_sync_footer()
-	if not _board.effects.is_running():
+	if not _ui.board.effects.is_running():
 		_finish_effects()
 
 
@@ -461,79 +448,39 @@ func _apply(view: Dictionary) -> void:
 	_view = view
 	_version = Session.game.version if Session.game != null else -1
 	var high := _setting_on("accessibility/high_contrast")
-	_pane.high_contrast = high
-	_pane.queue_redraw()
-	_show_title(view, high)
+	_ui.pane.high_contrast = high
+	_ui.pane.queue_redraw()
+	accessibility_name = _ui.show_title(view, high)
 	var kept := bool(view.get("kept", false))
-	_scroll.visible = kept
-	_result.high_contrast = high
+	_ui.scroll.visible = kept
+	_ui.result.high_contrast = high
 	if kept:
 		_draw_field(view, view, view["sides"] as Dictionary)
 		var card_shown := _at_end() and _card_up
-		_result.visible = card_shown
+		_ui.result.visible = card_shown
 		if card_shown:
-			_result.show_card(view, _arms(view), _board.bottom_side(), _auto_from)
+			_ui.result.show_card(view, _arms(view), _ui.board.bottom_side(), _auto_from)
 	else:
-		_result.visible = true
-		_result.show_totals(view)
+		_ui.result.visible = true
+		_ui.result.show_totals(view)
 	_sync_footer()
 
 
 ## The header and the board: the middle of the header reads `view`, the armies' numbers `numbers`, the tiles `rows`.
 func _draw_field(view: Dictionary, numbers: Dictionary, rows: Dictionary) -> void:
-	var colours := _colours(view)
-	_board.high_contrast = _pane.high_contrast
-	_header.high_contrast = _pane.high_contrast
-	_result.visible = false
-	_board.show_rows(view, rows, colours)
-	_header.show_view(view, numbers, colours, _arms(view), _board.bottom_side())
+	_ui.show_field(view, numbers, rows, _colours(view), _arms(view))
 
 
-func _show_title(view: Dictionary, high: bool) -> void:
-	var short := BattleWindowView.short_name(str(view.get("name", "")))
-	_title_words.text = short
-	accessibility_name = short
-	_title.high_contrast = high
-	_title.set_card(BattleWords.card(short, [str(view.get("place", "")), str(view.get("year", ""))]))
-	var ground: Dictionary = view.get("ground", {})
-	_ground.visible = not ground.is_empty()
-	var half := 300.0
-	if _ground.visible:
-		_ground.high_contrast = high
-		_ground.show_words(str(ground.get("text", "")))
-		_ground.position = Vector2(INNER_W - 40.0 - _ground.size.x, 5.0)
-		_ground.set_card(BattleWords.of_width(view))
-		half = minf(half, _ground.position.x - 8.0 - BattleBoard.MIDDLE_X)
-	_title.position = Vector2(BattleBoard.MIDDLE_X - half, 0.0)
-	_title.size = Vector2(half * 2.0, TITLE_H)
-
-
-## The country colour of each side (the colour-blind set when that is asked for), neutral for one the viewer does not know.
+## The country colour of each side (the colour-blind set when that is asked for).
 func _colours(view: Dictionary) -> Array[Color]:
-	var game := Session.game
 	var blind := ctx != null and ctx.settings != null \
 		and str(ctx.settings.get_value("accessibility/country_colours")) == "colour_blind"
-	var palette := MapModes.palette(game, blind) if game != null and game.has_countries() else PackedColorArray()
-	var out: Array[Color] = []
-	for role: StringName in BattleWindowView.ROLES:
-		var side: Dictionary = (view["sides"] as Dictionary)[role]
-		var country := Countries.by_tag(game, StringName(str(side.get("tag", "")))) if game != null else null
-		if country == null or country.id < 0 or country.id >= palette.size():
-			out.append(BattleTokens.colour(&"SIGN_NEUTRAL"))
-		else:
-			out.append(palette[country.id])
-	return out
+	return BattleWindowUi.colours(Session.game, view, blind)
 
 
-## Each side's arms ({} for a country the viewer does not know).
+## Each side's arms.
 func _arms(view: Dictionary) -> Array[Dictionary]:
-	var game := Session.game
-	var out: Array[Dictionary] = []
-	for role: StringName in BattleWindowView.ROLES:
-		var side: Dictionary = (view["sides"] as Dictionary)[role]
-		var card := CountryCard.of(game, StringName(str(side.get("arms", "")))) if game != null else {}
-		out.append(card.get("arms", {}) as Dictionary)
-	return out
+	return BattleWindowUi.arms(Session.game, view)
 
 
 # ----- effects ------------------------------------------------------------------------------------------------------------
@@ -547,8 +494,8 @@ func _finish_effects() -> void:
 
 func _stop_effects() -> void:
 	_playing = false
-	if _board != null and _board.effects != null:
-		_board.effects.stop()
+	if _ui.board != null and _ui.board.effects != null:
+		_ui.board.effects.stop()
 
 
 # ----- footer and focus ---------------------------------------------------------------------------------------------------
@@ -561,11 +508,11 @@ func _sync_footer() -> void:
 		state["withdraw"] = _play.withdraw_verdict()
 	elif _playing:
 		# The last round of a battle just fought live still plays: the row keeps its places.
-		state["live"] = _foot.withdraw.visible
+		state["live"] = _ui.foot.withdraw.visible
 		state["withdraw"] = {"ok": false, "reason": "The battle is over."}
-	_foot.sync(state)
+	_ui.foot.sync(state)
 	# A card the pointer or the focus still asks for says the new words.
-	_show_hover()
+	_pointer.show_card()
 
 
 ## The round Fight round names: the one after the round shown, never one past the battle's last (while the last round's
@@ -577,37 +524,24 @@ func _next_round() -> int:
 
 
 func _set_default_focus() -> void:
-	if not is_inside_tree():
-		return
-	var target: Control = _foot.fight if _kept() and not _at_end() else _foot.field if _at_end() else _foot.done
-	default_focus = get_path_to(target)
+	var foot := _ui.foot
+	var target: Control = foot.fight if _kept() and not _at_end() else foot.field if _at_end() else foot.done
+	BattleWindowKeys.set_default(self, target)
 
 
 ## The default focus is set and taken at once: the window that is already up shows another battle.
 func _focus_default() -> void:
-	if not is_inside_tree():
-		return
 	_set_default_focus()
-	var target := get_node_or_null(default_focus) as Control
-	if target != null and target.is_visible_in_tree() and _in_front():
-		target.grab_focus()
+	BattleWindowKeys.take_default(self)
 
 
-## The window's keys are its own while it is in front and no text field (the developer console's) has the cursor.
 func _owns_keys() -> bool:
-	if not _showing() or not _in_front():
-		return false
-	var focused := get_viewport().gui_get_focus_owner()
-	return not (focused is LineEdit or focused is TextEdit)
+	return BattleWindowKeys.owns_keys(self, _showing())
 
 
 ## No screen is over the window: under one, neither its keys nor its buttons do anything.
 func _in_front() -> bool:
-	if not is_visible_in_tree():
-		return false
-	if ctx != null and ctx.stack != null and ctx.stack.has_method(&"top"):
-		return ctx.stack.call(&"top") == self
-	return true
+	return BattleWindowKeys.in_front(self)
 
 
 # ----- hover cards --------------------------------------------------------------------------------------------------------
@@ -615,122 +549,34 @@ func _in_front() -> bool:
 
 ## A spot or a button asks for its card (BattleSpot.HOST), or gives it up. The last one asked for is shown.
 func point_at(spot: Control, on: bool) -> void:
-	_pointed.erase(spot)
-	if on:
-		_pointed.append(spot)
-	_show_hover()
+	_pointer.point(spot, on)
 
 
-func _show_hover() -> void:
-	var last := _last_pointed()
-	var card: Dictionary = _card_of(last) if last != null else {}
-	_hover.show_card(card)
-	if not card.is_empty():
-		_place_hover()
-
-
-## The last pointed control still on screen (null for none); those that went are forgotten.
-func _last_pointed() -> Control:
-	while not _pointed.is_empty():
-		var saved: Variant = _pointed.back()
-		if is_instance_valid(saved) and (saved as Control).is_visible_in_tree():
-			return saved as Control
-		_pointed.pop_back()
-	return null
-
-
+## The card a control asks for: a spot's own, or a button's words (the withdrawal's price, the next round's).
 func _card_of(control: Control) -> Dictionary:
 	if control is BattleSpot:
 		return (control as BattleSpot).card
 	var id := StringName(str(control.get_meta(BUTTON_ID, "")))
 	if id == &"withdraw":
 		var prices: Dictionary = _view.get("prices", {})
-		return BattleWords.of_withdraw(prices, _foot.withdraw.reason_text()) if not prices.is_empty() else {}
+		return BattleWords.of_withdraw(prices, _ui.foot.withdraw.reason_text()) if not prices.is_empty() else {}
 	return BattleWords.of_button(id, _next_round(), _play.on)
 
 
-## The card beside its spot, toward the middle of the screen; over a button of the footer, under one too high for that
-## (the close button, which the card must not cover).
-func _place_hover() -> void:
-	var count := _pointed.size()
-	var spot := _last_pointed()
-	if spot == null or count != _pointed.size():
-		_show_hover()
-		return
-	var to_screen := get_global_transform().affine_inverse() * spot.get_global_transform()
-	var area := to_screen * Rect2(Vector2.ZERO, spot.size)
-	var card := Vector2(TileHoverCard.WIDTH, _hover.get_combined_minimum_size().y)
-	_hover.size = card
-	var at := Vector2(area.end.x + 10.0, area.position.y)
-	if spot is BaseButton:
-		at = Vector2(area.get_center().x - card.x * 0.5, area.position.y - card.y - 10.0)
-		if at.y < 6.0:
-			at.y = area.end.y + 10.0
-	elif area.get_center().x > size.x * 0.5:
-		at.x = area.position.x - card.x - 10.0
-	_hover.position = at.clamp(Vector2.ONE * 6.0, (size - card - Vector2.ONE * 6.0).max(Vector2.ONE * 6.0)).round()
-
-
-# ----- building -----------------------------------------------------------------------------------------------------------
+# ----- building and the handlers ------------------------------------------------------------------------------------------
 
 
 func _ensure_ui() -> void:
-	if _pane != null:
+	if _ui.pane != null:
 		return
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pane = BattleFrame.new()
-	_pane.size = Vector2(WIDTH, HEIGHT)
-	add_child(_pane)
-	var inner := _pane.inner
-	_title = BattleSpot.new()
-	_title_words = PanelKit.label("", &"TitlePanel")
-	_title_words.uppercase = true
-	_title_words.add_theme_font_size_override(&"font_size", TITLE_PX)
-	_title_words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title_words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_title_words.clip_text = true
-	_title_words.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_title_words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_title.add_child(_title_words)
-	inner.add_child(_title)
-	_ground = BattleFrame.GroundChip.new()
-	inner.add_child(_ground)
-	_scroll = ScrollContainer.new()
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_scroll.follow_focus = true
-	_scroll.position = Vector2(0.0, TITLE_H)
-	inner.add_child(_scroll)
-	_field_box = Control.new()
-	_field_box.custom_minimum_size = FIELD
-	_field_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_scroll.add_child(_field_box)
-	_board = BattleBoard.new()
-	_board.size = Vector2(INNER_W, FIELD.y)
-	_header = BattleHeader.new()
-	_field_box.add_child(_header)
-	_field_box.add_child(_board)
-	_foot = BattleFooter.new()
-	_foot.chosen.connect(_on_footer_chosen)
-	_foot.pointed.connect(_on_button_pointed)
-	inner.add_child(_foot)
-	_close = KitButton.new()
-	_close.kind = KitButton.Kind.ICON
-	_close.focus_mode = Control.FOCUS_ALL
-	_close.icon_name = &"close"
-	_close.accessibility_name = "Close"
-	_close.custom_minimum_size = Vector2(28.0, 28.0)
-	_close.position = Vector2(INNER_W - 34.0, 4.0)
-	_close.set_meta(BUTTON_ID, &"close")
-	_close.pressed.connect(_on_close_pressed)
-	_close.mouse_entered.connect(_on_button_pointed.bind(_close, true))
-	_close.mouse_exited.connect(_on_button_pointed.bind(_close, false))
-	inner.add_child(_close)
-	_result = BattleResultCard.new()
-	_result.visible = false
-	inner.add_child(_result)
-	_hover = TileHoverCard.new()
-	_hover.visible = false
-	add_child(_hover)
+	_ui.build(self)
+	_ui.foot.chosen.connect(_on_footer_chosen)
+	_ui.foot.pointed.connect(_on_button_pointed)
+	_ui.close.pressed.connect(_on_close_pressed)
+	_ui.close.mouse_entered.connect(_on_button_pointed.bind(_ui.close, true))
+	_ui.close.mouse_exited.connect(_on_button_pointed.bind(_ui.close, false))
+	_pointer = BattleWindowHover.new(self, _ui.hover, _card_of)
 
 
 func _on_close_pressed() -> void:
@@ -745,7 +591,7 @@ func _on_close_pressed() -> void:
 ## A footer button. The second press of a double click does nothing it was not asked twice for: it closes nothing (the
 ## second click of a double click on Auto lands on Close), and in a live battle it fights no second round.
 func _on_footer_chosen(id: StringName) -> void:
-	var doubled := _foot.take_double()
+	var doubled := _ui.foot.take_double()
 	if not _in_front():
 		return
 	if doubled and (id == &"close" or (_play.on and id != &"field")):
@@ -770,24 +616,9 @@ func _on_button_pointed(button: KitButton, on: bool) -> void:
 	point_at(button, on)
 
 
-## Centres the window. A screen too short for it scrolls the field between the title and the footer; one a little too
-## narrow shrinks it to fit.
+## Centres the window (BattleWindowUi.fit). A screen too short for it scrolls the field between the title and the footer.
 func _fit() -> void:
-	if _pane == null or size.x <= 0.0 or size.y <= 0.0:
-		return
-	var shrink := minf(1.0, (size.x - EDGE * 2.0) / WIDTH)
-	var height := minf(HEIGHT, floorf((size.y - EDGE * 2.0) / shrink))
-	_pane.scale = Vector2(shrink, shrink)
-	_pane.size = Vector2(WIDTH, height)
-	_pane.position = ((size - _pane.size * shrink) * 0.5).max(Vector2.ZERO).floor()
-	var inner_h := height - BORDER * 2.0
-	_pane.inner.size = Vector2(INNER_W, inner_h)
-	_scroll.size = Vector2(INNER_W, inner_h - TITLE_H - FOOT_H)
-	_foot.position = Vector2(0.0, inner_h - FOOT_H)
-	_foot.place(INNER_W)
-	_pane.queue_redraw()
-	if _result.visible:
-		_result._fit()
+	_ui.fit(size)
 
 
 func _setting_on(key: String) -> bool:
