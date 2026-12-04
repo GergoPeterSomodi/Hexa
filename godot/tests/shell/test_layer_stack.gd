@@ -30,6 +30,12 @@ func _data(tile_name: String) -> TileData:
 	return atlas.get_tile_data(Vector2i(at.y, at.z), 0)
 
 
+func test_map_layers_sample_mipmaps_and_the_ui_kit_is_not_touched() -> void:
+	for layer_name: String in ["ground", "coast", "relief", "marks", "shade"]:
+		assert_eq(_view.layer(layer_name).texture_filter, CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS, layer_name)
+	assert_eq(_view.texture_filter, CanvasItem.TEXTURE_FILTER_PARENT_NODE, "the view itself keeps the default")
+
+
 func test_layers_have_the_z_of_the_table() -> void:
 	var want := {
 		"ground": 0, "shade": 10, "light": 11, "sea": 20, "coast": 30, "piece_ground": 40, "addon_ground": 41,
