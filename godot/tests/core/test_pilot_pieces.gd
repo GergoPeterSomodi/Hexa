@@ -37,7 +37,7 @@ func test_every_picture_file_exists_and_mipmaps() -> void:
 			no_mipmaps += 1
 	assert_eq(missing, 0, "every picture file is on disk")
 	assert_eq(no_mipmaps, 0, "every picture imports with mipmaps (map-art-standard section 7)")
-	assert_eq(PilotPieces.files().size(), 29, "5 towns, 8 woods, 8 fields, 8 mountains")
+	assert_eq(PilotPieces.files().size(), 13, "5 towns, 8 fields (woods and mountains are objects now)")
 
 
 func test_the_pictures_on_north_italy_are_all_known_files() -> void:
@@ -49,7 +49,7 @@ func test_the_pictures_on_north_italy_are_all_known_files() -> void:
 		if not known.has(file):
 			unknown += 1
 	assert_gt(pictures.size(), 0, "the map has pictures")
-	assert_eq(unknown, 0, "every picture is one of the 29 files")
+	assert_eq(unknown, 0, "every picture is one of the 13 files")
 
 
 func test_the_choice_is_deterministic() -> void:
@@ -63,11 +63,11 @@ func test_the_choice_is_deterministic() -> void:
 	assert_eq(differ, 0, "the same hex gives the same picture every time")
 
 
-func test_the_kinds_on_north_italy_include_towns_woods_and_mountains() -> void:
+func test_the_kinds_on_north_italy_include_towns_and_fields() -> void:
 	var kinds := {}
 	for picture: Dictionary in _pictures().values():
 		kinds[str(picture["kind"])] = true
-	assert_true(kinds.has("wood") and kinds.has("mountain"), "woods and mountains are shown on the map")
+	assert_true(kinds.has("town") and kinds.has("field"), "towns and goods fields are shown on the map")
 
 
 func test_a_settlement_shows_the_town_of_its_level() -> void:
@@ -86,24 +86,15 @@ func test_a_settlement_shows_the_town_of_its_level() -> void:
 	assert_eq(wrong, 0, "each settlement shows its own level's town at its width")
 
 
-func test_a_built_hex_never_shows_a_wood_or_a_mountain() -> void:
+func test_a_built_hex_shows_only_a_town_or_a_field() -> void:
 	var clashes := 0
 	for hex: Vector2i in _pictures():
 		if MapCells.piece_of(_map, _state, hex).is_empty():
 			continue
 		var kind := str(PilotPieces.picture_of(_map, _state, hex)["kind"])
-		if kind == "wood" or kind == "mountain":
+		if kind != "town" and kind != "field":
 			clashes += 1
-	assert_eq(clashes, 0, "a built hex keeps its town or goods, never a wood or hill picture")
-
-
-func test_mountain_bands_by_height() -> void:
-	var hex := Vector2i(7, 9)
-	assert_true([1, 2, 8].has(PilotPieces.mountain_for(100.0, hex)), "a low height gives a low hill, two hills or a spur")
-	assert_true([2, 3, 7, 8].has(PilotPieces.mountain_for(900.0, hex)), "a middle height gives a foothill or a saddle")
-	assert_true([4, 5, 7, 3].has(PilotPieces.mountain_for(1500.0, hex)), "a high height gives a ridge or a range")
-	assert_true([6, 4, 5].has(PilotPieces.mountain_for(2600.0, hex)), "the highest height gives a peak")
-	assert_eq(PilotPieces.mountain_for(900.0, hex), PilotPieces.mountain_for(900.0, hex), "the band choice repeats")
+	assert_eq(clashes, 0, "a built hex keeps its town or goods picture, nothing else")
 
 
 func test_blank_clears_only_the_replaced_layers() -> void:
@@ -112,7 +103,7 @@ func test_blank_clears_only_the_replaced_layers() -> void:
 	names.fill("x")
 	PilotPieces.blank(names, {})
 	assert_eq(names[MapCells.AT_RELIEF], "x", "an empty picture blanks nothing")
-	PilotPieces.blank(names, PilotPieces._picture("trees/woods_1.png", "wood", 1.0, false))
+	PilotPieces.blank(names, PilotPieces._picture("settlements/town_1.png", "town", 1.0, false))
 	assert_eq(names[MapCells.AT_RELIEF], "", "the relief is blanked")
 	assert_eq(names[MapCells.AT_TREES + 5], "", "every wedge of trees is blanked")
 	assert_eq(names[MapCells.AT_PIECE + 3], "", "the piece layers are blanked")

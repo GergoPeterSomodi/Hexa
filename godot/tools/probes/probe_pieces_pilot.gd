@@ -1,5 +1,5 @@
 ## Probe for the map pieces pilot (docs/notes/map-pieces-pilot-2026-12-04.md): one picture of the real north Italy map
-## at close zoom with graphics/map_pieces_pilot on or off, centred on Genoa, Milan or the highest hex of the map.
+## at close zoom with graphics/map_art_next on or off, centred on Genoa, Milan or the highest hex of the map.
 ## Run windowed (a headless run saves a blank picture), one window at a time:
 ##   godot --path godot -s res://tools/probes/probe_pieces_pilot.gd -- --on=1 --at=genoa --out=C:/hxr/shots/pieces
 ## Writes <out>/pilot-<on|off>-<at>.png. --zoom=1.5 by default. Exit 0 when the picture is saved.
@@ -10,7 +10,7 @@ extends SceneTree
 const ZOOM_DEFAULT := 1.5
 const MAP_ID := "north_italy"
 const START_SEED := 1480
-const PILOT_KEY := "graphics/map_pieces_pilot"
+const PILOT_KEY := "graphics/map_art_next"
 const TOWNS := {"genoa": Vector2i(8, 13), "milan": Vector2i(9, 9)}
 
 var _out := "C:/hxr/shots/pieces"

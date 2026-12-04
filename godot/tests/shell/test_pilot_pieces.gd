@@ -31,7 +31,7 @@ func test_switch_off_fill_is_the_plain_fill() -> void:
 	var fill := layer.begin(_map, _state, _settings(false))
 	assert_false(layer.is_on_map(), "the switch is off")
 	assert_eq(layer.picture_count(), 0, "no pictures with the switch off")
-	assert_eq(layer.get_child_count(), 0, "no sprites with the switch off")
+	assert_eq(layer.sprite_count(), 0, "no sprites with the switch off")
 	var differ := 0
 	var plain := _names()
 	var piloted := _names()
@@ -58,7 +58,7 @@ func test_switch_on_blanks_the_replaced_layers_and_draws_one_sprite_each() -> vo
 	assert_true(layer.is_on_map(), "the switch is on")
 	var count := layer.picture_count()
 	assert_gt(count, 0, "north Italy has pictures")
-	assert_eq(layer.get_child_count(), count, "one sprite a picture")
+	assert_eq(layer.sprite_count(), count, "one sprite a picture")
 	var unblanked := 0
 	var kept := 0
 	var names := _names()
@@ -78,16 +78,16 @@ func test_every_picture_file_loads() -> void:
 		var texture := load(PilotPieces.FOLDER + file) as Texture2D
 		if texture == null:
 			failed += 1
-	assert_eq(failed, 0, "all 29 pictures load as textures")
+	assert_eq(failed, 0, "all 13 pictures load as textures")
 
 
 func test_sprites_stand_bottom_centre_on_their_hex() -> void:
 	var layer := add_child_autofree(PilotPiecesLayer.new()) as PilotPiecesLayer
 	layer.begin(_map, _state, _settings(true))
-	assert_gt(layer.get_child_count(), 0, "there are sprites to check")
+	assert_gt(layer.sprite_count(), 0, "there are sprites to check")
 	var checked := 0
 	var off := 0
-	for child: Node in layer.get_children():
+	for child: Node in layer.sprite_root().get_children():
 		var sprite := child as Sprite2D
 		var hex := _hex_of_name(sprite.name)
 		var centre := MapTiles.cell_centre(hex)
@@ -103,7 +103,7 @@ func test_sprites_stand_bottom_centre_on_their_hex() -> void:
 ## The picture hexes of a layer that began a map (hexes that have a sprite).
 func _pictures_of(layer: PilotPiecesLayer) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
-	for child: Node in layer.get_children():
+	for child: Node in layer.sprite_root().get_children():
 		out.append(_hex_of_name(child.name))
 	return out
 
