@@ -98,8 +98,11 @@ func _guard_over(app: App) -> bool:
 ## Space, then the report is up.
 func _end_season(vp: SubViewport, app: App) -> void:
 	await _wait_until(func() -> bool: return _guard_over(app), 600)
+	var from_turn := Session.game.turn
 	_key(vp, KEY_SPACE)
-	assert_true(await _wait_until(func() -> bool: return app.stack().top() is SeasonReport), "the report opens")
+	assert_true(await _wait_until(func() -> bool: return AppFlowHelpers.season_settled(app, from_turn)), "the season ends, no report (#523)")
+	_key(vp, KEY_J)
+	assert_true(await _wait_until(func() -> bool: return app.stack().top() is SeasonReport), "J opens the report")
 
 
 func _close_report(vp: SubViewport, app: App) -> void:

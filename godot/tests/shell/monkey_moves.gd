@@ -435,6 +435,8 @@ func _moves_live(rng: Rng, vp: SubViewport, app: App, skip: bool) -> void:
 	var digest := game.digest()
 	var version := game.version
 	var how := rng.randi_range(0, 3)
+	if how == 0 and app.hud().notifications().visible:
+		how = 1  # #523: the next season begins at once, so a news card can sit under the click and take it (a card is clickable by design)
 	match how:
 		0:
 			_send_click(vp, Vector2(vp.size) * 0.5, MOUSE_BUTTON_LEFT)

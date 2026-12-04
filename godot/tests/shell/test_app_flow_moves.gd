@@ -295,7 +295,8 @@ func _end_season(vp: SubViewport, app: App) -> void:
 	await _wait_until(func() -> bool: return Time.get_ticks_msec() > app.requests().flow.guard_until, 600)
 	_key(vp, KEY_SPACE)
 	var frames := 0
-	while not (app.stack().top() is SeasonReport) and frames < 6000:
+	var from_turn := Session.game.turn
+	while not AppFlowHelpers.season_settled(app, from_turn) and frames < 6000:
 		if app.stack().top() is AutoBattlesAsk:
 			(app.stack().top() as AutoBattlesAsk).button_for(AutoBattlesAsk.YES).pressed.emit()
 		elif app.stack().top() is Confirm:
@@ -305,7 +306,9 @@ func _end_season(vp: SubViewport, app: App) -> void:
 				button.pressed.emit()
 		await get_tree().process_frame
 		frames += 1
-	assert_true(app.stack().top() is SeasonReport, "the report opens")
+	assert_true(AppFlowHelpers.season_settled(app, from_turn), "the season ends, no report (#523)")
+	_key(vp, KEY_J)
+	assert_true(await _wait_until(func() -> bool: return app.stack().top() is SeasonReport), "J opens the report")
 
 
 func _close_report(vp: SubViewport, app: App) -> void:

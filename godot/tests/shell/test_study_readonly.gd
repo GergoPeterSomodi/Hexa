@@ -129,13 +129,12 @@ func _guard_over(app: App) -> bool:
 	return Time.get_ticks_msec() > app.requests().flow.guard_until
 
 
-## One season by the keys: Space, the report, Space.
+## One season by the key: Space, and the next season begins with nothing open (#523: no report).
 func _play_season(vp: SubViewport, app: App) -> void:
 	await _wait_until(func() -> bool: return _guard_over(app), 600)
+	var from_turn := Session.game.turn
 	_key(vp, KEY_SPACE)
-	assert_true(await _wait_until(func() -> bool: return app.stack().top() is SeasonReport), "the report opens")
-	_key(vp, KEY_SPACE)
-	assert_true(await _wait_until(func() -> bool: return app.stack().count() == 0), "the report closes")
+	assert_true(await _wait_until(func() -> bool: return AppFlowHelpers.season_settled(app, from_turn)), "the season ends, no report")
 
 
 ## The plan's setup (section 4): timber on (10, 13); seven seasons; U and Enter on Genoa; five seasons: Spring 1483.

@@ -880,7 +880,7 @@ func _m3_report_up(app: App) -> bool:
 	return app.stack().top() is SeasonReport
 
 
-## One season by the keys: Space, the report, Space closes it.
+## One season by the keys: Space (no report opens by itself, #523), then J opens the report on demand and Space closes it.
 func _m3_season_and_close(vp: SubViewport, app: App) -> void:
 	if not _m3_calm(app):
 		return
@@ -888,13 +888,17 @@ func _m3_season_and_close(vp: SubViewport, app: App) -> void:
 	_bump("spaces")
 	_send_chord(vp, KEY_SPACE)
 	await _m3_wait_until(func() -> bool: return _m3_report_up(app) or app.requests().flow.state() == SeasonFlow.State.IDLE, 240)
+	assert_false(_m3_report_up(app), "no report opens by itself after End turn")
+	if app.requests().flow.state() == SeasonFlow.State.IDLE and app.stack().count() == 0 and Session.game != null:
+		_send_chord(vp, KEY_J)
+		await _m3_wait_until(func() -> bool: return _m3_report_up(app) or app.stack().count() > 0, 60)
 	if _m3_report_up(app):
 		_bump("reports")
 		_send_chord(vp, KEY_SPACE)
 		await _m3_wait_until(func() -> bool: return app.stack().count() == 0, 60)
 
 
-## Double Space: the season and the report, the second Space closes the report, a third inside the guard plays nothing.
+## Double Space: the season (J and Space for its report), then a second Space inside the guard plays nothing.
 func _m3_double_space(vp: SubViewport, app: App) -> void:
 	if not _m3_calm(app):
 		return

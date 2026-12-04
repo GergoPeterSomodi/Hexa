@@ -150,11 +150,11 @@ static func _peace_lines(game: Game, tag: StringName, terms: StringName, moved: 
 	return lines
 
 
-## The two choices of a decision's Confirm: Show the country (its panel), then the report (or the map at idle).
+## The two choices of a decision's Confirm: Show the country (its panel), then on (#523: the next season begins with no report, so both read "To the map").
 static func _choices(tag: StringName, game: Game, idle: bool) -> Array[Dictionary]:
 	return [
 		{"id": CHOICE_SHOW, "label": "Show %s" % Words.country_the(game, tag), "kind": "secondary", "safe": false},
-		{"id": CHOICE_REPORT, "label": "To the map" if idle else "To the report", "kind": "primary", "safe": true},
+		{"id": CHOICE_REPORT, "label": "To the map", "kind": "primary", "safe": true},
 	]
 
 

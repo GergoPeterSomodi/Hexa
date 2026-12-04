@@ -378,7 +378,7 @@ const SCHEMA: Dictionary = {
 		"type": TYPE_STRING,
 		"default": "full",
 		"choices": ["full", "brief", "off"],
-		"page": "game",
+		"page": "",  # retired (#523): the report no longer opens by itself, so no row; the key stays for old settings files
 		"since": "3",
 		"label": "Season report",
 		"applies": "immediate",

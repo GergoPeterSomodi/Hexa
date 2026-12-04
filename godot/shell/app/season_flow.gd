@@ -21,7 +21,6 @@ enum State { IDLE, RUNNING, REPLAY, DECISIONS, REPORT, BATTLE }
 ## A second End season inside this many milliseconds of the report closing is refused (a double Space); a stop's question
 ## and battle window wait as long after its replay is skipped, so a second press lands on neither.
 const GUARD_MS := 400
-const SWING_BRIEF_PERMILLE := 100
 const NO_SEASON_TEXT := "No season has ended yet."
 
 ## The AI's slice of a frame while the camera moved in the last CAMERA_QUIET_MS, and while it did not (M8 4.2).
@@ -566,24 +565,18 @@ func _hold(on: bool) -> void:
 		hold_ribbons.call(on)
 
 
+## The season is over and the next one begins at once (#523): no report screen opens by itself. A one-line toast says
+## how the season went (its J key still opens the full report on demand); a serious one (an unfinished work or a danger the
+## reminders rank high) is a warning toast. War declared on the player, battles and game over have their own screens.
 func _report() -> void:
 	var game := Session.game
 	var summary := _summary(game.turn - 1) if game != null else {}
 	if summary.is_empty():
 		_back_to_idle()
 		return
-	var mode := _setting("game/season_report", "full")
-	var shown := mode == "full"
-	if mode == "brief":
-		shown = bool(summary.get("serious", false)) or int(summary.get("swing_permille", 0)) > SWING_BRIEF_PERMILLE
-	if shown:
-		_reopened = false
-		_set_state(State.REPORT)
-		if not _push(summary, false):
-			_back_to_idle()
-	else:
-		_toast(String(summary.get("toast", "")), &"plain", &"game_report")
-		_back_to_idle()
+	var tone: StringName = &"warn" if bool(summary.get("serious", false)) else &"plain"
+	_toast(String(summary.get("toast", "")), tone, &"game_report")
+	_back_to_idle()
 
 
 func _back_to_idle() -> void:

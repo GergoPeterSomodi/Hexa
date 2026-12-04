@@ -289,7 +289,9 @@ func test_no_stops_the_season_at_each_battle_before_it_is_decided() -> void:
 		"the season runs on to its moves: state %d, top %s" % [_flow().state(), _top_id()])
 	assert_eq([game.turn, game.battle_records.size()], [turn + 1, records + 2])
 	await _key(KEY_SPACE)
-	assert_true(await _until(func() -> bool: return _top() is SeasonReport, 600), "to the report")
+	assert_true(await _until(func() -> bool: return _flow().state() == SeasonFlow.State.IDLE and _app.stack().count() == 0, 600), "the season ends with no report (#523)")
+	await _key(KEY_J)
+	assert_true(await _until(func() -> bool: return _top() is SeasonReport, 600), "J opens the report")
 	var report := " | ".join(AppFlowHelpers.labels_under(_top()))
 	for name: String in [first.name, second.name]:
 		assert_string_contains(report, name.get_slice(",", 0))

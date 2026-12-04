@@ -354,10 +354,10 @@ func test_playing_to_winter_1489_gives_no_error_and_the_study_chart_fills_twelve
 	var env := await _genoa_app()
 	var app := env["app"] as App
 	app.context().request(&"end_seasons", {"count": 39})
-	assert_true(await _wait_until(func() -> bool: return app.stack().top() is SeasonReport, 6000), "one report after the run")
+	assert_true(await _wait_until(func() -> bool: return Session.game.turn == 40 and app.requests().flow.state() == SeasonFlow.State.IDLE, 6000), "the run ends")
+	assert_eq(app.stack().count(), 0, "#523: no report opens by itself")
 	assert_eq(Session.game.turn, 40, "Winter 1489")
 	assert_eq(Session.game.date_text(), "Winter 1489")
-	app.stack().back()
 	await _wait_frames(2)
 	app.requests().works.open_study(&"economy")
 	await _wait_frames(3)

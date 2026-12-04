@@ -111,12 +111,12 @@ func test_bookmarks_set_go_and_empty() -> void:
 	assert_true((app.requests().ui_block()["bookmarks"] as Dictionary).has("3"), "the bookmarks are in the save's ui block")
 
 
-func test_console_end_seasons_plays_n_seasons_and_one_report() -> void:
+func test_console_end_seasons_plays_n_seasons_and_opens_no_report() -> void:
 	var app := await _game_app()
 	app.context().request(&"end_seasons", {"count": 3})
-	assert_true(await _wait_until(func() -> bool: return app.stack().top() is SeasonReport))
+	assert_true(await _wait_until(func() -> bool: return Session.game.turn == 4 and not app.context().season_running()))
 	assert_eq(Session.game.turn, 4, "three seasons were played")
-	assert_eq(app.stack().count(), 1, "one report, after the last")
+	assert_eq(app.stack().count(), 0, "#523: no report, after the last")
 
 
 func test_dev_look_previews_and_the_next_season_ends_it() -> void:
@@ -201,7 +201,7 @@ func test_the_pause_menu_greys_save_while_the_season_runs() -> void:
 	var pause := ScreenIds.make(&"pause_menu") as PauseMenu
 	app.stack().push(pause)
 	assert_true(pause.save_button().disabled, "Save is greyed while the season runs")
-	await _wait_until(func() -> bool: return app.stack().top() is SeasonReport)
+	await _wait_until(func() -> bool: return not app.context().season_running())
 	assert_false(app.context().season_running())
 
 
@@ -250,7 +250,7 @@ func test_the_sandbox_plays_seasons_too() -> void:
 	await _wait_until(func() -> bool: return app.map_scene() != null and app.stack().count() == 0 and not app.is_starting())
 	assert_false(Session.game.has_countries())
 	assert_true(app.requests().flow.request_end(false))
-	assert_true(await _wait_until(func() -> bool: return app.stack().top() is SeasonReport))
+	assert_true(await _wait_until(func() -> bool: return Session.game.turn == 2 and not app.context().season_running()))
 	assert_eq(Session.game.turn, 2)
 
 
@@ -308,14 +308,14 @@ func test_an_autosave_that_came_due_inside_a_run_is_made() -> void:
 	var app := await _game_app()
 	app.settings().set_value("game/autosave", "yearly")
 	app.context().request(&"end_seasons", {"count": 2})
-	assert_true(await _wait_until(func() -> bool: return app.stack().top() is SeasonReport))
+	assert_true(await _wait_until(func() -> bool: return Session.game.turn == 3 and not app.context().season_running()))
 	assert_eq(Session.game.turn, 3)
 	app.stack().back()
 	await get_tree().process_frame
 	assert_eq(SaveFile.read_header("auto1", Session.save_dir)["state"], &"empty", "no Spring was reached yet")
 	await _wait_until(func() -> bool: return Time.get_ticks_msec() > app.requests().flow.guard_until, 600)
 	app.context().request(&"end_seasons", {"count": 3})  # turns 3, 4, 5 end: Spring 1481 (turn 5) begins on the way
-	assert_true(await _wait_until(func() -> bool: return app.stack().top() is SeasonReport))
+	assert_true(await _wait_until(func() -> bool: return Session.game.turn == 6 and not app.context().season_running()))
 	assert_eq(Session.game.turn, 6)
 	app.stack().back()
 	await get_tree().process_frame

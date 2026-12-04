@@ -74,6 +74,10 @@ func _m8_force_skip(rng: Rng, vp: SubViewport, app: App) -> void:
 	if not _m8:
 		return
 	if not Session.ai_enabled:  # the monkey's own `ai off`: the computer's armies stand, so season after season has no replay
+		if not await _m8_settle(rng, vp, app):
+			return
+		if Session.in_season() or Session.battle_wait():
+			return  # #523: the next season may already be under way (no report to wait behind); the console refuses `ai on` until it ends
 		DevCommands.run("ai on", app.context())
 		assert_true(Session.ai_enabled, "%s: `ai on` turns the computer back on" % _tag)
 	for _season: int in M8_FORCE_SEASONS:
@@ -244,7 +248,7 @@ func _m8_while_moving(rng: Rng, vp: SubViewport, app: App) -> void:
 	elif roll <= 6:
 		files = true
 		_send_chord(vp, KEY_F9 if roll == 5 else KEY_F5)
-	elif roll == 7:
+	elif roll == 7 and app.stack().count() == 0:  # Space on the map (with a screen up it would press that screen's focused button, e.g. Quit)
 		_send_chord(vp, KEY_SPACE)
 	elif roll == 8:
 		_m8_console(rng, vp, app)

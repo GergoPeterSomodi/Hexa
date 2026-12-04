@@ -89,24 +89,20 @@ func test_echo_and_non_idle_refused() -> void:
 	assert_eq(_flow.state(), SeasonFlow.State.RUNNING)
 	assert_false(_flow.request_end(), "refused while RUNNING")
 	await _settle()
-	assert_eq(_flow.state(), SeasonFlow.State.REPORT, "Full waits for the report")
-	assert_false(_flow.request_end(), "refused while the report is open")
+	assert_eq(_flow.state(), SeasonFlow.State.IDLE, "no report waits: the next season begins")
 	assert_eq(Session.game.turn, 2)
 
 
-func test_full_pushes_and_close_returns_to_idle_with_guard() -> void:
+func test_the_season_ends_with_no_report_and_the_next_season_begins() -> void:
 	assert_true(_flow.request_end())
 	await _settle()
-	assert_eq(_pushed.size(), 1, "the report is pushed")
-	assert_eq(int(_pushed[0].get("turn", 0)), 1, "the summary of the season that ended")
-	assert_eq(_seasons.size(), 0, "no season swap until the report closes")
-	_now = 5000
-	_flow.report_closed()
+	assert_eq(_pushed.size(), 0, "#523: no report screen opens by itself")
 	assert_eq(_flow.state(), SeasonFlow.State.IDLE)
-	assert_eq(_flow.guard_until, 5400)
-	assert_eq(_seasons, [[Calendar.SUMMER, true]], "Summer begins, with the fade")
+	assert_eq(_seasons, [[Calendar.SUMMER, true]], "Summer begins at once, with the fade")
+	assert_eq(_toasts.size(), 1, "one toast says how the season went")
 	assert_eq(_states[0], SeasonFlow.State.RUNNING, "state_changed told the date it is busy")
 	assert_eq(_states[-1], SeasonFlow.State.IDLE)
+	assert_eq(_flow.guard_until, 1400, "the guard is clock + 400")
 
 
 func test_report_closed_outside_report_does_nothing() -> void:
@@ -116,39 +112,19 @@ func test_report_closed_outside_report_does_nothing() -> void:
 	assert_eq(_seasons.size(), 0)
 
 
-func test_off_toasts_the_summary() -> void:
-	_settings.set_value("game/season_report", "off")
+func test_the_summary_toast_is_plain_and_a_serious_season_warns() -> void:
 	_flow.request_end()
 	await _settle()
-	assert_eq(_pushed.size(), 0)
-	assert_eq(_toasts.size(), 1)
 	assert_eq(_toasts[0][1], &"plain")
 	assert_eq(_toasts[0][2], &"game_report")
 	assert_false(String(_toasts[0][0]).is_empty(), "the toast has text")
-	assert_eq(_seasons.size(), 1, "the season swap runs at once")
-
-
-func test_brief_pushes_only_when_serious_or_swing() -> void:
-	_settings.set_value("game/season_report", "brief")
-	_flow.summarize = func(turn: int) -> Dictionary:
-		return {"turn": turn, "serious": false, "swing_permille": 100, "toast": "Quiet."}
-	_flow.request_end()
-	await _settle()
-	assert_eq(_pushed.size(), 0, "not serious, swing 100: a toast")
-	assert_eq(_toasts[0][0], "Quiet.")
 	_now = 3000
 	_flow.summarize = func(turn: int) -> Dictionary:
-		return {"turn": turn, "serious": true, "swing_permille": 0, "toast": "x"}
+		return {"turn": turn, "serious": true, "swing_permille": 0, "toast": "Trouble."}
 	_flow.request_end()
 	await _settle()
-	assert_eq(_pushed.size(), 1, "serious: pushed")
-	_flow.report_closed()
-	_now = 6000
-	_flow.summarize = func(turn: int) -> Dictionary:
-		return {"turn": turn, "serious": false, "swing_permille": 101, "toast": "x"}
-	_flow.request_end()
-	await _settle()
-	assert_eq(_pushed.size(), 2, "swing over 100: pushed")
+	assert_eq(_pushed.size(), 0, "a serious season opens no screen either")
+	assert_eq(_toasts[1], ["Trouble.", &"warn", &"game_report"], "it warns")
 
 
 func test_refused_check_toasts_its_reason() -> void:
@@ -234,25 +210,23 @@ func test_j_reopens_last_report_and_close_sets_guard_only() -> void:
 	assert_eq(_saves, 0)
 
 
-func test_count_plays_four_seasons_and_one_report() -> void:
+func test_count_plays_four_seasons_and_one_toast() -> void:
 	assert_true(_flow.request_end(false, 4))
 	await _settle()
 	assert_eq(Session.game.turn, 5, "four seasons")
-	assert_eq(_pushed.size(), 1, "one report")
-	assert_eq(int(_pushed[0].get("turn", 0)), 4, "of the last season")
-	_flow.report_closed()
+	assert_eq(_pushed.size(), 0, "no report")
+	assert_eq(_toasts.size(), 1, "one toast, of the last season")
 	assert_eq(_seasons, [[Calendar.SPRING, true]], "one swap, to the season that begins")
 	assert_eq(_saves, 1, "Spring 1481 yearly")
 
 
-func test_push_report_carries_the_reopened_flag() -> void:
+func test_j_pushes_the_report_with_the_reopened_flag() -> void:
 	_flow.request_end()
 	await _settle()
-	assert_eq(_reopened, [false], "a report after a season")
-	_flow.report_closed()
+	assert_eq(_reopened, [], "no report after a season")
 	_now += 500
 	_flow.reopen_report()
-	assert_eq(_reopened, [false, true], "J reopens")
+	assert_eq(_reopened, [true], "J reopens")
 
 
 func test_no_screen_goes_straight_to_idle() -> void:
@@ -273,13 +247,13 @@ func test_no_screen_goes_straight_to_idle() -> void:
 func test_reset_on_game_started_and_ended() -> void:
 	_flow.request_end()
 	await _settle()
-	assert_eq(_flow.state(), SeasonFlow.State.REPORT)
+	assert_eq(_flow.state(), SeasonFlow.State.IDLE)
 	Events.game_ended.emit()
 	assert_eq(_flow.state(), SeasonFlow.State.IDLE)
 	assert_eq(_flow.guard_until, 0)
 	_flow.request_end()
 	await _settle()
-	assert_eq(_flow.state(), SeasonFlow.State.REPORT)
+	assert_eq(_flow.state(), SeasonFlow.State.IDLE)
 	Events.game_started.emit()
 	assert_eq(_flow.state(), SeasonFlow.State.IDLE)
 	assert_true(_flow.request_end(), "End season works again at once")
@@ -347,7 +321,7 @@ func test_slices_run_over_frames_and_the_budget_follows_the_camera() -> void:
 	assert_eq(rec["finished"], 1)
 	assert_eq(rec["stages"], [&"phases"], "the phases follow the last slice")
 	assert_eq(_flow.running_stage(), &"", "no stage outside RUNNING")
-	assert_eq(_flow.state(), SeasonFlow.State.REPORT, "then the report")
+	assert_eq(_flow.state(), SeasonFlow.State.IDLE, "then the next season, no report")
 
 
 func test_a_refused_begin_toasts_and_goes_back_to_idle() -> void:
@@ -391,5 +365,5 @@ func test_count_three_plays_three_sliced_seasons_and_one_report() -> void:
 	assert_eq(rec["begun"], 3)
 	assert_eq(rec["finished"], 3)
 	assert_eq((rec["budgets"] as Array).size(), 6, "two slices a season")
-	assert_eq(_pushed.size(), 1, "one report, after the last")
-	assert_eq(_flow.state(), SeasonFlow.State.REPORT)
+	assert_eq(_pushed.size(), 0, "no report after the last")
+	assert_eq(_flow.state(), SeasonFlow.State.IDLE)
