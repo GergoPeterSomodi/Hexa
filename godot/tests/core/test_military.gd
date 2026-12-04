@@ -541,7 +541,9 @@ func _started(list: Array[Dictionary]) -> Game:
 	var d := ArmyFixture.defs()
 	var s := d.scenarios[d.scenarios.size() - 1].duplicate(true) as ScenarioDef
 	s.start_armies = list
-	return Game.new_scenario(EconomyFixture.map(), d, s, EconomyFixture.SEED)
+	var g := Game.new_scenario(EconomyFixture.map(), d, s, EconomyFixture.SEED)
+	EconomyFixture.pin_goods(g)  # the same goods districts as EconomyFixture.game (the reference it is compared with)
+	return g
 
 
 func test_a_start_list_raises_its_armies_through_the_door_with_their_men_levied() -> void:

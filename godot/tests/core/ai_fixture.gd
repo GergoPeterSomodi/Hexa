@@ -16,9 +16,9 @@ const GENOA := &"GEN"
 const VENICE := &"VEN"
 
 
-static func watch(defs: GameDefs = null, seed_value: int = EconomyFixture.SEED) -> Game:
+static func watch(defs: GameDefs = null, seed_value: int = EconomyFixture.SEED, pinned: bool = true) -> Game:
 	var d := defs if defs != null else EconomyFixture.defs(true, true)
-	var g := Game.new_scenario(EconomyFixture.map(), d, d.scenarios[d.scenarios.size() - 1], seed_value)
+	var g := EconomyFixture.new_scenario(d, seed_value, pinned)
 	g.watch()
 	AiPlayers.attach(g)
 	return g
@@ -26,7 +26,7 @@ static func watch(defs: GameDefs = null, seed_value: int = EconomyFixture.SEED) 
 
 static func duel(defs: GameDefs = null) -> Game:
 	var d := defs if defs != null else ArmyFixture.defs()
-	var g := Game.new_scenario(EconomyFixture.map(), d, d.scenarios[d.scenarios.size() - 1], EconomyFixture.SEED)
+	var g := EconomyFixture.new_scenario(d)
 	g.act("choose_country", {"tag": GENOA})
 	for other: StringName in AiKnow.neighbours(g, MILAN):
 		var hex := land_hex(g, other)

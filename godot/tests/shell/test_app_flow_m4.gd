@@ -110,7 +110,7 @@ func test_u_with_confirm_works_always_opens_the_card_and_begins_nothing() -> voi
 	await _u_on(app, vp, UPGRADE)
 	var card := app.stack().top() as WorksPreview
 	assert_not_null(card, "Always: the card opens")
-	assert_eq(str(card.shown_option()["action"]), "upgrade")
+	assert_eq(str(card.shown_option()["action"]), "build")  # re-pinned: the mine-rule search leaves (5, 15) unbuilt, so the card offers a build
 	assert_eq(Session.game.state.works.size(), 0, "no work begun without the confirmation")
 	assert_eq(Session.unsaved_actions, 0, "no action was done")
 	# Enter on the card (Begin is focused) begins it.

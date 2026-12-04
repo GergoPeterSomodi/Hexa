@@ -262,7 +262,7 @@ func test_a_sandbox_keeps_an_empty_queue_and_refuses_an_entry() -> void:
 
 
 func test_replay_of_a_played_game_stays_equal() -> void:
-	var g := EconomyFixture.game(&"GEN")
+	var g := EconomyFixture.game(&"GEN", false, true, EconomyFixture.SEED, true, false)
 	assert_true(bool(g.act("raise", {"hex": GENOA, "kind": PIKE, "count": 1, "tag": &"GEN"})["ok"]))
 	Season.run(g)
 	assert_true(g.dev_money(&"GEN", 500))

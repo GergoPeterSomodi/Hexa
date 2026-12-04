@@ -32,7 +32,7 @@ func after_each() -> void:
 
 ## The calm 1480 game with Milan (or `player`) chosen, Milan and Savoy with money and goods to spare (the logged doors).
 func _game(player: StringName = MLO) -> Game:
-	var g := EconomyFixture.game(player)
+	var g := EconomyFixture.game(player, false, true, EconomyFixture.SEED, true, false)
 	for tag: StringName in [MLO, SAV]:
 		g.dev_money(tag, 100000)
 		for gid: int in g.defs.goods.size():

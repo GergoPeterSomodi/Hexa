@@ -49,7 +49,7 @@ func _replay(g: Game, log: Array[Dictionary]) -> Game:
 
 ## 20 seasons with real growth (north Italy, Genoa), a level change and dev_people in the log.
 func _grown() -> Game:
-	var g := PeopleFixture.genoa(PeopleFixture.always_fed())
+	var g := PeopleFixture.genoa(PeopleFixture.always_fed(), false, false)
 	g.dev_people(Vector2i(6, 11), 3990)  # the village near Turin is nearly full and grows into a town
 	for season: int in 20:
 		if season == 5:
@@ -108,7 +108,7 @@ func test_a_replay_through_a_save_gives_the_same_digest() -> void:
 ## Armies: 20 seasons of the random player for two countries (raises, marches, splits, merges, disbands) replay to the
 ## same digest, the log written the same (M6 L13: "replay equals live").
 func _armies_played(seed_value: int) -> Game:
-	var g := EconomyFixture.game(&"GEN", false, false, seed_value, false)
+	var g := EconomyFixture.game(&"GEN", false, false, seed_value, false, false)
 	var luck := Rng.new()
 	luck.seed_with(seed_value)
 	# Every rig goes through the log: money, goods, people (dev_*), and one raise per country at a settlement of its own;
@@ -282,7 +282,7 @@ func test_a_watch_record_is_replayed_and_a_pre_pick_game_is_not_ai_only() -> voi
 
 
 func _ai_played(seasons: int) -> Game:
-	var g := AiFixture.watch()
+	var g := AiFixture.watch(null, EconomyFixture.SEED, false)  # replayed below: unpinned, as Replay.run builds it
 	for n: int in seasons:
 		assert_true(bool(Season.run(g)["ok"]))
 	return g

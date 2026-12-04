@@ -219,7 +219,7 @@ func test_three_armies_join_in_order_and_replay_alike() -> void:
 func test_replay_gives_the_same_digest() -> void:
 	# Savoy at Turin, set up only through logged doors, so the replay can play the same game again
 	var turin := Vector2i(5, 9)
-	var g := EconomyFixture.game(&"SAV", false, true, EconomyFixture.SEED, false)
+	var g := EconomyFixture.game(&"SAV", false, true, EconomyFixture.SEED, false, false)
 	var c := Countries.by_tag(g, &"SAV")
 	g.dev_money(&"SAV", 1500 - c.treasury)
 	var iron := g.defs.good_id(&"iron")

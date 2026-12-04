@@ -76,12 +76,11 @@ static func war_copy(war: WarDef) -> WarDef:
 
 
 ## The 1480 scenario game on seed 1480; `tag` is chosen as the player when given. `fixture` makes (7, 12) wild.
+## `pinned` false leaves the goods districts as the generator builds them: a game that Replay.run rebuilds (its record
+## is replayed on the unpinned generator) is unpinned, so both sides of the comparison are the same game.
 static func game(tag: StringName = &"", fixture: bool = false, calm: bool = true, seed_value: int = SEED,
-		still: bool = true) -> Game:
-	var d := defs(calm, still)
-	var g := Game.new_scenario(map(), d, d.scenarios[d.scenarios.size() - 1], seed_value)
-	if seed_value == SEED:
-		_pin_goods(g)
+		still: bool = true, pinned: bool = true) -> Game:
+	var g := new_scenario(defs(calm, still), seed_value, pinned)
 	if fixture:
 		g.improvement.clear(VINEYARD_HEX)
 		g.districts.clear()
@@ -91,10 +90,20 @@ static func game(tag: StringName = &"", fixture: bool = false, calm: bool = true
 	return g
 
 
+## The 1480 scenario on `d` (any copy of the definitions) with the goods districts pinned when the seed is 1480 and
+## `pinned` is true. Every direct Game.new_scenario in a test of the economy goes through here; a replay that rebuilds
+## the game itself does not (its own run must match its own record, and it is run unpinned).
+static func new_scenario(d: GameDefs, seed_value: int = SEED, pinned: bool = true) -> Game:
+	var g := Game.new_scenario(map(), d, d.scenarios[d.scenarios.size() - 1], seed_value)
+	if pinned and seed_value == SEED:
+		pin_goods(g)
+	return g
+
+
 ## The goods districts of the 1480 game are those of commit 0943827 (fixtures/economy_districts_1480.gd): the improvement
 ## search moved with the mine and quarry rule (2026-12-04), and the economy's pinned numbers stand on the old set. Clears
 ## the goods that differ, then builds and upgrades the pinned ones (the rules hold for the set: they are pairwise).
-static func _pin_goods(g: Game) -> void:
+static func pin_goods(g: Game) -> void:
 	var flat := preload("res://tests/fixtures/economy_districts_1480.gd").flat()
 	var want := {}
 	for k: int in range(0, flat.size(), 3):

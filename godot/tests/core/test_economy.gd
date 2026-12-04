@@ -61,6 +61,7 @@ func before_all() -> void:
 	var map := ResourceLoader.load(MAP_PATH, "", ResourceLoader.CACHE_MODE_IGNORE) as MapData
 	var scen := ResourceLoader.load(SCEN_PATH, "", ResourceLoader.CACHE_MODE_IGNORE) as ScenarioDef
 	_game = Game.new_scenario(map, _defs, scen, 1480)
+	EconomyFixture.pin_goods(_game)
 
 
 ## A 9 x 9 all-land map of one cover and climate (frost), the game over a wild state, every hex held by one owner (hands and
@@ -384,6 +385,7 @@ func test_district_output_equals_season_output_of_the_base_on_every_land_hex() -
 
 func test_district_output_uses_the_owners_tax_and_normal_when_unowned() -> void:
 	var g := Game.new_scenario(_game.map, _defs, _game.scenario, 1480)
+	EconomyFixture.pin_goods(g)
 	var hex := Vector2i(7, 12)  # a vineyard of Genoa
 	var normal: int = Economy.district_output(g, _view(g), hex, 2)["goods"][3]
 	assert_eq(normal, 24)

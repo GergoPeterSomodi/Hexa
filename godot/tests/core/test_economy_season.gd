@@ -25,6 +25,7 @@ func before_all() -> void:
 	var map := ResourceLoader.load(MAP_PATH, "", ResourceLoader.CACHE_MODE_IGNORE) as MapData
 	var scen := ResourceLoader.load(SCEN_PATH, "", ResourceLoader.CACHE_MODE_IGNORE) as ScenarioDef
 	_game = Game.new_scenario(map, _defs, scen, 1480)
+	EconomyFixture.pin_goods(_game)
 
 
 func _view() -> StateView:

@@ -254,7 +254,7 @@ func test_dev_barracks_changes_nothing_when_refused() -> void:
 
 ## Genoa's game with two developer barracks, a season apart.
 func _played() -> Game:
-	var g := EconomyFixture.game(&"GEN")
+	var g := EconomyFixture.game(&"GEN", false, true, EconomyFixture.SEED, true, false)
 	var free := _free_settlements(g)
 	assert_true(g.dev_barracks(free[0]))
 	Season.run(g)

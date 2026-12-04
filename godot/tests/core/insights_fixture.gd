@@ -26,8 +26,8 @@ static func genoa_first_year() -> Game:
 
 ## 4.11's game at turn 13: Build timber on (10, 13) at turn 1, seven seasons to Winter 1481, the upgrade of Genoa to a city
 ## (1,000 ducats), five seasons to Spring 1483.
-static func genoa_1483() -> Game:
-	var g := EconomyFixture.game(TAG)
+static func genoa_1483(pinned: bool = true) -> Game:
+	var g := EconomyFixture.game(TAG, false, true, EconomyFixture.SEED, true, pinned)
 	_act(g, "build", {"hex": TIMBER_HEX, "family": ImproveRules.TIMBER, "tag": TAG})
 	for _n: int in 7:
 		Season.run(g)

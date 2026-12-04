@@ -180,7 +180,7 @@ func test_the_setup_played_through_the_app_is_the_calm_fixture_game() -> void:
 	var env := await _genoa_app()
 	await _play_setup(env["vp"] as SubViewport, env["app"] as App)
 	assert_eq(Session.game.turn, 13)
-	assert_eq(Session.game.digest(), InsightsFixture.genoa_1483().digest(), "the keys played what the fixture plays")
+	assert_eq(Session.game.digest(), InsightsFixture.genoa_1483(false).digest(), "the keys played what the fixture plays")
 
 
 # ----- the five questions ---------------------------------------------------------------------------------------------------
