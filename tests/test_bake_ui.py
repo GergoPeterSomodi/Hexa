@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 import shutil
+import sys
 import tempfile
 import unittest
 from dataclasses import replace
@@ -18,6 +19,10 @@ except ImportError:                     # the frozen game's unit suite runs with
     if os.environ.get("HEXA_REQUIRE_BAKE") == "1":   # the Godot workflow installs tools/requirements-bake.txt and sets it
         raise
     raise unittest.SkipTest("numpy is not installed (pip install -r tools/requirements-bake.txt; HEXA_REQUIRE_BAKE=1 makes this an error)") from None
+
+# The repo root is put first, so that this file runs from any folder (issue 490): `tools` is a package there.
+if str(Path(__file__).resolve().parents[1]) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from tools import bake_ui
 from tools.ui_bake.checks import (

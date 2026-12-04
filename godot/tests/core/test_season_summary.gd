@@ -436,13 +436,14 @@ func test_the_summary_is_equal_after_a_save_and_load() -> void:
 	assert_eq(LogLines.entries(back, &"GEN", &"all"), LogLines.entries(_g, &"GEN", &"all"))
 
 
-func test_the_summary_is_quick() -> void:
+## Its speed is not asserted here: perf_core_budget.json (summary_ms) measures it on a quiet machine (issue 490).
+func test_the_summary_is_built_and_changes_nothing() -> void:
 	_spring()
 	_g.version += 1
-	var start := Time.get_ticks_usec()
-	SeasonSummary.of(_g, &"GEN", 1)
-	gut.p("SeasonSummary.of: %.2f ms (Y17 measures)" % ((Time.get_ticks_usec() - start) / 1000.0))
-	assert_true(true)
+	var before := _g.digest()
+	var summary := SeasonSummary.of(_g, &"GEN", 1)
+	assert_false(summary.is_empty(), "the summary has its sections")
+	assert_eq(_g.digest(), before, "building the summary changes no state")
 
 
 # ----- M4: 4.15 (b) and 4.19 ------------------------------------------------------------------------------------------

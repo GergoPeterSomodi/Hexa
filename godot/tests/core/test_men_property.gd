@@ -14,6 +14,8 @@ extends GutTest
 const SEASONS := 40
 const SEED := 1480
 const PLAYER_TURNS := 10
+## The actions added to the random player's list (issue 497): withdrawals are picked too, so the walks of a retreat are seen.
+const EXTRA_ACTIONS: Array[String] = ["withdraw"]
 
 var _luck: Rng = null
 var _seen := {}
@@ -22,6 +24,8 @@ var _raised_tags := {}
 ## The countries that fought a battle this season: a defending garrison's killed men are in the defender side's killed count
 ## (not the armies' alone), so only the total identity holds for them.
 var _fought := {}
+## The walks made at once (inside a door call), each judged for open land when it was made (see _door).
+var _at_once: Array[Dictionary] = []
 
 
 func before_each() -> void:
@@ -111,10 +115,10 @@ func _queue_losses(g: Game) -> Dictionary:
 func _act_all(g: Game) -> void:
 	for c: Country in g.countries:
 		for _t: int in PLAYER_TURNS:
-			var pick: Dictionary = RandomPlayer.next(g, c.tag, _luck)
+			var pick: Dictionary = RandomPlayer.next(g, c.tag, _luck, false, false, EXTRA_ACTIONS)
 			var action: String = str(pick["action"])
 			var logged := g.action_log.size()
-			var verdict: Dictionary = g.act(action, pick["args"])
+			var verdict: Dictionary = _door(g, action, pick["args"])
 			if not bool(verdict["ok"]):
 				_seen["refused"] += 1
 				continue
@@ -122,6 +126,25 @@ func _act_all(g: Game) -> void:
 			if action == "raise":
 				_raised_tags[StringName(str(pick["args"]["tag"]))] = true
 			_count(action)
+
+
+## One door call of the test. A walk the call makes at once (a march, a continue, a storm: moves in the month) is judged for
+## open land now, when it is made: a peace made later in the season shuts the land only after the walk. The walk is then
+## marked, and the season's check does not judge it again (_check_walks).
+func _door(g: Game, action: String, args: Dictionary) -> Dictionary:
+	var first := g.events.size()
+	var verdict: Dictionary = g.act(action, args)
+	for k: int in range(first, g.events.size()):
+		var e: Dictionary = g.events[k]
+		if str(e.get("kind", "")) != "unit_moved" or str(e.get("why", "")) == "retreat":
+			continue
+		var tag := StringName(str(e["tag"]))
+		var path: Array = e["path"]
+		for h: int in range(1, path.size()):
+			assert_true(Movement.open_to(g, tag, path[h] as Vector2i),
+				"the land is open to the country as the walk is made, army %d" % int(e["army"]))
+		_at_once.append(e)
+	return verdict
 
 
 func _count(action: String) -> void:
@@ -140,39 +163,100 @@ func _count(action: String) -> void:
 			_seen["continued"] += 1
 
 
-## The walks of this season (its unit_moved events) against the move budget, the closed passes and the land entered.
+## The walks of this season (its unit_moved events) against the rules of their kind (_walk_faults): each walk has no fault.
 func _check_walks(g: Game, budgets: Dictionary, season: int, winter: bool) -> void:
 	var steps := StepCosts.of(g.map, g.defs)
 	for e: Dictionary in g.events:
 		if str(e.get("kind", "")) != "unit_moved":
 			continue
 		_seen["walks"] += 1
-		var path: Array = e["path"]
-		var army_id := int(e["army"])
-		var tag := StringName(str(e["tag"]))
-		var label := "army %d, season %d" % [army_id, season]
-		# The End-turn leg (moves-build-spec.md R22a) walks in the next season's rules (its ticks pass NEXT_LEG_TICK).
-		var ticks := e.get("ticks", PackedInt32Array()) as PackedInt32Array
-		var rules := Calendar.is_winter(season + 1) if not ticks.is_empty() and ticks[0] > MovementPhase.NEXT_LEG_TICK else winter
-		var spent := 0
-		for k: int in path.size() - 1:
-			var here := path[k] as Vector2i
-			var there := path[k + 1] as Vector2i
-			var d := Movement.direction(g.map, g.map.index_of(here), g.map.index_of(there))
-			assert_ne(d, -1, "the path steps to a neighbour, " + label)
-			var cost := steps.cost(g.map.index_of(here), d, rules)
-			assert_ne(cost, StepCosts.CLOSED, "no closed pass is crossed, " + label)
-			assert_ne(cost, StepCosts.BLOCKED, "no blocked edge is crossed, " + label)
-			if not _peace_after(g, e, tag, Territory.owner_tag(g, there)):  # a peace later in the season shuts the land again
-				assert_true(Movement.open_to(g, tag, there), "the land is open to the country, " + label)
-			if cost == StepCosts.WADE:
-				assert_eq(k, 0, "a wade is a leg's first step only, " + label)
-			else:
-				spent += cost
-		if path.size() == 2:
+		var label := "army %d, season %d" % [int(e["army"]), season]
+		if str(e.get("why", "")) == "retreat":
+			_seen["retreats"] = int(_seen.get("retreats", 0)) + 1
+		elif (e["path"] as Array).size() == 2:
 			_seen["single_steps"] += 1  # the first step may cost more than the points (walk_season): one step only
+		var faults := _walk_faults(g, e, budgets, steps, season, winter)
+		assert_true(faults.is_empty(), "%s: %s" % [label, ", ".join(faults)])
+
+
+## What is wrong with one walk of the season, by the rules of its kind; empty when it is right. A march: no closed or blocked
+## edge; the land entered is open to its country (unless a peace later in the season shut it, or the walk was judged when it
+## was made, _door); a wade is a leg's first step only; the move points cover it (unless it is one step). The End-turn leg
+## (moves-build-spec.md R22a) walks in the next season's rules (its ticks pass NEXT_LEG_TICK). A retreat: _retreat_faults.
+func _walk_faults(g: Game, e: Dictionary, budgets: Dictionary, steps: StepCosts, season: int, winter: bool) -> PackedStringArray:
+	if str(e.get("why", "")) == "retreat":  # a beaten side's walk is no march (4.6, the end): its own rules
+		return _retreat_faults(g, e, steps, season)
+	var faults := PackedStringArray()
+	var path: Array = e["path"]
+	var army_id := int(e["army"])
+	var tag := StringName(str(e["tag"]))
+	var ticks := e.get("ticks", PackedInt32Array()) as PackedInt32Array
+	var rules := Calendar.is_winter(season + 1) if not ticks.is_empty() and ticks[0] > MovementPhase.NEXT_LEG_TICK else winter
+	var spent := 0
+	for k: int in path.size() - 1:
+		var here := path[k] as Vector2i
+		var there := path[k + 1] as Vector2i
+		var d := Movement.direction(g.map, g.map.index_of(here), g.map.index_of(there))
+		if d == -1:
+			faults.append("the path does not step to a neighbour")
+			continue
+		var cost := steps.cost(g.map.index_of(here), d, rules)
+		if cost == StepCosts.CLOSED:
+			faults.append("a closed pass is crossed")
+		if cost == StepCosts.BLOCKED:
+			faults.append("a blocked edge is crossed")
+		if not _judged_at_once(e) and not _peace_after(g, e, tag, Territory.owner_tag(g, there)):
+			if not Movement.open_to(g, tag, there):
+				faults.append("the land is not open to the country")
+		if cost == StepCosts.WADE:
+			if k != 0:
+				faults.append("a wade is not the leg's first step")
 		else:
-			assert_lte(spent, int(budgets.get(army_id, 0)), "no more move points than the slowest unit has, " + label)
+			spent += cost
+	if path.size() > 2 and spent > int(budgets.get(army_id, 0)):
+		faults.append("more move points than the slowest unit has")
+	return faults
+
+
+## What is wrong with a retreat (battle_end's walk) against m7 4.6 (the end): at most retreat_range steps; no blocked, closed or
+## wade edge at any step (a fleeing army does not wade a large river, in either season); it ends on land open to its country
+## (a peace later in the season shuts it again, as for a march). The move points and the wade-first rule are a march's, not a
+## retreat's, and the steps need not be open land (a side trapped at home walks through neutral land). The rules are the
+## season's: the battles of a season are fought before the calendar moves the turn on (BattleRetreat reads game.turn then).
+func _retreat_faults(g: Game, walk: Dictionary, steps: StepCosts, season: int) -> PackedStringArray:
+	var faults := PackedStringArray()
+	var path: Array = walk["path"]
+	var tag := StringName(str(walk["tag"]))
+	var war: WarDef = g.defs.war
+	var winter := Calendar.is_winter(season)
+	if path.size() - 1 > war.retreat_range:
+		faults.append("more than retreat_range steps")
+	for k: int in path.size() - 1:
+		var here := path[k] as Vector2i
+		var there := path[k + 1] as Vector2i
+		var d := Movement.direction(g.map, g.map.index_of(here), g.map.index_of(there))
+		if d == -1:
+			faults.append("the retreat does not step to a neighbour")
+			continue
+		var cost := steps.cost(g.map.index_of(here), d, winter)
+		if cost == StepCosts.CLOSED:
+			faults.append("a retreat crosses a closed pass")
+		if cost == StepCosts.BLOCKED:
+			faults.append("a retreat crosses a blocked edge")
+		if cost == StepCosts.WADE:
+			faults.append("a retreat wades a river")
+	var end := path.back() as Vector2i
+	if not _peace_after(g, walk, tag, Territory.owner_tag(g, end)) and not Movement.open_to(g, tag, end):
+		faults.append("a retreat ends on land not open to its country")
+	return faults
+
+
+## Whether the walk was made at once (judged by _door when it was made).
+func _judged_at_once(walk: Dictionary) -> bool:
+	for x: Dictionary in _at_once:
+		if is_same(x, walk):
+			return true
+	return false
 
 
 ## Whether the season's events hold a peace between the two countries after the walk (the walks are checked at the season's
@@ -260,7 +344,7 @@ func _continue_halted(g: Game) -> void:
 	for a: Army in g.armies.duplicate():
 		if a.order != Army.ORDER_NONE or a.goal == Army.NO_HEX or Armies.by_id(g, a.id) == null:
 			continue
-		if bool(g.act("continue_march", {"army": a.id, "tag": a.tag})["ok"]):
+		if bool(_door(g, "continue_march", {"army": a.id, "tag": a.tag})["ok"]):
 			_count("continue_march")
 
 
@@ -280,7 +364,7 @@ func _remarch(g: Game) -> void:
 			var d := ImproveRules.hex_distance(goal, a.hex)
 			if d < 2 or d > 3:
 				continue
-			if bool(g.act("march", {"army": a.id, "goal": goal, "tag": a.tag})["ok"]):
+			if bool(_door(g, "march", {"army": a.id, "goal": goal, "tag": a.tag})["ok"]):
 				_seen["marched"] += 1
 				break
 
@@ -295,6 +379,7 @@ func _run(g: Game) -> void:
 		# Moves in the month (moves-build-spec.md R1, R17; MV4): a march walks (and may fight) in its act, so the season's events
 		# are gathered from before the actions: the at-once walks are checked with the phase's.
 		g.events.clear()
+		_at_once.clear()
 		var budgets_before := {}
 		for a: Army in g.armies:
 			budgets_before[a.id] = Movement.mp_of(g, a)
@@ -357,6 +442,7 @@ func test_forty_seasons_every_country_conserves_its_men_and_its_people() -> void
 	assert_gt(int(_seen["disbanded"]), 0, "armies were disbanded")
 	assert_gt(int(_seen["split"]) + int(_seen["merged"]), 0, "armies were split or merged")
 	assert_gt(int(_seen["continued"]), 0, "a halted march continued (a player halt keeps its goal)")
+	assert_gt(int(_seen.get("retreats", 0)), 0, "a beaten side retreated: its walk met the retreat rules")
 	# The refill is pinned by the deterministic tests below (a fixed seed, no random actions): this counter depends on the
 	# random stream, and a country that raised companies that season is not counted.
 	assert_gt(int(_seen["starved"]), 0, "an army went hungry with its country's stores empty")
@@ -413,6 +499,45 @@ func test_a_lost_queue_with_men_on_foreign_land_keeps_the_identity() -> void:
 	var lost := _starved(g)  # the enemy's army goes hungry on its way: an army loss like any other
 	_battle_losses(g, ended, lost)
 	_check_season(g, ended, pre, _census(g), lost, _war_events(g), queues, false, open_before, _open_flows(g))
+
+
+## The walk check's own proof (issue 497): a planted walk into land at peace is a fault (the land is not open to the
+## country), and a walk over its own land is not.
+func test_p_a_walk_into_closed_land_is_a_fault_and_one_over_own_land_is_not() -> void:
+	var g := EconomyFixture.game(&"GEN", false, false, SEED, false)
+	var steps := StepCosts.of(g.map, g.defs)
+	var enemy := WarFixture.neighbour_of(g, ArmyFixture.TAG)
+	var enemy_land := Territory.districts(g, Countries.by_tag(g, enemy).id)
+	assert_gt(enemy_land.size(), 0, "precondition: the neighbour has land")
+	var there := g.map.hex_of(enemy_land[0])
+	var here := Vector2i(-1, -1)
+	for d: int in 6:
+		var n := g.map.neighbour(there, d)
+		if g.map.is_land(n):
+			here = n
+			break
+	assert_ne(here, Vector2i(-1, -1), "precondition: the planted hex has a land neighbour")
+	assert_false(Movement.open_to(g, ArmyFixture.TAG, there), "precondition: the land is at peace, closed to the walker")
+	var walk := {"kind": "unit_moved", "tag": String(ArmyFixture.TAG), "army": 0, "path": [here, there],
+		"ticks": PackedInt32Array([1]), "why": "march"}
+	var faults := _walk_faults(g, walk, {}, steps, g.turn, false)
+	assert_true(faults.has("the land is not open to the country"), "a walk into closed land is a fault: %s" % str(faults))
+	var own := Territory.districts(g, ArmyFixture.id_of(g, ArmyFixture.TAG))
+	var pair: Array = []
+	for i: int in own:
+		var from := g.map.hex_of(i)
+		for d: int in 6:
+			var n := g.map.neighbour(from, d)
+			if g.map.is_land(n) and Movement.open_to(g, ArmyFixture.TAG, n) and Movement.open_to(g, ArmyFixture.TAG, from):
+				pair = [from, n]
+				break
+		if not pair.is_empty():
+			break
+	assert_false(pair.is_empty(), "precondition: two land hexes of the walker's own")
+	var own_walk := {"kind": "unit_moved", "tag": String(ArmyFixture.TAG), "army": 0, "path": pair,
+		"ticks": PackedInt32Array([1]), "why": "march"}
+	assert_false(_walk_faults(g, own_walk, {}, steps, g.turn, false).has("the land is not open to the country"),
+		"a walk over own land is no fault")
 
 
 func _men_and_people(g: Game, tag: StringName) -> Array:
