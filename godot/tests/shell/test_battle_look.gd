@@ -192,6 +192,69 @@ func test_a_back_company_behind_a_broken_lane_shows_the_exposed_tag() -> void:
 	assert_false(tile.words().has("Exposed"), "P: a tag on a company that is not exposed")
 
 
+## Every reserve chip is drawn, or the "+N" note counts it: 6, 10 and 24 waiting on 3 lanes (12, 16 and 30 pikemen a side), and
+## a reserve with two or six who ran under it.
+func test_every_reserve_chip_is_drawn_or_counted_by_the_plus_note() -> void:
+	await _open_screen()
+	var cases: Array[Array] = [[6, 0], [10, 0], [24, 0], [10, 2], [24, 6]]
+	for case: Array in cases:
+		var column := BattleReserveColumn.new()
+		add_child_autofree(column)
+		column.size = Vector2(BattleLook.COL_W, BattleLook.COLUMN_H[0])
+		var reserve: Array = []
+		for i: int in case[0]:
+			reserve.append(_company_entry(BattleTiles.RESERVE))
+		var ran: Array = []
+		for i: int in case[1]:
+			ran.append(_company_entry(BattleTiles.RAN))
+		column.show_rows(reserve, ran, Color.GRAY, false, 100)
+		var hint := column.hint_text()
+		var hidden := 0 if hint == "" else int(hint.substr(1))
+		var total: int = case[0] + case[1]
+		assert_eq(column.chips().size() + hidden, total, "P: %d waiting and %d ran: the chips and the +N do not add up" % case)
+		assert_eq(column.waiting_text(), "Waiting %d" % case[0], "P: the count of those waiting")
+		if case == [24, 0]:
+			assert_true(hint != "", "P: 24 waiting fit without a +N, so the test proves nothing")
+		var inside := Rect2(Vector2.ZERO, column.size)
+		for chip: BattleCompanyTile in column.chips():
+			assert_true(inside.encloses(Rect2(chip.position, chip.size)), "P: a chip out of the column at %s" % chip.position)
+
+
+## On an exposed back tile, even a narrow one (96 px), the Exposed tag, the loss tag, the half mark and the figure stand
+## apart: none covers another, and all lie in the tile.
+func test_the_exposed_tag_keeps_clear_of_the_figure_and_the_loss_and_mark() -> void:
+	await _open_screen()
+	for width: float in [96.0, 128.0]:
+		var tile := BattleCompanyTile.new()
+		add_child_autofree(tile)
+		tile.size = Vector2(width, BattleLook.BACK_H)
+		var entry := _company_entry(BattleTiles.BACK)
+		entry["exposed"] = true
+		entry["lost"] = 12
+		entry["moved_up"] = true
+		tile.show_tile(entry, BattleCompanyTile.BACK, Color.GRAY)
+		assert_true(tile._exposed.visible and tile._delta.visible and tile._mark.visible, "P: a tag, loss or mark is missing")
+		var px := tile._figure_px()
+		var parts := {"tag": Rect2(tile._exposed.position, tile._exposed.size),
+			"loss": Rect2(tile._delta.position, tile._delta.size), "mark": Rect2(tile._mark.position, tile._mark.size),
+			"figure": Rect2(BattleLook.FIGURE_PAD, Vector2(px, px))}
+		var bounds := Rect2(Vector2.ZERO, tile.size)
+		for part: String in parts:
+			assert_true(bounds.encloses(parts[part]), "P: %s outside a %d px tile" % [part, int(width)])
+		var names := parts.keys()
+		for i: int in names.size():
+			for j: int in range(i + 1, names.size()):
+				var a := str(names[i])
+				var b := str(names[j])
+				assert_false((parts[a] as Rect2).intersects(parts[b]), "P: %s over %s on a %d px tile" % [a, b, int(width)])
+
+
+func _company_entry(row: StringName) -> Dictionary:
+	return {"state": BattleTiles.COMPANY, "row": row, "lane": -1, "group": false, "kind": 0, "name": "Pikemen",
+		"family": &"foot", "figure": &"fig_infantry", "men": 300, "full": 500, "morale": 800, "morale_before": 800,
+		"lost": 0, "moved_up": false, "ran_now": false, "struck": false, "hover": []}
+
+
 ## Every figure of the Kit that a company can have is drawn: the company tile finds its texture.
 func test_every_company_figure_has_its_kit_picture() -> void:
 	await _open_screen()

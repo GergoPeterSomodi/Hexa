@@ -10,6 +10,7 @@ const GAP := 2.0
 
 var _waiting: Label = null
 var _ran: Label = null
+var _more: Label = null
 var _chips: Array[BattleCompanyTile] = []
 var _shown: Array[BattleCompanyTile] = []
 
@@ -18,6 +19,8 @@ func _init() -> void:
 	super()
 	_waiting = _note()
 	_ran = _note()
+	_more = _note()
+	_more.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
 func _note() -> Label:
@@ -34,11 +37,18 @@ func show_rows(reserve: Array, ran: Array, colour: Color, witness: bool, flee: i
 		var chip := BattleCompanyTile.new()
 		add_child(chip)
 		_chips.append(chip)
-	var notes := BattleLook.NOTE_H if not ran.is_empty() else 0.0
-	var room := size.y - BattleLook.CHIPS_TOP - BattleLook.CHIP_H - notes
+	# The chips' tops run from CHIPS_TOP to the last chip's bottom at size.y - GAP; the ran note and its gap sit before the ran chips.
+	var extra := BattleLook.NOTE_H + GAP if not ran.is_empty() else 0.0
+	var span := size.y - GAP - BattleLook.CHIP_H - BattleLook.CHIPS_TOP - extra
+	var shown := count
+	if count > 1 and span < float(count - 1) * BattleLook.CHIP_MIN_STEP:
+		# Not all fit at the least step: the first chips that do fit are drawn, and a "+N" note at the bottom counts the rest.
+		span -= BattleLook.NOTE_H
+		shown = clampi(floori(span / BattleLook.CHIP_MIN_STEP) + 1, 0, count - 1)
 	var step := BattleLook.CHIP_STEP
-	if count > 1:
-		step = clampf(room / float(count - 1), BattleLook.CHIP_MIN_STEP, BattleLook.CHIP_STEP)
+	var last := shown - 1 if shown < count else count - 1
+	if last > 0:
+		step = clampf(span / float(last), BattleLook.CHIP_MIN_STEP, BattleLook.CHIP_STEP)
 	_shown.clear()
 	var y := BattleLook.CHIPS_TOP
 	var ran_at := y
@@ -47,7 +57,7 @@ func show_rows(reserve: Array, ran: Array, colour: Color, witness: bool, flee: i
 		if i == reserve.size() and not ran.is_empty():
 			ran_at = y
 			y += BattleLook.NOTE_H + GAP
-		var fits := i < count and y + BattleLook.CHIP_H <= size.y - GAP
+		var fits := i < shown
 		chip.visible = fits
 		if not fits:
 			continue
@@ -69,6 +79,10 @@ func show_rows(reserve: Array, ran: Array, colour: Color, witness: bool, flee: i
 	_ran.text = "Ran" if witness or companies == 0 else "Ran %d" % companies
 	_ran.position = Vector2(4.0, ran_at)
 	_ran.size = Vector2(size.x - 8.0, BattleLook.NOTE_H)
+	_more.visible = shown < count
+	_more.text = "+%d" % (count - shown)
+	_more.position = Vector2(4.0, size.y - BattleLook.NOTE_H)
+	_more.size = Vector2(size.x - 8.0, BattleLook.NOTE_H)
 	queue_redraw()
 
 
@@ -83,6 +97,11 @@ func waiting_text() -> String:
 
 func ran_text() -> String:
 	return _ran.text if _ran.visible else ""
+
+
+## The "+N" note of the chips that are not drawn, or "" when every chip is drawn.
+func hint_text() -> String:
+	return _more.text if _more.visible else ""
 
 
 func paint() -> void:

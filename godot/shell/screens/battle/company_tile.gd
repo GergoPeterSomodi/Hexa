@@ -123,13 +123,27 @@ func _place_labels() -> void:
 	var delta_size := _delta.get_combined_minimum_size()
 	_delta.size = delta_size
 	_delta.position = Vector2(size.x - delta_size.x - 8.0, 8.0 if row == FRONT else 5.0)
+	_mark.size = Vector2(MARK_PX, MARK_PX)
+	_mark.position = Vector2(BattleLook.FIGURE_PAD.x + BattleLook.FIGURE_MAX + 2.0, 0.0)
 	if _exposed.visible:
+		# The tag stands at the top right; the loss tag and the mark move down under it, side by side, so nothing overlaps.
 		var tag := _exposed.get_combined_minimum_size()
 		_exposed.size = tag
 		_exposed.position = Vector2(size.x - tag.x - BattleLook.EXPOSED_PAD, BattleLook.EXPOSED_PAD * 0.5)
-		_delta.position.y = BattleLook.EXPOSED_H + 2.0
-	_mark.size = Vector2(MARK_PX, MARK_PX)
-	_mark.position = Vector2(BattleLook.FIGURE_PAD.x + BattleLook.FIGURE_MAX + 2.0, 0.0)
+		var below := _exposed.position.y + tag.y + 2.0
+		_delta.position = Vector2(_delta.position.x, below)
+		_mark.position = Vector2(_delta.position.x - MARK_PX - 2.0, below)
+
+
+## The figure's side: the full size, or smaller on an exposed tile so it keeps clear of the tag and of the mark.
+func _figure_px() -> float:
+	var px := minf(BattleLook.FIGURE_MAX, size.y - BattleLook.FIGURE_BARS)
+	if _exposed.visible:
+		var edge := _exposed.position.x
+		if _mark.visible:
+			edge = minf(edge, _mark.position.x)
+		px = minf(px, edge - 2.0 - BattleLook.FIGURE_PAD.x)
+	return px
 
 
 func paint() -> void:
@@ -200,7 +214,7 @@ func _paint_figure() -> bool:
 	var base := ArmyToken.kit_icon(StringName(figure + "_simple"), self)
 	if base == null:
 		return false
-	var px := minf(BattleLook.FIGURE_MAX, size.y - BattleLook.FIGURE_BARS)
+	var px := _figure_px()
 	var at := Rect2(BattleLook.FIGURE_PAD, Vector2(px, px))
 	var tint := ArmyToken.kit_icon(StringName(figure + "_simple_tint"), self)
 	if tint != null:

@@ -497,15 +497,61 @@ func test_a_hidden_viewer_and_a_battle_no_longer_kept() -> void:
 	assert_eq(str(gone.note), BattleView.GONE_NOTE)
 
 
-## A back company behind a broken lane is exposed; one behind a lane that still holds a company, or one with no company, is not.
-func test_a_company_behind_a_broken_lane_is_exposed() -> void:
-	var rows := {"front_row": [{"state": &"broken"}, {"state": &"company"}, {"state": &"empty"}],
-		"back_row": [{"state": &"company", "name": "a"}, {"state": &"company", "name": "b"}, {"state": &"empty"}]}
+## The back companies are exposed while the centre lane in front is empty (the rule's back line); a centre that holds a company
+## exposes nobody, and an empty back lane is tagged on nobody.
+func test_the_back_companies_are_exposed_while_the_centre_is_empty() -> void:
+	var empty := {"state": &"empty"}
+	var rows := {"front_row": [{"state": &"company"}, empty, {"state": &"company"}],
+		"back_row": [{"state": &"company", "name": "a"}, {"state": &"company", "name": "b"}, empty]}
 	BattleWindowView.mark_exposed(rows)
 	var back := rows["back_row"] as Array
-	assert_true(bool((back[0] as Dictionary).get("exposed", false)), "P: no tag behind a broken lane")
-	assert_false((back[1] as Dictionary).has("exposed"), "P: a tag behind a lane that holds a company")
+	assert_true(bool((back[0] as Dictionary).get("exposed", false)), "P: no tag behind an empty centre")
+	assert_true(bool((back[1] as Dictionary).get("exposed", false)), "P: no tag on the second company")
 	assert_false((back[2] as Dictionary).has("exposed"), "P: a tag on nobody")
+	var held := {"front_row": [{"state": &"empty"}, {"state": &"company"}, {"state": &"empty"}],
+		"back_row": [{"state": &"company", "name": "a"}, {"state": &"empty"}, {"state": &"empty"}]}
+	BattleWindowView.mark_exposed(held)
+	assert_false((held["back_row"][0] as Dictionary).has("exposed"), "P: a tag while the centre holds a company")
+
+
+## On real fights the Exposed tag comes and goes with the centre: in some round a side's back companies are exposed, and in
+## every round a back company is exposed exactly when its side's centre lane in front is empty. Dawns are checked too.
+func test_the_exposed_tag_follows_the_empty_centre_in_real_fights() -> void:
+	var exposed := 0
+	var held := 0
+	for luck: int in range(1, 9):
+		var input := _battle_input(_repeat("pikemen", 12), _repeat("pikemen", 12))
+		input["width"] = 3
+		var r := _keep(input, luck)
+		for idx: int in r.frames.size():
+			var v := _view(r, BattleView.int_of(r.frames[idx]["day"]))
+			var sides: Array = [v.sides.attacker, v.sides.defender]
+			var dawns: Dictionary = v.dawn
+			for dawn: Variant in dawns.values():
+				sides.append(dawn)
+			for rows: Variant in sides:
+				var front: Array = (rows as Dictionary).front_row
+				var behind: Array = (rows as Dictionary).back_row
+				var centre_front: Dictionary = front[int(front.size() / 2.0)]
+				var centre_holds: bool = centre_front.state == &"company"
+				for tile: Variant in behind:
+					var company: Dictionary = tile
+					if company.state != &"company":
+						continue
+					assert_eq(bool(company.get("exposed", false)), not centre_holds, "P: luck %d round %d" % [luck, idx])
+					if centre_holds:
+						held += 1
+					else:
+						exposed += 1
+	assert_true(exposed > 0, "P: no real round shows the Exposed tag")
+	assert_true(held > 0, "P: every real round holds its centre")
+
+
+func _repeat(kind: String, count: int) -> Array:
+	var out: Array = []
+	for i: int in count:
+		out.append(kind)
+	return out
 
 
 ## The log is the newest rounds, at most three lines a round, and its first line tells the round's losses.

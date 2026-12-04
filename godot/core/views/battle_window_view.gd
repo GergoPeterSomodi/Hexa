@@ -148,6 +148,7 @@ static func _compose(game: Game, viewer: StringName, base: Dictionary, r: Battle
 			view["held"] = earlier
 			var rows := BattleTiles.rows(view, side, dawn_shot, dawn_shot)
 			rows.erase("gone")
+			mark_exposed(rows)
 			dawn[ROLES[side]] = rows
 	return {
 		"kept": true, "access": base["access"], "id": base["id"], "name": base["name"], "year": base["year"],
@@ -228,14 +229,19 @@ static func _tile_view(ctx: Dictionary, side: int, held: Array, blows: Dictionar
 		"struck": blows["struck"]}
 
 
-## The back companies behind a broken lane are exposed (the window's red tag): `rows` is a side's rows, edited in place.
+## The back companies are exposed (the window's red tag) while the side's centre lane in front is empty: the rule's back line
+## (combat_hit.backline) hits the reserve of a side whose centre is empty. `rows` is a side's rows, edited in place.
 static func mark_exposed(rows: Dictionary) -> void:
 	var front: Array = rows.get("front_row", [])
 	var back: Array = rows.get("back_row", [])
-	for lane: int in mini(front.size(), back.size()):
-		var in_front := front[lane] as Dictionary
+	if front.is_empty() or back.is_empty():
+		return
+	var centre := int(front.size() / 2.0)
+	if (front[centre] as Dictionary).get("state") == BattleTiles.COMPANY:
+		return
+	for lane: int in back.size():
 		var behind := back[lane] as Dictionary
-		if in_front.get("state") == BattleTiles.BROKEN_LANE and behind.get("state") == BattleTiles.COMPANY:
+		if behind.get("state") == BattleTiles.COMPANY:
 			behind["exposed"] = true
 
 
