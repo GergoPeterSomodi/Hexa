@@ -62,6 +62,7 @@ var _far_locked := false
 var _panel: HexPanelContract = null
 
 var _parchment := MapSceneParchment.new(self)
+var _look := MapSceneLook.new(self)
 var _modes := MapSceneModes.new(self, _sync_view, _parchment)
 var _tint_on := true
 var _borders_visible := true
@@ -790,7 +791,7 @@ func _apply_zoom() -> void:
 
 
 func _process(delta: float) -> void:
-	_parchment.tick(SimClock.delta(delta))
+	_parchment.tick(SimClock.delta(delta)); _look.tick(_settings)
 	_apply_zoom()
 	_border_fog.sync(_overlay, Session.game, _border_queue)  # R36: the deep fog and the borders follow the discovery
 	if _seasons.tick():

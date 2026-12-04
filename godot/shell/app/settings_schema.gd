@@ -314,6 +314,15 @@ const SCHEMA: Dictionary = {
 		"label": "Path look",
 		"applies": "immediate",
 	},
+	"map/ground_look": {
+		"type": TYPE_STRING,
+		"default": "tiles",
+		"choices": ["tiles", "blend"],
+		"page": "map",
+		"since": "14",
+		"label": "Ground look",
+		"applies": "immediate",
+	},
 	"accessibility/reduce_motion": {
 		"type": TYPE_BOOL,
 		"default": false,

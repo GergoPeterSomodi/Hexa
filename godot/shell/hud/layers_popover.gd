@@ -17,9 +17,12 @@ const LAYER_SIGHT := &"map/sight_veil"
 const LAYER_CASTLE := &"map/castle_areas"
 ## The parchment map when zoomed out (map-overview-build-spec.md R24): its row shows while the settings know the key.
 const LAYER_PARCHMENT := &"map/parchment"
+## The blended ground switch (docs/design/map/map-blend-spec.md section 9): the choice setting map/ground_look as a switch
+## (on: "blend", off: "tiles"); its row shows while the settings know the key.
+const LAYER_GROUND := &"map/ground_look"
 const LAYER_KEYS: Array[String] = [
 	"map/grid", "map/place_names", "graphics/relief_shading", "map/borders", "map/owner_tint", "map/minimap", "map/sight_veil", "map/castle_areas",
-	"map/parchment",
+	"map/parchment", "map/ground_look",
 ]
 
 var anchor_button: BaseButton = null
@@ -38,6 +41,8 @@ var anchor_button: BaseButton = null
 @onready var _castle_switch: KitSwitch = $VBox/CastleRow/CastleSwitch
 @onready var _parchment_row: HBoxContainer = $VBox/ParchmentRow
 @onready var _parchment_switch: KitSwitch = $VBox/ParchmentRow/ParchmentSwitch
+@onready var _ground_row: HBoxContainer = $VBox/GroundRow
+@onready var _ground_switch: KitSwitch = $VBox/GroundRow/GroundSwitch
 
 var _settings: Settings = null
 var _syncing: bool = false
@@ -59,6 +64,7 @@ func _ready() -> void:
 	_sight_switch.focus_mode = Control.FOCUS_NONE
 	_castle_switch.focus_mode = Control.FOCUS_NONE
 	_parchment_switch.focus_mode = Control.FOCUS_NONE
+	_ground_switch.focus_mode = Control.FOCUS_NONE
 
 	_grid_switch.toggled.connect(func(on: bool) -> void: _on_switch_toggled(LAYER_GRID, on))
 	_names_switch.toggled.connect(func(on: bool) -> void: _on_switch_toggled(LAYER_NAMES, on))
@@ -69,6 +75,7 @@ func _ready() -> void:
 	_sight_switch.toggled.connect(func(on: bool) -> void: _on_switch_toggled(LAYER_SIGHT, on))
 	_castle_switch.toggled.connect(func(on: bool) -> void: _on_switch_toggled(LAYER_CASTLE, on))
 	_parchment_switch.toggled.connect(func(on: bool) -> void: _on_switch_toggled(LAYER_PARCHMENT, on))
+	_ground_switch.toggled.connect(func(on: bool) -> void: _on_switch_toggled(LAYER_GROUND, on))
 
 	if _settings != null:
 		_sync_from_settings()
@@ -157,6 +164,8 @@ func set_layer_state(layer_name: StringName, on: bool) -> void:
 			_castle_switch.set_pressed_no_signal(on)
 		LAYER_PARCHMENT, &"parchment":
 			_parchment_switch.set_pressed_no_signal(on)
+		LAYER_GROUND, &"ground_look":
+			_ground_switch.set_pressed_no_signal(on)
 	_syncing = false
 
 
@@ -216,12 +225,17 @@ func parchment_switch() -> KitSwitch:
 	return _parchment_switch
 
 
+## The Blended ground switch (map/ground_look: on is "blend").
+func ground_switch() -> KitSwitch:
+	return _ground_switch
+
+
 func _on_switch_toggled(layer_key: StringName, on: bool) -> void:
 	if _syncing:
 		return
 	if _settings != null:
 		_syncing = true
-		_settings.set_value(String(layer_key), on)
+		_settings.set_value(String(layer_key), ("blend" if on else "tiles") if layer_key == LAYER_GROUND else on)
 		_syncing = false
 	layer_toggled.emit(layer_key, on)
 
@@ -242,6 +256,10 @@ func _sync_from_settings() -> void:
 	_parchment_row.visible = parchment is bool
 	if parchment is bool:
 		_parchment_switch.set_pressed_no_signal(parchment as bool)
+	var ground: Variant = _settings.get_value(String(LAYER_GROUND))  # null while the key is unknown
+	_ground_row.visible = ground is String
+	if ground is String:
+		_ground_switch.set_pressed_no_signal(ground == "blend")
 	_syncing = false
 
 
@@ -249,7 +267,7 @@ func _on_setting_changed(key: String, value: Variant) -> void:
 	if _syncing:
 		return
 	if key in LAYER_KEYS:
-		set_layer_state(StringName(key), bool(value))
+		set_layer_state(StringName(key), value == "blend" if value is String else bool(value))
 
 
 func _disconnect_settings() -> void:
