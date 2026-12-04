@@ -43,11 +43,11 @@ func test_genoas_first_year_to_the_ducat() -> void:
 	var used := {FISH: 4, OIL: 1, WINE: 1, SALT: 1}
 	# per season: made, sold, [people, goods, dues, upkeep, walls], net, treasury after.
 	var years: Array = [
-		[{GRAIN: 2, FISH: 6, TIMBER: 6}, {GRAIN: 2, FISH: 2, TIMBER: 6}, [65, 7, 30, -12, -4], 86, 696],
-		[{GRAIN: 6, FISH: 6, TIMBER: 6}, {GRAIN: 6, FISH: 2, TIMBER: 6}, [65, 9, 33, -12, -4], 91, 787],
-		[{GRAIN: 4, FISH: 6, OIL: 14, WINE: 24, TIMBER: 12}, {GRAIN: 4, FISH: 2, OIL: 11, WINE: 21, TIMBER: 12},
-			[65, 68, 30, -12, -4], 147, 934],
-		[{GRAIN: 1, FISH: 4, OIL: 28, TIMBER: 23}, {GRAIN: 1, OIL: 27, TIMBER: 23}, [65, 64, 21, -12, -4], 134, 1068],
+		[{GRAIN: 3, FISH: 6, COPPER: 1}, {GRAIN: 3, FISH: 2, COPPER: 1}, [65, 5, 30, -8, -4], 88, 698],
+		[{GRAIN: 9, FISH: 6, COPPER: 1}, {GRAIN: 9, FISH: 2, COPPER: 1}, [65, 9, 33, -8, -4], 95, 793],
+		[{GRAIN: 6, FISH: 6, WINE: 24, TIMBER: 7, COPPER: 1}, {GRAIN: 6, FISH: 2, WINE: 21, TIMBER: 7, COPPER: 1},
+			[65, 49, 30, -8, -4], 132, 925],
+		[{GRAIN: 2, FISH: 4, TIMBER: 5, COPPER: 1}, {GRAIN: 2, TIMBER: 5, COPPER: 1}, [65, 6, 21, -8, -4], 80, 1005],
 	]
 	for n: int in 4:
 		var row: Array = years[n]
@@ -71,10 +71,10 @@ func test_genoas_first_year_to_the_ducat() -> void:
 		assert_eq(int(c.ledger_closed["turn"]), n + 1)
 	assert_eq(c.stock[SALT], 0, "salt ran out in Winter 1480")
 	assert_eq(c.stock[WINE], 3, "4 + 24 made - 21 sold - 4 drunk")
-	assert_eq(c.stock[OIL], 4 + 14 + 28 - 11 - 27 - 4 + 0, "oil: the reserve of 4 kept")
+	assert_eq(c.stock[OIL], 0, "oil: 4 at the start, 1 used a season, none made in this world")
 
 
-func test_salt_runs_short_in_spring_1481_and_taxes_fall_to_64() -> void:
+func test_salt_and_oil_run_short_in_spring_1481_and_taxes_fall_to_63() -> void:
 	var g := EconomyFixture.game(&"GEN")
 	for n: int in 4:
 		Season.run(g)
@@ -86,13 +86,13 @@ func test_salt_runs_short_in_spring_1481_and_taxes_fall_to_64() -> void:
 	for e: Dictionary in g.events:
 		if str(e["kind"]) == "goods_short" and e["tag"] == &"GEN":
 			shorts.append(e)
-	assert_eq(shorts.size(), 1, "one notice, for salt")
+	assert_eq(shorts.size(), 2, "two notices, for salt and oil")
 	assert_eq(shorts[0]["good"], &"salt")
 	assert_eq(shorts[0]["need"], 1)
 	assert_eq(shorts[0]["taken"], 0)
 	assert_eq(shorts[0]["witnesses"], [&"GEN"])
-	assert_eq(c.short_mask, 1 << 2)
-	assert_eq(int(EconomyFixture.totals(c.ledger_closed["lines"] as Array)["tax_people"]), 64, "content 900, factor 975")
+	assert_eq(c.short_mask, (1 << 2) | (1 << 3), "salt and oil short")
+	assert_eq(int(EconomyFixture.totals(c.ledger_closed["lines"] as Array)["tax_people"]), 63, "taxes on people fall to 63")
 	g.events.clear()
 	Season.run(g)
 	for e: Dictionary in g.events:
@@ -108,21 +108,21 @@ func test_the_report_of_spring_1480_on_the_fixture_4_15_b() -> void:
 	assert_eq(c.treasury, 570, "40 ducats for the first stage")
 	assert_eq(c.stock[TIMBER], 40, "no goods for a first stage")
 	Season.run(g)
-	assert_eq(c.treasury, 658)
+	assert_eq(c.treasury, 660)
 	var lines := c.ledger_closed["lines"] as Array
 	var totals := EconomyFixture.totals(lines)
 	assert_eq(totals["tax_people"], 65)
-	assert_eq(totals["tax_goods"], 7)
+	assert_eq(totals["tax_goods"], 5)
 	assert_eq(totals["port_dues"], 30)
-	assert_eq(totals["upkeep_districts"], -10)
+	assert_eq(totals["upkeep_districts"], -6)
 	assert_eq(totals["upkeep_walls"], -4)
 	assert_eq(totals["work"], -40)
 	var typed: Array[Dictionary] = []
 	typed.assign(lines)
-	assert_eq(Treasury.left_over(typed), 88, "left over each season")
-	assert_eq(int(c.ledger_closed["closing"]) - int(c.ledger_closed["opening"]), 48)
-	assert_eq(c.stock[GRAIN], 16, "grain 16 (made 3, sold 3)")
-	assert_eq(Stores.flow(c, GRAIN, &"made", true), 3)
+	assert_eq(Treasury.left_over(typed), 90, "left over each season")
+	assert_eq(int(c.ledger_closed["closing"]) - int(c.ledger_closed["opening"]), 50)
+	assert_eq(c.stock[GRAIN], 16, "grain 16 (made 4, sold 4)")
+	assert_eq(Stores.flow(c, GRAIN, &"made", true), 4)
 	assert_eq(c.stock[WINE], 3)
 	assert_eq(c.stock[OIL], 3)
 	assert_eq(c.stock[SALT], 3)

@@ -26,12 +26,12 @@ func test_summer_1480_numbers() -> void:
 	assert_true(bool(p["has_data"]))
 	assert_eq(p["date"], "Summer 1480")
 	var head: Dictionary = p["head"]
-	assert_eq(int(head["people"]), 83285)
-	assert_eq(int(head["change"]), 585)
+	assert_eq(int(head["people"]), 83186)
+	assert_eq(int(head["change"]), 486)
 	assert_eq(int(head["towns"]), 40400)
-	assert_eq(int(head["countryside"]), 42885)
-	assert_eq(int(head["room_left"]), 32415)
-	assert_eq(int(head["expected"]), 589)
+	assert_eq(int(head["countryside"]), 42786)
+	assert_eq(int(head["room_left"]), 27514)
+	assert_eq(int(head["expected"]), 490)
 	var rows: Array = p["rows"]
 	assert_eq(rows.size(), 2)
 	var genoa: Dictionary = rows[0]
@@ -48,9 +48,9 @@ func test_summer_1480_numbers() -> void:
 	assert_eq(int(savona["change"]), 100)
 	var country: Dictionary = p["countryside"]
 	assert_eq(int(country["count"]), 12)
-	assert_eq(int(country["people"]), 42885)
-	assert_eq(int(country["room"]), 50700)
-	assert_eq(int(country["change"]), 185)
+	assert_eq(int(country["people"]), 42786)
+	assert_eq(int(country["room"]), 45700)
+	assert_eq(int(country["change"]), 86)
 	var food: Dictionary = p["food"]
 	assert_eq(int(food["need"]), 4)
 	assert_eq(int(food["fed"]), 1000)
@@ -70,7 +70,7 @@ func test_series_equal_stats_and_labels() -> void:
 		assert_eq(series[key], g.stats.series(GEN, names[key], 12), key)
 		assert_eq((series[key] as PackedInt32Array).size(), 3, key)
 	assert_eq(p["labels"], ["Spring 1480", "Summer 1480", "Autumn 1480"])
-	assert_eq((series["people"] as PackedInt32Array)[0], 83285)
+	assert_eq((series["people"] as PackedInt32Array)[0], 83186)
 	assert_eq(StudyPeople.of(g, GEN, 2)["labels"], ["Summer 1480", "Autumn 1480"])
 
 

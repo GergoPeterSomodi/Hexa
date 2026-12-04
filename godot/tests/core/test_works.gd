@@ -605,7 +605,8 @@ func test_a_free_clearing_needs_no_money_at_a_negative_treasury() -> void:
 	var c := Countries.by_tag(g, &"GEN")
 	assert_true(g.dev_money(&"GEN", -2000))
 	assert_lt(c.treasury, 0)
-	var olives := Vector2i(7, 14)
+	# 2026-12-04 re-pin: (7, 14) is wild now (nothing to clear); the vineyard at (7, 12) is the clearing.
+	var olives := Vector2i(7, 12)
 	assert_true(bool(g.check("clear", {"hex": olives, "tag": &"GEN"})["ok"]), "0 ducats: no can_pay check")
 	assert_true(bool(g.act("clear", {"hex": olives, "tag": &"GEN"})["ok"]))
 	assert_false(bool(g.check("build", {"hex": Vector2i(10, 13), "family": ImproveRules.TIMBER, "tag": &"GEN"})["ok"]))

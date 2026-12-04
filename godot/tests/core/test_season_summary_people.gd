@@ -138,16 +138,16 @@ func test_4_11_b_the_people_section_on_the_fixture() -> void:
 	var people := _section(s, &"people")
 	assert_eq(people["title"], "People")
 	var total := people["total"] as Dictionary
-	assert_eq([total["text"], total["from"], total["to"], total["amount"]], ["82,700 → 83,205", 82700, 83205, 505])
+	assert_eq([total["text"], total["from"], total["to"], total["amount"]], ["82,700 → 83,106", 82700, 83106, 406])
 	assert_eq(_rows(s, &"people"), [
-		"Genoa (8, 13) 30,300 ▲ +300", "Savona (6, 13) 10,100 ▲ +100", "The countryside, 12 places, 42,805 ▲ +105",
-		"Food: 9 made for 4 eaten. Fed, 5 to spare.",
+		"Genoa (8, 13) 30,300 ▲ +300", "Savona (6, 13) 10,100 ▲ +100", "The countryside, 12 places, 42,706 ▲ +6",
+		"Food: 10 made for 4 eaten. Fed, 6 to spare.",
 	] as Array[String])
 	var lines := people["lines"] as Array
 	assert_eq([(lines[0] as Dictionary)["hex"], (lines[1] as Dictionary)["hex"]], [GENOA, Vector2i(6, 13)], "a place line is a link")
 	assert_eq([(lines[2] as Dictionary)["sub"], (lines[3] as Dictionary)["sub"]], [false, true])
 	assert_eq(people["count"], 3, "the sub lines are not counted")
-	assert_eq(_sum_of_lines(people), 505, "300 + 100 + 105")
+	assert_eq(_sum_of_lines(people), 406, "300 + 100 + 6")
 
 
 func test_4_11_b_the_glance_chip_and_standing() -> void:
@@ -157,9 +157,9 @@ func test_4_11_b_the_glance_chip_and_standing() -> void:
 		chips.append(str(chip["text"]))
 	assert_eq(chips.slice(0, 2), ["Treasury", "People"] as Array[String], "People follows the Treasury")
 	var chip := _line_with(s, &"glance", "People")
-	assert_eq([chip["detail"], chip["amount"], chip["value"], chip["tone"]], ["83,205", 505, 83205, "good"])
+	assert_eq([chip["detail"], chip["amount"], chip["value"], chip["tone"]], ["83,106", 406, 83106, "good"])
 	var standing := _texts(s, &"standing")
-	assert_string_contains(standing[0], "7th in people (83,205).")
+	assert_string_contains(standing[0], "7th in people (83,106).")
 	assert_true(standing[0].begins_with("Among the 13 countries you know, you are 8th in land (14 districts), "))
 	var known := Knowledge.known(_g, &"GEN")
 	assert_eq(int(_section(s, &"standing")["count"]), known.size() + 1, "Genoa and every known country are counted")
@@ -173,12 +173,12 @@ func test_4_11_b_the_glance_chip_and_standing() -> void:
 	assert_eq(_rows(sample, &"people"), _rows(s, &"people"), "the fixture's People section is the real one")
 	assert_eq(_total_text(sample), _total_text(s))
 	assert_eq(str(_line_with(sample, &"glance", "People")["detail"]), str(chip["detail"]))
-	assert_string_contains(_texts(sample, &"standing")[0], "3rd in people (83,205).")
+	assert_string_contains(_texts(sample, &"standing")[0], "3rd in people (83,106).")
 
 
 func test_the_food_line_in_its_three_forms() -> void:
 	var fed := _growing_report()
-	assert_eq(_texts(fed, &"people")[3], "Food: 9 made for 4 eaten. Fed, 5 to spare.")
+	assert_eq(_texts(fed, &"people")[3], "Food: 10 made for 4 eaten. Fed, 6 to spare.")
 	# made < eaten, fed from the stores: no food made, the stores hold some grain
 	_g = PeopleFixture.genoa(PeopleFixture.no_food(), true)
 	Season.run(_g)

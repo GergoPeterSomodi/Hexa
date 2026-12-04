@@ -23,13 +23,13 @@ func test_before_any_season() -> void:
 	assert_eq((s["money_in"]["lines"] as Array).size(), 0)
 	assert_eq((s["money_out"]["lines"] as Array).size(), 0)
 	assert_eq(int(s["left_over"]), 0)
-	assert_eq(int(s["expected"]["net"]), 86)
+	assert_eq(int(s["expected"]["net"]), 88)
 	assert_eq(int(s["expected"]["net"]), int(EconomyPreview.expected(g, GEN)["net"]))
 	assert_eq(int(s["expected"]["realm"]), int(EconomyPreview.expected(g, GEN)["realm"]))
 	assert_eq(Countries.by_tag(g, GEN).treasury, 610)
 	assert_eq((s["chart"]["labels"] as Array).size(), 0)
 	assert_gt((s["earns_most"] as Array).size(), 0)
-	assert_eq(_sum(s["expected"]["lines"] as Array), 86)
+	assert_eq(_sum(s["expected"]["lines"] as Array), 88)
 
 
 func test_equals_the_closed_ledger() -> void:
@@ -40,18 +40,18 @@ func test_equals_the_closed_ledger() -> void:
 	assert_true(bool(s["has_season"]))
 	assert_eq(s["date"], "Summer 1480")
 	assert_eq(s["closed_date"], "Spring 1480")
-	assert_eq(int(s["money_in"]["total"]), 65 + 7 + 30)
-	assert_eq(int(s["money_out"]["total"]), -16)
-	assert_eq(int(s["left_over"]), 86)
+	assert_eq(int(s["money_in"]["total"]), 65 + 5 + 30)
+	assert_eq(int(s["money_out"]["total"]), -12)
+	assert_eq(int(s["left_over"]), 88)
 	assert_eq(int(s["change"]), c.treasury - 610)
-	assert_eq(int(s["change"]), 86)
+	assert_eq(int(s["change"]), 88)
 	assert_eq(int(s["left_over"]), Treasury.left_over(c.ledger_closed["lines"] as Array[Dictionary]))
 	assert_eq(int(s["spending"]["total"]), 0)
 	var shown := (s["money_in"]["lines"] as Array).size() + (s["money_out"]["lines"] as Array).size()
 	assert_eq(shown, (c.ledger_closed["lines"] as Array).size())
-	assert_eq(int(s["expected"]["net"]), 91)
+	assert_eq(int(s["expected"]["net"]), 95)
 	assert_eq(int(s["expected"]["net"]), int(EconomyPreview.expected(g, GEN)["net"]))
-	assert_eq(_sum(s["expected"]["lines"] as Array), 91)
+	assert_eq(_sum(s["expected"]["lines"] as Array), 95)
 
 
 func test_spending_is_apart() -> void:
@@ -78,7 +78,7 @@ func test_tax_levels() -> void:
 	assert_eq((options[1] as Dictionary)["note"], "Normal: as now; people grow 0 % a season.", "the still people of M4's numbers")
 	assert_eq(int((options[1] as Dictionary)["change"]), 0)
 	for l: int in [0, 2]:
-		var want := int(EconomyPreview.with(g, GEN, {"tax": l}, 1)["seasons"][0]["net"]) - 86
+		var want := int(EconomyPreview.with(g, GEN, {"tax": l}, 1)["seasons"][0]["net"]) - 88
 		assert_eq(int((options[l] as Dictionary)["change"]), want)
 	assert_gt(int((options[2] as Dictionary)["change"]), 0)
 	assert_lt(int((options[0] as Dictionary)["change"]), 0)
@@ -90,8 +90,8 @@ func test_chart_and_top_lists() -> void:
 	Season.run(g)
 	Season.run(g)
 	var s := StudyEconomy.this_season(g, GEN)
-	assert_eq(s["chart"]["treasury"], PackedInt32Array([696, 787]))
-	assert_eq(s["chart"]["change"], PackedInt32Array([86, 91]))
+	assert_eq(s["chart"]["treasury"], PackedInt32Array([698, 793]))
+	assert_eq(s["chart"]["change"], PackedInt32Array([88, 95]))
 	assert_eq(s["chart"]["labels"], ["Spring 1480", "Summer 1480"] as Array[String])
 	var earns: Array = s["earns_most"]
 	assert_lte(earns.size(), 3)
@@ -140,26 +140,25 @@ func test_districts_at_turn_1_equal_4_10() -> void:
 	assert_true(bool(d["has_land"]))
 	assert_eq(d["date"], "Spring 1480")
 	var rows: Array = d["rows"]
-	assert_eq(rows.size(), 5)
+	assert_eq(rows.size(), 4)
 	var hexes: Array = []
 	for row: Dictionary in rows:
 		hexes.append(row["hex"])
-	assert_eq(hexes, [Vector2i(8, 13), Vector2i(7, 14), Vector2i(7, 12), Vector2i(6, 13), Vector2i(9, 13)], "A year, highest first")
+	assert_eq(hexes, [Vector2i(8, 13), Vector2i(7, 12), Vector2i(6, 13), Vector2i(5, 15)], "A year, highest first")
 	var years: Array = []
 	var upkeeps: Array = []
 	for row: Dictionary in rows:
 		years.append(int(row["year"]))
 		upkeeps.append(int(row["upkeep"]))
-	assert_eq(years, [232, 105, 68, 38, 33])
-	assert_eq(upkeeps, [-24, -16, -8, -8, -8])
+	assert_eq(years, [232, 68, 38, 0])
+	assert_eq(upkeeps, [-24, -8, -8, -8])
 	var want := [
 		["Genoa (8, 13)", "walled town, port", "22 fish · dues 114", [60, 63, 60, 49]],
-		["near Savona (7, 14)", "olives, third stage", "42 olive oil", [0, 0, 35, 70]],
 		["near Savona (7, 12)", "vineyard, second stage", "24 wine", [2, 2, 62, 2]],
 		["Savona (6, 13)", "town", "6 grain", [9, 11, 10, 8]],
-		["near Genoa (9, 13)", "timber, second stage", "37 timber", [5, 5, 5, 18]],
+		["near Cuneo (5, 15)", "mines, first stage", "4 copper", [0, 0, 0, 0]],
 	]
-	for n: int in 5:
+	for n: int in 4:
 		var row: Dictionary = rows[n]
 		assert_eq(row["place"], want[n][0])
 		assert_eq(row["what"], want[n][1])
@@ -168,10 +167,10 @@ func test_districts_at_turn_1_equal_4_10() -> void:
 		assert_eq(int(row["season"]), int((want[n][3] as Array)[0]))
 		assert_eq(int(row["id"]), g.map.index_of(row["hex"]))
 		assert_true((row["work"] as Dictionary).is_empty())
-	assert_eq(int(d["wild"]["count"]), 9)
-	assert_eq(d["wild"]["gives"], "7 grain · 10 timber")
-	assert_eq(int(d["wild"]["year"]), 57)
-	assert_eq(int(d["total_year"]), 533)
+	assert_eq(int(d["wild"]["count"]), 10)
+	assert_eq(d["wild"]["gives"], "14 grain · 12 timber")
+	assert_eq(int(d["wild"]["year"]), 86)
+	assert_eq(int(d["total_year"]), 424)
 
 
 func test_districts_hold_only_your_land() -> void:
@@ -202,7 +201,7 @@ func test_districts_give_a_copy_and_change_nothing() -> void:
 	var version := g.version
 	var a := StudyEconomy.districts(g, GEN)
 	(a["rows"] as Array).clear()
-	assert_eq((StudyEconomy.districts(g, GEN)["rows"] as Array).size(), 5)
+	assert_eq((StudyEconomy.districts(g, GEN)["rows"] as Array).size(), 4)
 	StudyEconomy.goods(g, GEN, 12)
 	StudyEconomy.history(g, GEN, 12)
 	StudyEconomy.lasts(g, GEN)
@@ -225,13 +224,13 @@ func test_goods_at_turn_1() -> void:
 	assert_false(bool(d["has_data"]))
 	var rows: Array = d["rows"]
 	var salt: Dictionary = rows[0]
-	assert_eq(salt["name"], "Salt", "the first to run out")
+	assert_eq(salt["name"], "Olive oil", "the first to run out")
 	assert_eq(int(salt["stock"]), 4)
 	assert_eq(int(salt["lasts"]), 5)
 	assert_eq(salt["lasts_text"], "in 5 seasons")
 	assert_eq(int(salt["need"]), 1)
 	assert_false(bool(salt["makes_here"]))
-	assert_eq(salt["note"], "Your towns need 1 salt a season; none of your land makes it.")
+	assert_eq(salt["note"], "Your towns need 1 olive oil a season; none of your land makes it.")
 	assert_eq((salt["made_series"] as PackedInt32Array).size(), 0)
 
 
@@ -246,17 +245,17 @@ func test_goods_at_turn_5_equal_4_10() -> void:
 		by_name[row["name"]] = row
 	var want := {
 		"Salt": [0, -1, 0, 4, "none left"], "Wine": [3, -1, 24, 4, "over 8 seasons"],
-		"Olive oil": [4, 0, 42, 4, "over 8 seasons"], "Fish": [0, 0, 22, 16, "over 8 seasons"],
-		"Grain": [16, 0, 13, 0, "over 8 seasons"], "Timber": [40, 0, 47, 0, "—"],
+		"Olive oil": [0, -1, 0, 4, "none left"], "Fish": [0, 0, 22, 16, "over 8 seasons"],
+		"Grain": [16, 0, 20, 0, "over 8 seasons"], "Timber": [40, 0, 12, 0, "—"],
 		"Stone": [40, 0, 0, 0, "—"], "Iron": [20, 0, 0, 0, "—"],
-		"Horses": [10, 0, 0, 0, "—"], "Copper": [5, 0, 0, 0, "—"],  # M6 (spec 5.1): held at their reserves of 10 and 5
+		"Horses": [10, 0, 0, 0, "—"], "Copper": [5, 0, 4, 0, "—"],  # M6 (spec 5.1): held at their reserves of 10 and 5
 	}
 	assert_eq(by_name.size(), want.size(), str(by_name.keys()))
 	for name: String in want:
 		var row: Dictionary = by_name[name]
 		var w: Array = want[name]
 		assert_eq([int(row["stock"]), int(row["change"]), int(row["made_year"]), int(row["used_year"]), row["lasts_text"]], w, name)
-	assert_eq((d["rows"] as Array)[0]["name"], "Salt")
+	assert_eq((d["rows"] as Array)[0]["name"], "Olive oil")
 	assert_eq(int(by_name["Salt"]["lasts"]), StudyEconomy.LASTS_NONE_LEFT)
 	assert_eq(int(by_name["Wine"]["lasts"]), StudyEconomy.LASTS_OVER)
 	assert_eq(int(by_name["Timber"]["lasts"]), StudyEconomy.LASTS_NOT_NEEDED)
@@ -342,24 +341,24 @@ func test_history_after_the_first_year_equals_4_10() -> void:
 		change.append(int(s["change"]))
 		closing.append(int(s["closing"]))
 		assert_eq(int(s["people"]), 65)
-		assert_eq(int(s["upkeep"]), 12)
+		assert_eq(int(s["upkeep"]), 8)
 		assert_eq(int(s["walls"]), 4)
 		assert_eq(int(s["spending"]), 0)
 		assert_eq(int(s["other"]), 0)
 		assert_eq(int(s["trade"]) + int(s["army"]), 0)
 	assert_eq(titles, ["Spring 1480", "Summer 1480", "Autumn 1480", "Winter 1480"])
-	assert_eq(goods, [7, 9, 68, 64])
+	assert_eq(goods, [5, 9, 49, 6])
 	assert_eq(dues, [30, 33, 30, 21])
-	assert_eq(change, [86, 91, 147, 134])
-	assert_eq(closing, [696, 787, 934, 1068])
+	assert_eq(change, [88, 95, 132, 80])
+	assert_eq(closing, [698, 793, 925, 1005])
 	assert_eq(int(seasons[0]["opening"]), 610, "D7: the closing less the lines, turn 1")
-	assert_eq(int(seasons[2]["opening"]), 787)
+	assert_eq(int(seasons[2]["opening"]), 793)
 	var years: Array = h["years"]
 	assert_eq(years.size(), 1)
-	assert_eq(years[0], {"year": 1480, "closing": 1068, "land": 14})
+	assert_eq(years[0], {"year": 1480, "closing": 1005, "land": 14})
 	var two := StudyEconomy.history(g, GEN, 2)
 	assert_eq((two["seasons"] as Array).size(), 2)
-	assert_eq(int((two["seasons"] as Array)[0]["opening"]), 787, "the row before it is in the ring")
+	assert_eq(int((two["seasons"] as Array)[0]["opening"]), 793, "the row before it is in the ring")
 
 
 func test_history_before_a_season_has_ended() -> void:
@@ -408,7 +407,7 @@ func test_a_developer_gift_shows_as_other() -> void:
 	Season.run(g)
 	var s: Dictionary = (StudyEconomy.history(g, GEN, 12)["seasons"] as Array)[1]
 	assert_eq(int(s["other"]), 500)
-	assert_eq(int(s["change"]), 591)
+	assert_eq(int(s["change"]), 595)
 	_assert_adds_up(s)
 
 
@@ -473,7 +472,7 @@ func test_a_caller_cannot_change_what_worth_seasons_gives_next() -> void:
 	var b := EconomyPreview.worth_seasons(g, GEN, 4)
 	assert_eq((b["worth"] as PackedInt32Array)[0], before)
 	assert_eq((b["hexes"] as PackedInt32Array).size(), 14)
-	assert_eq(int(StudyEconomy.districts(g, GEN)["total_year"]), 533, "the views read the cache, not the caller's copy")
+	assert_eq(int(StudyEconomy.districts(g, GEN)["total_year"]), 424, "the views read the cache, not the caller's copy")
 
 
 # ----- M5: the tax notes name the people's growth (6.7) ---------------------------------------------------------------

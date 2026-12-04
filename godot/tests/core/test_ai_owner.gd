@@ -16,7 +16,8 @@ const GEN := AiFixture.GENOA
 ## The declaration, the first district and the peace keep their seasons, but at turn 18 it holds 1 Genoese district where it
 ## held 4, and the take peace moves that 1.
 const DECLARED := 7
-const FIRST_TAKEN := 12
+## 2026-12-04 re-pin: the same district (6, 14) is taken one season later, armies no longer move faster on roads.
+const FIRST_TAKEN := 13
 const PEACE_TURN := 19
 const MOVED := 1
 

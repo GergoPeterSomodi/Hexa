@@ -49,7 +49,7 @@ func test_people_card_lines_sum_to_the_change_every_season() -> void:
 			"towns and countryside make the value")
 		assert_eq(_changes_sum(lines), int(card["change"]), "season %d" % (n + 1))
 	var c := Countries.by_tag(g, GEN)
-	assert_eq(int(PeopleCards.people(g, GEN)["change"]), 84977 - 84469)
+	assert_eq(int(PeopleCards.people(g, GEN)["change"]), 84578 - 84171)
 	assert_eq(int(PeopleCards.people(g, GEN)["change"]), int((c.people_closed["flows"] as PackedInt32Array)[People.GREW]))
 
 

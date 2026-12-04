@@ -130,3 +130,84 @@ on the rule itself are unchanged. Each one is listed so the owner can see the ch
 - The closed-pass wait is no longer exercised on the cheapest route to Aosta in winter (the walk stops at Mont Cenis for
   points first). A test that starts an army at Mont Cenis in winter would exercise the closed edge directly; not added.
 - The spec route 4.13 (c) figure (15) is flagged: the spec's route sums to 26 without roads.
+
+## Phase B: re-pins and premise changes (2026-12-04)
+
+Cause for almost every pin: the improvement placement no longer reads the road term (facts["road"], the road reach
+bonus and WILD_BY_ROAD in improve_rules.gd). Master and branch give different district outputs on the same map
+(master: timber at (9, 13), olives at (7, 14); branch: none at (9, 13), wheat at (7, 14), copper at (5, 15)).
+Each line is one file: the reason, then what changed.
+
+- test_economy_season.gd: season table rows (made, sold, lines, net, treasury) re-pinned; same cause.
+- test_study_economy.gd: district table (4 rows) and first good to run out (olive oil); same cause.
+- test_economy_genoa.gd: season rows, copper trade, oil stock 0, salt and oil short (mask 12, two notices), people tax 63; same cause.
+- test_economy.gd: Genoa hex table for (9, 13), (7, 14), (5, 15) and the (7, 14) upkeep; PREMISE: the city-ring test gives
+  the ring hex a timber district (family 10, level 2) in its own view, because the map has none there; values 7 and 21 kept.
+- test_economy_1480.gd: the nets of 12 countries and their year sums; same cause.
+- test_economy_preview.gd: realm 402, first net 88, the worth of (9, 13) and (7, 14), total 424; same cause.
+- test_ai_economy.gd: tax line N_low 66 and N_normal 88; Genoa brief U 12, R 72, N 88; AI CHOICE: the second work is
+  (10, 13) (payback 8, was 12) instead of (10, 12); AI CHOICE: the (5, 14) fortify builds a castle for 60 (no castle
+  there now; was an upgrade for 200); the 8-season card count inside 9 is 2 (was 1); PREMISE: the (9, 13) timber
+  upgrade prior is 0 because the hex is empty now (no upgrade case left for that hex).
+- test_ai_owner.gd: FIRST_TAKEN 13 (was 12): same district (6, 14), one season later because armies no longer move faster on roads.
+- test_people_genoa.gd: the four-season people, growth, tax and treasury table; the growing set is four hexes (the
+  olives and the timber camp no longer grow people).
+- test_people.gd: the active set asserts the olives and the timber camp are absent; the filled check moved to the
+  vineyard (7, 12); spring total 83186 and growth 486.
+- test_people_growth.gd: two range checks shifted down with their width kept (100000 to 107000, 50000 to 56000).
+- test_cards_economy.gd: the season card shows +88; same cause.
+- test_cards_people.gd: season 4 people change 407; same cause.
+- test_country_card.gd: treasury 698 (+88, expected 88, realm 94); people 83186 (+486); same cause.
+- test_district_cache.gd: PREMISE (setup): _new_game() restores the timber district at (9, 13) (family 10, level 2) as
+  master had it; not a value pin.
+- test_map_modes.gd: yield bytes (9, 13) woods 3 and (7, 14) wild farmland 4, woods count 7; food byte 5 at (7, 14)
+  (wheat) excluded from the woods loop and asserted on its own.
+- test_occupation.gd: PREMISE: the worked example drops the (5, 14) castle row (17 fortresses, was 18); SAV held 22
+  (was 27); held total 134 (was 139).
+- test_reminders.gd: three goods lines (oil runs out too); the salt window test tops oil up to 8 seasons; the
+  two-season food case uses need 575 (was 550).
+- test_works.gd: PREMISE: the free clearing targets the vineyard (7, 12); (7, 14) is wild now and has nothing to clear.
+- test_stats.gd: Genoa's first season treasury 660, goods income 5, upkeep 6, grain made 4.
+- test_study_rankings.gd: Venice +343 and Milan +287 in the income ranking; same cause.
+- test_supply.gd: out-of-supply counts for AUS, VEN, SWI, SAV and MLO; same cause.
+- test_study_people.gd: head people 83186, growth 486, countryside 42786, room left 27514, expected 490; same cause.
+- test_study_history.gd: season 4 opening 925, closing 1005, change +80; season 1 closing 698; same cause.
+- test_season_summary_people.gd and tests/fixtures/report_sample.gd: people 83106 (+406), countryside 42706 (+6),
+  food 10 made for 4 eaten with 6 to spare; same cause.
+- test_winter_armies.gd: ROUTE: the army waits at Mont Cenis (3, 9), not Little St Bernard (3, 7), without road speed.
+- test_battle_season_storm.gd: ROUTE: the storm walk makes one step to (2, 4), still short of the fortress.
+- test_fair_warning.gd: PREMISE (geometry): START (5, 9), LAST_OWN (6, 9), BORDER (7, 9), DEEP (7, 8), BEYOND (6, 7);
+  the cheapest route from (4, 7) no longer enters Milan's land. One-step walk to LAST_OWN; the raider stands on START.
+  Rule assertions kept.
+- test_move_words.gd: PREMISE (geometry): the warned walk starts at (5, 9) toward (6, 7), same as test_fair_warning.
+- test_march_leg.gd: PREMISE (setup): the budget that stops partway is 2 points (the first step, Vercelli to Turin,
+  costs 2; the route costs 2, 2, 9, 9); twelve points reach Susa (4, 9), not the saddle, which is not on the route.
+
+## War activity: intentionally slower (owner decision, 2026-12-04)
+
+War is intentionally slower now (owner: keep war slow, no speed-up). Master had 5 AI battles in 40 seasons; the branch has 0 on seed 1480.
+
+Same seed (EconomyFixture.SEED = 1480), 40 AI-only seasons, master copy against the branch
+(C:/hxr/home/noroads/master/godot, probe zz_probe_war.gd and zz_probe_hist.gd):
+
+- AI battles: master 5 (seasons 7, 11, 12, 20, 24), branch 0.
+- Battle events: master 15, branch 0.
+- Garrison lost: 0 in both over the run; test_war_stats on master counts garrison_lost 1 worked cell, branch 0.
+- Army moves (armies that changed hex in a season): master 168, branch 76.
+- unit_moved events: master 172, branch 76. war_declared: master 7, branch 2. district_captured: master 11, branch 1.
+- army_raised: master 75, branch 52. action log: master 502 entries, branch 350.
+
+Likely driver (not yet isolated): armies move less than half as far on the branch (roads gave cheap walks on the corridors;
+without road speed the passes cost 9 each), so fewer armies meet and fewer battles, sieges and captures happen.
+Test setup chosen so the same checks still exercise the code (no assertion loosened, no length change):
+
+- Seed probe, branch, AI-only game (120 seasons, checkpoints at 40, 80, 120): seed 1480: battles 0, 0, 1, garrison 0 at all
+  three. Seed 1: battles 14 (40 seasons), 18, 18; garrison lost 622 by season 40. Seed 2: battles 1, 5, 12; garrison 0.
+  Seed 3: 5, 7, 11. Seed 7: 5, 9, 13. Seed 42: 1, 6, 10. Seed 1 logs: 593 entries at season 40 (determinism needs over 400).
+- test_moves_replay: SEED 1 (was 1480). Passes, 31 s.
+- test_ai_determinism: two runs on seed 1 (was 1480). Passes, 27 s.
+- test_war_stats: SEED 2 (was 1480). Seed 1 and 1481 lack district captures in that test; seed 2 has every series
+  (battle_losses 2, battles_won 1, battles_lost 1, garrison_lost 1, districts_held 4, districts_lost 4, garrison_men 80).
+  Passes, 3 s.
+
+Master numbers for the same 40-season AI game on seed 1480 are the comparison in the section above.

@@ -344,8 +344,11 @@ func test_active_holds_the_settlements_and_the_hexes_that_can_change() -> void:
 		if g.state.main_use[i] == 1 or g.state.people[i] != People._room_i(g, view, i):
 			want.append(i)
 	assert_eq(Array(active), want)
-	for hex: Vector2i in [Vector2i(8, 13), Vector2i(6, 13), Vector2i(7, 12), Vector2i(7, 14), Vector2i(9, 13)]:
+	for hex: Vector2i in [Vector2i(8, 13), Vector2i(6, 13), Vector2i(7, 12)]:
 		assert_true(active.has(g.map.index_of(hex)), str(hex))
+	# 2026-12-04 re-pin: the olives and the timber camp are no longer districts (roads no longer count), so not active.
+	assert_false(active.has(g.map.index_of(Vector2i(7, 14))), "no olives on (7, 14)")
+	assert_false(active.has(g.map.index_of(Vector2i(9, 13))), "no timber camp on (9, 13)")
 	assert_false(active.has(g.map.index_of(Vector2i(7, 13))), "the full wild farmland cannot change")
 	for n: int in range(1, active.size()):
 		assert_lt(active[n - 1], active[n], "ascending")
@@ -353,11 +356,10 @@ func test_active_holds_the_settlements_and_the_hexes_that_can_change() -> void:
 	var full_i := g.map.index_of(Vector2i(7, 13))
 	var emptied := People.active(g, view.with_people({full_i: 100}), genoa.id)
 	assert_true(emptied.has(full_i))
-	var olives := g.map.index_of(Vector2i(7, 14))
-	var filled := People.active(g, view.with_people({olives: People._room_i(g, view, olives)}), genoa.id)
-	assert_false(filled.has(olives))
-	# A level the view changes changes the room: a vineyard cleared on the view leaves 8,000 of 8,000.
 	var vineyard := g.map.index_of(Vector2i(7, 12))
+	var filled := People.active(g, view.with_people({vineyard: People._room_i(g, view, vineyard)}), genoa.id)
+	assert_false(filled.has(vineyard))
+	# A level the view changes changes the room: a vineyard cleared on the view leaves 8,000 of 8,000.
 	var cleared := People.active(g, view.with({vineyard: Vector2i(0, 0)}), genoa.id)
 	assert_false(cleared.has(vineyard), "cleared: 8,000 of 8,000 is full")
 	assert_eq(People.active(g, view, 0).size(), 0, "no country")
@@ -378,14 +380,14 @@ func test_a_season_moves_the_people_through_the_door_and_close_keeps_the_flows()
 	var total := 0
 	for i: int in Territory.districts(g, genoa.id):
 		total += g.state.people[i]
-	assert_eq(total, 83285, "4.11 (a): Spring 1480 ends at 83,285")
+	assert_eq(total, 83186, "4.11 (a): Spring 1480 ends at 83,186 (re-pin: no olives or timber camp)")
 	assert_eq(g.state.people[g.map.index_of(Vector2i(8, 13))], 30300, "Genoa +300")
 	assert_eq(g.state.people[g.map.index_of(Vector2i(6, 13))], 10100, "Savona +100")
 	assert_eq(g.state.people[g.map.index_of(Vector2i(7, 12))], before[g.map.index_of(Vector2i(7, 12))] + 80, "the vineyard +80")
 	assert_eq(g.state.people_start, before, "close: the start is the people before")
 	assert_eq(g.state.people_end, g.state.people, "and the end the people now")
 	assert_eq(genoa.people_closed["turn"], 1)
-	assert_eq(Array(genoa.people_closed["flows"]), [585, 0, 0, 0, 0, 0, 0, 0, 0])
+	assert_eq(Array(genoa.people_closed["flows"]), [486, 0, 0, 0, 0, 0, 0, 0, 0])
 	assert_eq(_flows(genoa), [0, 0, 0, 0, 0, 0, 0, 0, 0], "the open flows start again")
 	assert_eq(genoa.food_need, 4)
 	assert_eq(genoa.food_fed, 1000)

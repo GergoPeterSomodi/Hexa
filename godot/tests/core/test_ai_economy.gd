@@ -131,7 +131,7 @@ func test_the_first_row_that_applies_wins() -> void:
 
 func test_the_tax_line_names_its_numbers() -> void:
 	var line: String = _tax(192, NORMAL)["line"]
-	for part: String in ["T 192", "R 96", "W 0", "N_low 64", "N_normal 86", "at peace", "level Normal", "row 5", "Low"]:
+	for part: String in ["T 192", "R 96", "W 0", "N_low 66", "N_normal 88", "at peace", "level Normal", "row 5", "Low"]:
 		assert_true(line.contains(part), "%s in %s" % [part, line])
 
 
@@ -148,7 +148,8 @@ func test_the_prior_of_the_four_kinds_of_candidate_of_4_16_a() -> void:
 	assert_eq(AiEconomy.prior(g, b, Vector2i(10, 13), timber), 300, "mild: the same 18 loads")
 	assert_eq(AiEconomy.prior(g, b, Vector2i(7, 12), {"action": &"upgrade", "family": 7}), 106, "the vineyard's third stage: 31 over 290")
 	assert_eq(AiEconomy.prior(g, b, Vector2i(8, 13), {"action": &"upgrade", "family": 1}), 245, "walled town to city: 260 over 1,060")
-	assert_eq(AiEconomy.prior(g, b, Vector2i(9, 13), {"action": &"upgrade", "family": 10}), 55, "timber's third stage")
+	# 2026-12-04 re-pin: (9, 13) is an empty hex in the regenerated districts (roads no longer count), so no upgrade.
+	assert_eq(AiEconomy.prior(g, b, Vector2i(9, 13), {"action": &"upgrade", "family": 10}), 0, "no timber to upgrade on (9, 13)")
 	assert_eq(AiEconomy.prior(g, b, Vector2i(8, 11), {"action": &"build", "family": 2}), 0, "a castle is a fortify candidate only")
 	assert_eq(AiEconomy.prior(g, b, Vector2i(8, 11), {"action": &"build", "family": 0}), 0, "no family")
 
@@ -358,7 +359,8 @@ func test_the_payback_limit_stops_a_slow_card() -> void:
 	t2.payback_max = 9
 	(w2["b"] as AiBrief).temper = t2
 	_scan_and_cards(w2)
-	assert_eq(_act(w2).size(), 1, "only the 8-season card is inside 9")
+	# 2026-12-04 re-pin: (10, 13) is now an 8-season grazing work too (was 12), so two cards are inside 9.
+	assert_eq(_act(w2).size(), 2, "the two 8-season cards are inside 9: (8, 12) and (10, 13)")
 
 
 func test_the_reserve_is_kept() -> void:
@@ -496,7 +498,7 @@ func test_a_steadfast_seat_fortifies_a_pass_first_one_a_season() -> void:
 	assert_true(_trace(w, SAV).contains("castles at (3, 7) skipped, refused (goods)"), "(3, 7) lacks the stone")
 	assert_true(_trace(w, SAV).contains("castles at (3, 10) skipped, refused (rule)"), "(3, 10) is within two hexes of a castle")
 	assert_true(_trace(w, SAV).contains("fortifies"), _trace(w, SAV))
-	assert_true(_trace(w, SAV).contains("castles at (5, 14), cost 200"), _trace(w, SAV))
+	assert_true(_trace(w, SAV).contains("castles at (5, 14), cost 60"), _trace(w, SAV))
 
 
 func test_p_fortify_is_for_the_steadfast_only_and_while_a_threat_exists() -> void:
@@ -514,10 +516,10 @@ func test_p_fortify_is_for_the_steadfast_only_and_while_a_threat_exists() -> voi
 func test_genoas_brief_is_4_16_a() -> void:
 	var g := AiFixture.watch()
 	var b := AiBrief.make(g, GEN)
-	assert_eq([b.treasury, b.upkeep, b.reserve, b.net, b.people], [610, 16, 96, 86, 82700], "T, U, R, N, people")
+	assert_eq([b.treasury, b.upkeep, b.reserve, b.net, b.people], [610, 12, 72, 88, 82700], "T, U, R, N, people")
 	assert_eq(AiKnow.slots_free(g, GEN), 2)
-	assert_eq(AiKnow.preview_net(g, GEN, 0), 64, "N_low")
-	assert_eq(AiKnow.preview_net(g, GEN, 1), 86, "N_normal: 4.16 (a)'s +86")
+	assert_eq(AiKnow.preview_net(g, GEN, 0), 66, "N_low")
+	assert_eq(AiKnow.preview_net(g, GEN, 1), 88, "N_normal: the first season's +88 (4.16 a re-pinned)")
 	assert_eq(AiKnow.work_candidates(g, GEN).size(), 11)
 
 
@@ -532,13 +534,14 @@ func test_genoas_first_turn_works_and_tax() -> void:
 			works.append("%s" % a["args"]["hex"])
 		if a["action"] == "set_tax":
 			tax.append(str(a["args"]["level"]))
-	assert_eq(works, ["(8, 12)", "(10, 12)"] as Array[String], "two works begun, the jitter ordering them")
+	# 2026-12-04 re-pin: (10, 13) is now the second work (payback 8, was 12); (10, 12) is 9 (was 10).
+	assert_eq(works, ["(8, 12)", "(10, 13)"] as Array[String], "two works begun, the jitter ordering them")
 	assert_eq(tax, ["0"] as Array[String], "T well over 2R, at peace, not hungry, W 0, N_low >= 0: Low")
 	assert_eq(AiKnow.tax_level(g, GEN), LOW)
 	assert_eq(hook.brief_of(GEN).wanted_cost, 0, "W stays 0")
 	var text := "\n".join(hook.trace_of(GEN))
 	for part: String in ["works_scan 0: 11 candidates", "works_card 0: build grazing at (8, 12) prior 750 x priority 1000 = score 750",
 			"payback 8 seasons x jitter", "works_act: takes build grazing at (8, 12), payback 8 (limit 40), cost 40",
-			"works_act: 2 of 2 works begun, W 0", "tax: T ", " N_low 64 N_normal 86, at peace, level Normal: row 5 gives Low",
+			"works_act: 2 of 2 works begun, W 0", "tax: T ", " N_low 66 N_normal 88, at peace, level Normal: row 5 gives Low",
 			"did build hex=(8, 12) family=9", "did set_tax level=0"]:
 		assert_true(text.contains(part), "%s in the trace" % part)

@@ -53,9 +53,10 @@ func test_a_march_waiting_at_a_closed_pass_is_named_in_autumn() -> void:
 		fail_test("the wait at the closed pass is not named")
 		return
 	assert_eq(int(line["severity"]), 1)
-	assert_true(str(line["text"]).begins_with("Winter closes the Little St Bernard: the %s waits for spring at " % a.name),
+	# 2026-12-04 re-pin: the march now takes the shorter route to Mont Cenis (3, 9) (roads no longer count), so it waits there.
+	assert_true(str(line["text"]).begins_with("Winter closes the Mont Cenis: the %s waits for spring at " % a.name),
 		str(line["text"]))
-	assert_eq(line["hex"], PASS_NEAR, "the army waits at (3, 7)")
+	assert_eq(line["hex"], Vector2i(3, 9), "the army waits at Mont Cenis (3, 9)")
 	assert_eq(line["action"], [&"select_army", a.id], "the action selects the army")
 
 

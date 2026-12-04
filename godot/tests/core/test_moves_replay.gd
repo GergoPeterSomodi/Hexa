@@ -12,7 +12,8 @@ extends GutTest
 
 const S := &"SAV"
 const M := &"MLO"
-const SEED := 1480
+# 2026-12-04: seed 1 (not 1480): war is slower on the branch (roads removed); seed 1 has AI battles in 20 seasons.
+const SEED := 1
 const SEASONS := 20
 ## The first season the mid-season save may be made in.
 const SAVE_FROM := 6

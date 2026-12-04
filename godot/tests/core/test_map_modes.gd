@@ -267,8 +267,9 @@ func test_yield_bytes_of_genoa_at_turn_one() -> void:
 	var map := game.map
 	var bytes := MapModes.yield_bytes(game, &"GEN")
 	assert_eq(bytes.size(), map.hex_count())
-	var named: Dictionary = {Vector2i(8, 13): 8, Vector2i(7, 14): 7, Vector2i(7, 12): 6, Vector2i(6, 13): 5,
-		Vector2i(9, 13): 5, Vector2i(7, 13): 4}
+	# 2026-12-04 re-pin: (9, 13) is woods and (7, 14) wild farmland in the regenerated districts (roads no longer count).
+	var named: Dictionary = {Vector2i(8, 13): 8, Vector2i(7, 14): 4, Vector2i(7, 12): 6, Vector2i(6, 13): 5,
+		Vector2i(9, 13): 3, Vector2i(7, 13): 4}
 	for hex: Vector2i in named:
 		assert_eq(int(bytes[map.index_of(hex)]), int(named[hex]), "byte of %s" % hex)
 	var counts: Dictionary = {}
@@ -278,7 +279,7 @@ func test_yield_bytes_of_genoa_at_turn_one() -> void:
 			assert_eq(int(bytes[i]), 0, "not Genoa's land: hex %d is 0" % i)
 		else:
 			counts[int(bytes[i])] = int(counts.get(int(bytes[i]), 0)) + 1
-	assert_eq(int(counts.get(3, 0)), 6, "the six woods")
+	assert_eq(int(counts.get(3, 0)), 7, "the seven woods (re-pinned 2026-12-04: (9, 13) is woods now)")
 	assert_eq(int(counts.get(2, 0)), 2, "the two rocks")
 	assert_eq(int(counts.get(1, 0)), 0, "no loss")
 
@@ -427,8 +428,10 @@ func test_food_bytes_of_genoa_at_turn_one() -> void:
 		if map.land[i] == 0 or int(game.state.owner[i]) != genoa.id:
 			assert_eq(int(bytes[i]), 0, "not Genoa's land: hex %d is 0" % i)
 		elif map.index_of(Vector2i(8, 13)) != i and map.index_of(Vector2i(6, 13)) != i \
-				and map.index_of(Vector2i(7, 13)) != i:
+				and map.index_of(Vector2i(7, 13)) != i \
+					and map.index_of(Vector2i(7, 14)) != i:
 			assert_eq(int(bytes[i]), 3, "every other hex of Genoa is 3 (hex %d)" % i)
+	assert_eq(int(bytes[map.index_of(Vector2i(7, 14))]), 5, "the wheat at (7, 14) is food now (re-pinned 2026-12-04)")
 
 
 func test_food_bytes_planted_milan_hex_is_zero() -> void:

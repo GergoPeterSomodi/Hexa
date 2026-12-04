@@ -149,9 +149,10 @@ func test_another_countrys_army_has_no_toast() -> void:
 ## P: a toast without the country, or naming it to a viewer whose army it is not.
 func test_a_walk_stopped_at_the_border_names_the_declared_enemy() -> void:
 	_g = MovesFixture.declared_now()
-	var a := ArmyFixture.army(_g, MovesFixture.SAVOY, Vector2i(4, 7), 0, 1)
+	# 2026-12-04 re-pin: from (5, 9) the cheapest way to (6, 7) crosses Milan at (7, 9) (no road speed).
+	var a := ArmyFixture.army(_g, MovesFixture.SAVOY, Vector2i(5, 9), 0, 1)
 	Sight.refresh(_g)
-	var r := _g.act("march", {"army": a.id, "goal": Vector2i(6, 9), "tag": MovesFixture.SAVOY})
+	var r := _g.act("march", {"army": a.id, "goal": Vector2i(6, 7), "tag": MovesFixture.SAVOY})
 	assert_eq(r.walk.stopped, &"warned")
 	var w := MoveWords.of(_g, MovesFixture.SAVOY, a.id, r.walk)
 	assert_eq(w.text, "The %s stops at the border of the Duchy of Milan: you declared war this season." % a.name)

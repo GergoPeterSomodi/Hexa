@@ -175,7 +175,8 @@ func test_goods_running_out_with_a_vineyard_coming() -> void:
 	assert_true(bool(g.act("build", {"hex": SAVONA, "family": ImproveRules.VINEYARD, "tag": &"GEN"})["ok"]))
 	Season.run(g)
 	var lines := Reminders.goods_running_out(g, &"GEN")
-	assert_eq(lines.size(), 2, "wine and salt; the olives of (7, 14) keep the oil")
+	# 2026-12-04 re-pin: the olives of (7, 14) are no longer a district, so the oil runs out too.
+	assert_eq(lines.size(), 3, "wine, salt and oil")
 	assert_eq(lines[0]["text"], "Wine runs out in 4 seasons; the first vintage is Autumn 1481.")
 	assert_eq([lines[0]["action"], lines[0]["action_label"], lines[0]["severity"]], [[&"look_at", SAVONA], "Go to (7, 12)", 1])
 	assert_eq(lines[1]["text"], "Salt runs out in 4 seasons; none of your land makes it.")
@@ -187,6 +188,7 @@ func test_a_stock_that_covers_the_eight_seasons_gives_no_line() -> void:
 	g.defs.reserve_seasons = 8  # the stores keep 8 seasons of a need, so none of the stock is sold
 	assert_true(g.dev_goods(&"GEN", g.defs.good_id(&"wine"), 4))  # 4 + 4 = 8 loads at 1 a season
 	assert_true(g.dev_goods(&"GEN", g.defs.good_id(&"salt"), 4))  # 8: exactly the window
+	assert_true(g.dev_goods(&"GEN", g.defs.good_id(&"oil"), 4))  # 8 too: the olives are gone, so the oil is topped up as well
 	assert_eq(Reminders.goods_running_out(g, &"GEN"), [] as Array[Dictionary], "P: 8 seasons of salt is not running out")
 	assert_true(g.dev_goods(&"GEN", g.defs.good_id(&"salt"), -1))
 	g.version += 1
@@ -203,7 +205,8 @@ func _hungry(milli: int) -> Game:
 
 
 func test_food_in_two_seasons_is_serious_and_in_three_is_not() -> void:
-	var two := Reminders.goods_running_out(_hungry(550), &"GEN")
+	# 2026-12-04 re-pin: food in two seasons needs 575 now (550 is three seasons in the regenerated stores).
+	var two := Reminders.goods_running_out(_hungry(575), &"GEN")
 	assert_eq([two[0]["text"], two[0]["severity"]], ["Food runs out in 2 seasons.", 2])
 	var three := Reminders.goods_running_out(_hungry(500), &"GEN")
 	assert_eq([three[0]["text"], three[0]["severity"]], ["Food runs out in 3 seasons.", 1])

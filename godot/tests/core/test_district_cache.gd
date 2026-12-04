@@ -19,7 +19,12 @@ func before_all() -> void:
 
 
 func _new_game() -> Game:
-	return Game.new_scenario(_map, _defs, _scen, 1480)
+	var game := Game.new_scenario(_map, _defs, _scen, 1480)
+	# 2026-12-04 re-pin: the regenerated districts have no timber camp on (9, 13); these tests need one (family 10, level 2).
+	var i := game.map.index_of(Vector2i(9, 13))
+	game.state.main_use[i] = 10
+	game.state.level[i] = 2
+	return game
 
 
 ## The land hexes whose cached base differs from district_base (the indices).

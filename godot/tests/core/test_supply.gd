@@ -138,8 +138,8 @@ func test_out_of_supply_counts_of_every_country_on_the_1480_map() -> void:
 	# Pinned from the rules as written (the spec's page, corrected 2026-11-21, lists the same): tag -> [land hexes,
 	# out of supply in summer, out of supply in winter]. A country with no depot is all out of supply.
 	var pinned := {
-		"FRA": [34, 12, 20], "AUS": [37, 21, 25], "SWI": [45, 5, 15], "SAV": [58, 6, 16], "MLO": [52, 1, 5],
-		"VEN": [42, 2, 6], "GEN": [14, 0, 2], "TUS": [14, 1, 2], "PAP": [20, 0, 2], "MAN": [3, 1, 1],
+		"FRA": [34, 12, 20], "AUS": [37, 22, 25], "SWI": [45, 11, 20], "SAV": [58, 10, 21], "MLO": [52, 3, 6],
+		"VEN": [42, 3, 6], "GEN": [14, 0, 2], "TUS": [14, 1, 2], "PAP": [20, 0, 2], "MAN": [3, 1, 1],
 		"FER": [12, 2, 3], "SIE": [7, 1, 1], "LUC": [2, 0, 0],
 	}
 	# M7 (4.12): owned, controlled fortresses with no siege are depots too; FRA and SWI moved with the castles they hold.

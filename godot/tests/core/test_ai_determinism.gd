@@ -46,8 +46,9 @@ func _sliced_season(g: Game) -> void:
 
 
 func test_two_runs_of_forty_seasons_are_equal() -> void:
-	var a := _watched()
-	var b := _watched()
+	# 2026-12-04: seed 1 (not 1480): the log is long enough on seed 1 (war is slower on the branch).
+	var a := _watched(1)
+	var b := _watched(1)
 	for n: int in 40:
 		Season.run(a)
 		Season.run(b)

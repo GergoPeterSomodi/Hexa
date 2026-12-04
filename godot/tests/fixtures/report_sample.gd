@@ -26,7 +26,7 @@ static func genoa_spring() -> Dictionary:
 		"sections": [
 			_section(&"glance", "At a glance", [
 				_line("Treasury", "good", {"detail": "660", "amount": 50, "value": 660}),
-				_line("People", "good", {"detail": "83,205", "amount": 505, "value": 83205}),
+				_line("People", "good", {"detail": "83,106", "amount": 406, "value": 83106}),
 				_line("Works", "plain", {"detail": "1 under way"}),
 				_line("Wine", "bad", {"detail": "3", "amount": -1, "value": 3}),
 				_line("Olive oil", "bad", {"detail": "3", "amount": -1, "value": 3}),
@@ -67,9 +67,9 @@ static func genoa_spring() -> Dictionary:
 			_section(&"people", "People", [
 				_line("Genoa (8, 13) 30,300", "good", {"amount": 300, "hex": Vector2i(8, 13)}),
 				_line("Savona (6, 13) 10,100", "good", {"amount": 100, "hex": Vector2i(6, 13)}),
-				_line("The countryside, 12 places, 42,805", "good", {"amount": 105}),
-				_line("Food: 9 made for 4 eaten. Fed, 5 to spare.", "good", {"sub": true}),
-			], 3, "", _line("82,700 → 83,205", "good", {"from": 82700, "to": 83205, "amount": 505})),
+				_line("The countryside, 12 places, 42,706", "good", {"amount": 6}),
+				_line("Food: 10 made for 4 eaten. Fed, 6 to spare.", "good", {"sub": true}),
+			], 3, "", _line("82,700 → 83,106", "good", {"from": 82700, "to": 83106, "amount": 406})),
 			_section(&"armies", "Armies", [
 				_line("Army of Genoa: Genoa (8, 13) → Savona (6, 13), 900 men.", "plain", {
 					"hex": Vector2i(6, 13), "action": [&"select_army", 1]}),
@@ -101,7 +101,7 @@ static func genoa_spring() -> Dictionary:
 					"hex": Vector2i(7, 9), "action": [&"look_at", Vector2i(7, 9)]}),
 			], 3),
 			_section(&"standing", "Standing", [
-				_line("Among the 3 countries you know, you are 3rd in land (14 districts), 3rd in income (+88 a season) and 3rd in people (83,205).",
+				_line("Among the 3 countries you know, you are 3rd in land (14 districts), 3rd in income (+88 a season) and 3rd in people (83,106).",
 					"plain", {}),
 				_line("Savoy: 58 districts, +240, 260,000 people.", "plain", {}),
 				_line("Milan: 52 districts, +260, 250,000 people.", "plain", {}),

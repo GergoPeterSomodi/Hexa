@@ -5,6 +5,7 @@
 extends GutTest
 
 ## hex, owner, fortress level, garrison at full, area size (4.3's table, seed 1480).
+## 2026-12-04 re-pin: the (5, 14) castle is not in the regenerated placement (roads no longer count): 17 fortresses, not 18.
 const WORKED: Array = [
 	[Vector2i(10, 3), &"SWI", 1, 400, 4],
 	[Vector2i(1, 4), &"SAV", 2, 800, 9],
@@ -21,12 +22,11 @@ const WORKED: Array = [
 	[Vector2i(16, 12), &"PAP", 2, 800, 7],
 	[Vector2i(8, 13), &"GEN", 2, 800, 12],
 	[Vector2i(11, 13), &"MLO", 2, 800, 5],
-	[Vector2i(5, 14), &"SAV", 1, 400, 5],
 	[Vector2i(15, 15), &"TUS", 2, 800, 7],
 	[Vector2i(13, 16), &"TUS", 2, 800, 4],
 ]
-## Held land by country (of its land) in the worked example: 139 of 340 in all.
-const HELD: Dictionary = {&"SWI": 9, &"SAV": 27, &"VEN": 34, &"MLO": 29, &"FER": 6, &"FRA": 4, &"PAP": 7, &"GEN": 12, &"TUS": 11}
+## Held land by country (of its land) in the worked example: 134 of 340 in all (re-pinned 2026-12-04).
+const HELD: Dictionary = {&"SWI": 9, &"SAV": 22, &"VEN": 34, &"MLO": 29, &"FER": 6, &"FRA": 4, &"PAP": 7, &"GEN": 12, &"TUS": 11}
 const GENEVA := Vector2i(1, 4)
 const MILAN := Vector2i(9, 9)
 
@@ -101,7 +101,7 @@ func test_held_land_by_country_matches_the_worked_example() -> void:
 			held[c.tag] = n
 			total += n
 	assert_eq(held, HELD)
-	assert_eq(total, 139)
+	assert_eq(total, 134)
 
 
 func test_the_fortress_is_the_first_member_of_its_area() -> void:

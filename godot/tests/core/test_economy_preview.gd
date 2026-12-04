@@ -194,7 +194,7 @@ func test_a_change_stands_from_the_first_season_and_both_measures_come() -> void
 	var after := EconomyPreview.with(g, &"GEN", {"hexes": {i: Vector2i(VINEYARD, 1)}}, 4)
 	assert_eq(int(after["year"]["realm"]) - int(base["year"]["realm"]), 22)
 	assert_eq(int(after["year"]["net"]) - int(base["year"]["net"]), 10)
-	assert_eq(int(base["year"]["realm"]), 511)
+	assert_eq(int(base["year"]["realm"]), 402)
 	for k: int in 4:
 		assert_true((after["seasons"][k] as Dictionary).has("net"))
 		assert_true((after["seasons"][k] as Dictionary).has("realm"))
@@ -217,7 +217,7 @@ func test_expected_is_the_first_season() -> void:
 	var g := EconomyFixture.game(&"GEN")
 	var first := EconomyPreview.expected(g, &"GEN")
 	assert_eq(first, (EconomyPreview.with(g, &"GEN", {}, 1)["seasons"] as Array)[0])
-	assert_eq(int(first["net"]), 86)
+	assert_eq(int(first["net"]), 88)
 	assert_eq(EconomyPreview.expected(g, &"NOPE"), {})
 	assert_eq((EconomyPreview.with(g, &"NOPE", {}, 4)["seasons"] as Array).size(), 0)
 
@@ -321,8 +321,8 @@ func test_worth_seasons_at_turn_1_equals_the_districts_of_4_10() -> void:
 	assert_eq(int(ws["turn"]), 1)
 	assert_eq(int(ws["seasons"]), 4)
 	assert_eq((ws["hexes"] as PackedInt32Array).size(), 14)
-	var want := {Vector2i(8, 13): [60, 63, 60, 49], Vector2i(7, 14): [0, 0, 35, 70], Vector2i(7, 12): [2, 2, 62, 2],
-		Vector2i(6, 13): [9, 11, 10, 8], Vector2i(9, 13): [5, 5, 5, 18]}
+	var want := {Vector2i(8, 13): [60, 63, 60, 49], Vector2i(7, 14): [5, 7, 6, 5], Vector2i(7, 12): [2, 2, 62, 2],
+		Vector2i(6, 13): [9, 11, 10, 8], Vector2i(9, 13): [1, 1, 2, 2]}
 	for hex: Vector2i in want:
 		assert_eq(_worths(ws, _hex_row(ws, g, hex)), want[hex], str(hex))
 	var genoa := _hex_row(ws, g, Vector2i(8, 13))
@@ -337,7 +337,7 @@ func test_worth_seasons_at_turn_1_equals_the_districts_of_4_10() -> void:
 	var total := 0
 	for v: int in ws["worth"] as PackedInt32Array:
 		total += v
-	assert_eq(total, 533, "all the land, each place rounded down")
+	assert_eq(total, 424, "all the land, each place rounded down")
 
 
 func test_worth_by_hex_is_the_first_season_hex_by_hex() -> void:

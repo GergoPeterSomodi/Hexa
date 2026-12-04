@@ -9,12 +9,14 @@ extends GutTest
 
 const SAV := MovesFixture.SAVOY
 const MLO := MovesFixture.MILAN
-## Savoy's walk east: START, then (5, 7), LAST_OWN, then Milan's BORDER and DEEP, then Savoy's own BEYOND.
-const START := Vector2i(4, 7)
-const LAST_OWN := Vector2i(6, 7)
-const BORDER := Vector2i(7, 8)
-const DEEP := Vector2i(7, 9)
-const BEYOND := Vector2i(6, 9)
+## Savoy's walk east: START, then LAST_OWN, then Milan's BORDER and DEEP, then Savoy's own BEYOND.
+## 2026-12-04 re-pin: without road speed the cheapest way from (4, 7) to the east goes south, not through Milan's land;
+## from (5, 9) the cheapest way to (6, 7) crosses (7, 9) and (7, 8) (probed on the branch, the same as move_preview).
+const START := Vector2i(5, 9)
+const LAST_OWN := Vector2i(6, 9)
+const BORDER := Vector2i(7, 9)
+const DEEP := Vector2i(7, 8)
+const BEYOND := Vector2i(6, 7)
 ## A Milanese fortress with men.
 const FORT := Vector2i(9, 9)
 const WORDS := "You declared war on the Duchy of Milan this season. Your armies may not enter its land until next season."
@@ -79,7 +81,7 @@ func _assert_scene(a: Army) -> void:
 	var hexes: Array = []
 	for i: int in plan.hexes:
 		hexes.append(_g.map.hex_of(i))
-	assert_eq(hexes, [Vector2i(5, 7), LAST_OWN, BORDER, DEEP, BEYOND])
+	assert_eq(hexes, [LAST_OWN, BORDER, DEEP, BEYOND])
 	assert_true(_cost(START, hexes) <= a.points, "one season's walk but for the rule")
 
 
@@ -228,14 +230,15 @@ func test_a_march_across_the_land_stops_at_the_border_and_walks_on_next_season()
 	var a := _army(SAV, START)
 	_assert_scene(a)
 	var full := a.points
-	var left := full - _cost(START, [Vector2i(5, 7), LAST_OWN])
+	var left := full - _cost(START, [LAST_OWN])
 	_g.events.clear()
 	var r := _g.act("march", _march_args(a, BEYOND))
 	assert_true(bool(r.ok), str(r.get("reason", "")))
 	assert_eq(a.hex, LAST_OWN, "P: it stops before the first hex of the enemy's land")
 	assert_eq(r.walk.stopped, &"warned")
 	assert_eq(r.walk.to, LAST_OWN)
-	assert_eq(int(r.walk.steps), 2)
+	# 2026-12-04 re-pin: the walk to LAST_OWN is one step now (the route is a single hex from START).
+	assert_eq(int(r.walk.steps), 1)
 	assert_eq(str(r.walk.text), "you declared war on the Duchy of Milan this season")
 	assert_true(bool(r.walk.standing))
 	assert_eq([a.points, int(r.walk.points)], [left, left], "P: the points are kept")
@@ -259,7 +262,7 @@ func test_the_movement_phase_stops_a_standing_march_at_the_border() -> void:
 	_g.events.clear()
 	MovementPhase.season(_g)
 	assert_eq(a.hex, LAST_OWN, "P")
-	assert_eq(a.points, full - _cost(START, [Vector2i(5, 7), LAST_OWN]), "P: the points left are kept")
+	assert_eq(a.points, full - _cost(START, [LAST_OWN]), "P: the points left are kept")
 	assert_eq([a.order, a.goal, a.halt_why], [Army.ORDER_MARCH, BEYOND, &""])
 	assert_eq(_events("unit_moved").size(), 1)
 	assert_true(_events("march_halted").is_empty())
@@ -291,7 +294,8 @@ func test_armies_fight_on_their_own_land_but_not_in_the_enemys() -> void:
 	var walk := WalkNow.walk(_g, a)
 	assert_eq([walk.stopped, int(walk.battle), a.hex, guard.hex], [&"warned", -1, LAST_OWN, BORDER], "P: no battle there")
 	Armies.remove(_g, guard)
-	var raider := _army(MLO, Vector2i(5, 7))
+	# 2026-12-04 re-pin: the raider stands on START (5, 9), beside the last own hex (the walk is one step).
+	var raider := _army(MLO, START)
 	var r := _g.act("march", _march_args(a, raider.hex))
 	assert_true(bool(r.ok), str(r.get("reason", "")))
 	assert_gt(int(r.walk.battle), -1, "P: an enemy army on Savoy's land is fought")

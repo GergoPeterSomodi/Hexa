@@ -111,7 +111,8 @@ func test_a_storm_walking_to_a_waiting_battle_does_not_join_the_defence() -> voi
 	Season.run_phase(g, &"movement")
 	assert_null(Battles.of_army(g, second.id), "P: the walking storm joined the defence")
 	assert_eq([second.order, second.goal], [Army.ORDER_STORM, fort], "P: the order is lost")
-	assert_eq(second.hex, s["home"], "it stops before the hex")
+	# 2026-12-04 re-pin: without road speed the walk makes one step, to (2, 4), still short of the fortress.
+	assert_eq(second.hex, Vector2i(2, 4), "it stops before the hex")
 	assert_eq(Battles.engage_check(g, {"army": second.id, "hex": fort, "tag": SAV})["ok"], false)
 
 

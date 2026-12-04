@@ -202,21 +202,21 @@ func test_the_money_goods_and_people_series_of_genoas_first_season() -> void:
 	Season.run(g)
 	var s := g.stats
 	assert_eq(s.goods, 16, "Stats.create takes the goods of the defs")
-	assert_eq(s.value(&"GEN", 1, "treasury"), 658)
+	assert_eq(s.value(&"GEN", 1, "treasury"), 660)
 	assert_eq(s.value(&"GEN", 1, "income_people"), 65)
-	assert_eq(s.value(&"GEN", 1, "income_goods"), 7)
+	assert_eq(s.value(&"GEN", 1, "income_goods"), 5)
 	assert_eq(s.value(&"GEN", 1, "income_dues"), 30)
-	assert_eq(s.value(&"GEN", 1, "upkeep_districts"), 10)
+	assert_eq(s.value(&"GEN", 1, "upkeep_districts"), 6)
 	assert_eq(s.value(&"GEN", 1, "upkeep_walls"), 4)
 	assert_eq(s.value(&"GEN", 1, "spending"), 40, "the work, less refunds, positive")
 	assert_eq(s.value(&"GEN", 1, "people"), 82700)
-	assert_eq(s.value(&"GEN", 1, "food_made"), 3 + 6, "grain 3 and fish 6")
+	assert_eq(s.value(&"GEN", 1, "food_made"), 4 + 6, "grain 4 and fish 6")
 	assert_eq(s.value(&"GEN", 1, "food_eaten"), 4)
 	assert_eq(s.value(&"GEN", 1, "income_trade"), 0)
 	assert_eq(s.value(&"GEN", 1, "upkeep_army"), 0)
 	# The goods ring: made, used, closing stock of grain (0) and fish (1) and wine (3).
 	var base := ((s.index_of(&"GEN") * Stats.RING + 1) * s.goods) * 3
-	assert_eq([s.goods_ring[base], s.goods_ring[base + 1], s.goods_ring[base + 2]], [3, 0, 16], "grain")
+	assert_eq([s.goods_ring[base], s.goods_ring[base + 1], s.goods_ring[base + 2]], [4, 0, 16], "grain")
 	assert_eq([s.goods_ring[base + 3], s.goods_ring[base + 4], s.goods_ring[base + 5]], [6, 4, 0], "fish")
 	assert_eq([s.goods_ring[base + 9], s.goods_ring[base + 10], s.goods_ring[base + 11]], [0, 1, 3], "wine")
 

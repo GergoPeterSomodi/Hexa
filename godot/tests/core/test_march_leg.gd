@@ -8,6 +8,7 @@ const SAV := &"SAV"
 const VERCELLI := Vector2i(6, 9)
 const AOSTA := Vector2i(3, 8)
 const SADDLE := Vector2i(3, 7)
+const SUSA := Vector2i(4, 9)
 const AUTUMN_1480 := 3
 const WINTER_1480 := 4
 
@@ -77,7 +78,8 @@ func test_the_engine_by_hand_equals_the_phase_in_autumn() -> void:
 	_by_hand(gs[1])
 	assert_eq(gs[1].digest(), gs[0].digest(), "the same state after the season")
 	assert_eq(gs[1].events.size(), gs[0].events.size(), "and the same events")
-	assert_eq(gs[1].armies[0].hex, SADDLE, "ten of its twelve points take it to the saddle")
+	# 2026-12-04 re-pin: without road speed the route costs 2 + 2 + 9 + 9 (the saddle is not on it); twelve points reach Susa.
+	assert_eq(gs[1].armies[0].hex, SUSA, "twelve points take it to Susa, two steps")
 
 
 func test_the_engine_by_hand_equals_the_phase_in_winter() -> void:
@@ -106,9 +108,10 @@ func test_fewer_points_walk_less_and_none_walk_nothing() -> void:
 	var a := _march(_g, VERCELLI, AOSTA)
 	var steps := StepCosts.of(_g.map, _g.defs)
 	var full := MarchLeg.leg(_g, steps, a, false)
-	var some := MarchLeg.leg(_g, steps, a, false, 4)
+	# The first step costs 2 (Vercelli to Turin, cost 2): two points walk exactly one step, twelve walk two.
+	var some := MarchLeg.leg(_g, steps, a, false, 2)
 	var none := MarchLeg.leg(_g, steps, a, false, 0)
-	assert_true(some.walked.size() > 0 and some.walked.size() < full.walked.size(), "four points take fewer steps than twelve")
+	assert_true(some.walked.size() > 0 and some.walked.size() < full.walked.size(), "two points take fewer steps than twelve")
 	assert_true(none.walked.is_empty(), "no points, no steps")
 	assert_eq(none.end, none.start)
 	assert_eq(none.rem, a.route, "the route is kept whole")
