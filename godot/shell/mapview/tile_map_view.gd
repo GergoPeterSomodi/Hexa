@@ -386,6 +386,9 @@ func _new_layer(k: int, chunk: Vector2i) -> TileMapLayer:
 	layer.scale = Vector2(2.0, 2.0) if (_half and not uses_marks) else Vector2.ONE
 	layer.z_index = int(spec[0])
 	layer.material = _materials[k]
+	# Map atlases only (map-art-standard section 7): the layers sample mipmaps, so a 50 % view does not skip texels.
+	# The UI kit is drawn elsewhere and keeps the default filter.
+	layer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	layer.y_sort_enabled = str(spec[1]) == "stand"
 	layer.visible = not _hidden.get(layer_name, false)
 	layer.modulate.a = _layer_alpha(k)
