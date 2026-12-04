@@ -61,8 +61,8 @@ func _with_one_decision() -> void:
 func test_no_decision_goes_from_the_replay_to_the_report() -> void:
 	await _in_replay()
 	_flow.replay_done()
-	assert_eq(_flow.state(), SeasonFlow.State.REPORT, "nothing queued: the report at once")
-	assert_eq(_pushed.size(), 1, "the report screen is pushed")
+	assert_eq(_flow.state(), SeasonFlow.State.IDLE, "nothing queued: idle at once")
+	assert_eq(_pushed.size(), 0, "#523: no report screen")
 	assert_true(_states.has(SeasonFlow.State.DECISIONS), "the state passes through DECISIONS")
 
 
@@ -74,8 +74,8 @@ func test_a_pending_decision_holds_the_flow_until_it_is_answered() -> void:
 	assert_eq(_asked, 1)
 	assert_eq(_pushed.size(), 0, "no report while a decision is up")
 	_done.call()
-	assert_eq(_flow.state(), SeasonFlow.State.REPORT, "the queue emptied: the report")
-	assert_eq(_pushed.size(), 1)
+	assert_eq(_flow.state(), SeasonFlow.State.IDLE, "the queue emptied: idle")
+	assert_eq(_pushed.size(), 0, "#523: no report screen")
 
 
 func test_decisions_done_outside_decisions_does_nothing() -> void:
@@ -88,8 +88,8 @@ func test_no_replay_and_no_decision_reports_as_before() -> void:
 	_flow.replay_start = func(_speed: StringName) -> bool: return false
 	_flow.request_end(false)
 	await wait_until(func() -> bool: return _flow.state() != SeasonFlow.State.RUNNING, 3)
-	assert_eq(_pushed.size(), 1, "the season's report (M3) with no replay and no decision")
-	assert_eq(_flow.state(), SeasonFlow.State.REPORT)
+	assert_eq(_pushed.size(), 0, "#523: no report screen")
+	assert_eq(_flow.state(), SeasonFlow.State.IDLE)
 
 
 func test_no_replay_with_a_decision_shows_it_first() -> void:
@@ -100,4 +100,4 @@ func test_no_replay_with_a_decision_shows_it_first() -> void:
 	assert_eq(_flow.state(), SeasonFlow.State.DECISIONS, "the decision comes before the report")
 	assert_eq(_pushed.size(), 0)
 	_done.call()
-	assert_eq(_pushed.size(), 1, "then the report")
+	assert_eq(_pushed.size(), 0, "#523: no report screen")

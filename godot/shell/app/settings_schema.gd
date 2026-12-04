@@ -387,7 +387,7 @@ const SCHEMA: Dictionary = {
 		"type": TYPE_STRING,
 		"default": "full",
 		"choices": ["full", "brief", "off"],
-		"page": "game",
+		"page": "",  # retired (#523): the report no longer opens by itself, so no row; the key stays for old settings files
 		"since": "3",
 		"label": "Season report",
 		"applies": "immediate",
@@ -424,6 +424,15 @@ const SCHEMA: Dictionary = {
 		"page": "game",
 		"since": "6",
 		"label": "Movement replay speed",
+		"applies": "immediate",
+	},
+	"game/walk_pace": {
+		"type": TYPE_INT,
+		"default": 100,
+		"range": [20, 200],
+		"page": "game",
+		"since": "6",
+		"label": "Walking speed (percent)",
 		"applies": "immediate",
 	},
 	"game/confirm_moves": {

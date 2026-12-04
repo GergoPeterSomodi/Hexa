@@ -188,12 +188,14 @@ func _collect_buttons(node: Node, out: Array[Button]) -> void:
 func _build_footer() -> void:
 	var foot := _sheet.footer()
 	var label := PanelKit.label("Show", &"Hint")
+	label.visible = false  # #523: the report is only opened on demand, so its "show" setting is retired
 	foot.add_child(label)
 
 	_seg = Segmented.new()
 	_seg.name = &"ReportSetting"
 	_seg.set_options(SETTING_CHOICES)
 	_seg.changed.connect(_on_setting_changed)
+	_seg.visible = false
 	foot.add_child(_seg)
 
 	_study_btn = KitButton.new()

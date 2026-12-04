@@ -280,8 +280,9 @@ func test_two_battles_one_after_another_and_the_report_afterwards() -> void:
 			var button := (app.stack().top() as Confirm).button_for(&"report")
 			if button != null:
 				button.pressed.emit()
-		return app.stack().top() is SeasonReport, 6000), "End turn works again, to the report")
-	assert_eq(game.turn, turn + 1)
+		return game.turn == turn + 1 and app.stack().count() == 0 and app.requests().flow.state() == SeasonFlow.State.IDLE, 6000), "End turn works again, no report (#523)")
+	_key(vp, KEY_J)
+	assert_true(await _wait_until(func() -> bool: return app.stack().top() is SeasonReport), "J opens the report")
 	var words := " | ".join(AppFlowHelpers.labels_under(app.stack().top()))
 	for name: String in [first.name, second.name]:
 		assert_string_contains(words, name.get_slice(",", 0))

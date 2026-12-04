@@ -143,7 +143,7 @@ func test_the_pill_counts_the_seats_and_the_map_blocks_clicks_while_panning_is_f
 	assert_true(pill_texts.has("Countries are moving 12 / 12") or pill_texts.any(func(t: String) -> bool: return t.begins_with("Countries are moving")), "the pill shows the count")
 	assert_true(AppFlowHelpers.has_toast(app, "Countries are moving"), "a click on the map toasts the block")
 	assert_ne(app.map_scene().camera().position, camera_before, "panning works while the countries move")
-	assert_true(await _wait_until(func() -> bool: return app.stack().top() is SeasonReport, 600), "the report opens")
+	assert_true(await _wait_until(func() -> bool: return flow.state() == SeasonFlow.State.IDLE and app.stack().count() == 0, 600), "the season ends with no report (#523)")
 	assert_eq(ends[0], "The season ends", "the pill says the season ends once the seats are done")
 	assert_false(app.hud().busy_pill().visible, "the pill is hidden once the season is over")
 

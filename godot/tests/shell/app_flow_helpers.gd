@@ -146,3 +146,8 @@ static func undo_key(vp: SubViewport) -> void:
 		var ev := Bindings.events_for(&"game_undo_work")[0].duplicate() as InputEventKey
 		ev.pressed = pressed
 		vp.push_input(ev)
+
+
+## #523: a season has been played and nothing is open: the game turn passed `from_turn`, the flow is idle and no screen is up.
+static func season_settled(app: App, from_turn: int) -> bool:
+	return Session.game.turn > from_turn and app.requests().flow.state() == SeasonFlow.State.IDLE and app.stack().count() == 0

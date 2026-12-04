@@ -659,7 +659,7 @@ func _arms_of(game: Game, tag: StringName) -> CountryArms:
 func _place_link(game: Game, hex: Vector2i) -> KitButton:
 	var btn := KitButton.new()
 	btn.kind = KitButton.Kind.SMALL
-	btn.text = Words.at(game, hex, "at")
+	btn.text = Words.at(game, hex, "at", game.player)
 	btn.tooltip_text = "Show this place on the map"
 	btn.focus_mode = Control.FOCUS_ALL
 	TileFocus.mark(btn, "place")

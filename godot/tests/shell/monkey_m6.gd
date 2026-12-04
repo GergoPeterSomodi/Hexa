@@ -382,6 +382,9 @@ func _m6_panel(rng: Rng, vp: SubViewport, app: App, forced: bool = false) -> voi
 			break
 		action = names[(start + i) % names.size()]
 		btn = app.hud().army_panel().action_button(action)
+	if forced and (btn == null or not btn.is_visible_in_tree()):
+		await _m6_select(rng, vp, app)  # the panel shows no buttons for this army (not one of yours): select one of yours and try again
+		btn = app.hud().army_panel().action_button(action)
 	if btn == null or not btn.is_visible_in_tree() or btn.disabled:
 		return
 	var game := Session.game

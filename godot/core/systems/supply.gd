@@ -355,6 +355,11 @@ static func _cut_mask(game: Game, oid: int) -> PackedByteArray:
 	return out
 
 
+## The land the supply of country `oid` runs over (the preview's own field, ArmyPreviewStep.field): a copy of the cut mask.
+static func cut_mask(game: Game, oid: int) -> PackedByteArray:
+	return _cut_mask(game, oid).duplicate()
+
+
 ## The hex indices where an army of a country at war with oid stands (ascending, one each).
 static func _hostile_hexes(game: Game, oid: int) -> PackedInt32Array:
 	var out := PackedInt32Array()

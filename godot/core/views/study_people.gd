@@ -67,7 +67,7 @@ static func _rows(game: Game, c: Country) -> Array[Dictionary]:
 		var hex := game.map.hex_of(i)
 		var level := int(s.level[i])
 		var outlook := PeopleView.outlook(game, hex)
-		rows.append({"id": i, "hex": hex, "place": Words.settlement(game, hex, level), "what": _what(game, hex, level),
+		rows.append({"id": i, "hex": hex, "place": Words.settlement(game, hex, level, game.player), "what": _what(game, hex, level),
 			"people": int(s.people[i]), "room": game.districts.room_of(game, i),
 			"change": int(s.people_end[i]) - int(s.people_start[i]), "outlook": str(outlook.get("text", "")),
 			"tone": outlook.get("tone", &"plain")})

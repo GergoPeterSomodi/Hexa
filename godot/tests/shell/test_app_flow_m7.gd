@@ -111,8 +111,11 @@ func _guard_over(app: App) -> bool:
 
 func _end_season(vp: SubViewport, app: App) -> void:
 	await _wait_until(func() -> bool: return _guard_over(app), 600)
+	var from_turn := Session.game.turn
 	_key(vp, KEY_SPACE)
-	assert_true(await _wait_until(func() -> bool: return app.stack().top() is SeasonReport), "the report opens")
+	assert_true(await _wait_until(func() -> bool: return AppFlowHelpers.season_settled(app, from_turn)), "the season ends, no report (#523)")
+	_key(vp, KEY_J)
+	assert_true(await _wait_until(func() -> bool: return app.stack().top() is SeasonReport), "J opens the report")
 
 
 func _close_report(vp: SubViewport, app: App) -> void:
@@ -333,7 +336,7 @@ func test_the_war_alert_at_idle_and_in_decisions() -> void:
 
 
 ## Declared while the season runs, the war waits in DECISIONS: the Confirm comes after the movement and before the report, its
-## choice reads "To the report", and the answer lets the report come. Save is refused while it is up.
+## choice reads "To the map", and the answer lets the next season begin (no report, #523). Save is refused while it is up.
 func test_the_war_alert_waits_in_decisions_before_the_report() -> void:
 	var env := await _savoy()
 	var vp := env["vp"] as SubViewport
@@ -349,10 +352,10 @@ func test_the_war_alert_waits_in_decisions_before_the_report() -> void:
 	assert_true(await _wait_until(func() -> bool: return app.stack().top() is Confirm), "the alert comes before the report")
 	assert_eq(flow.state(), SeasonFlow.State.DECISIONS, "the flow is in DECISIONS")
 	var alert := app.stack().top() as Confirm
-	assert_true(_words(alert).contains("To the report"), "its choice reads 'To the report'")
+	assert_true(_words(alert).contains("To the map"), "its choice reads 'To the map'")
 	assert_true(app.requests()._season_busy(), "Save is refused while the decisions are up")
 	alert.button_for(&"report").pressed.emit()
-	assert_true(await _wait_until(func() -> bool: return app.stack().top() is SeasonReport), "the report follows the answer")
+	assert_true(await _wait_until(func() -> bool: return app.stack().count() == 0 and flow.state() == SeasonFlow.State.IDLE), "the next season begins after the answer")
 	assert_eq(app.requests().decisions.count(), 0, "the queue is empty")
 
 

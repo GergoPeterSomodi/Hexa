@@ -192,9 +192,9 @@ static func _place_names(game: Game) -> Dictionary:
 
 
 ## "Savona (6, 13)" for a named settlement; "the village near Turin (6, 11)" for an unnamed one: its level word
-## (FamilyIds.LEVEL_WORDS) and then `place`. A level with no word gives the place alone.
-static func settlement(game: Game, hex: Vector2i, level: int) -> String:
-	var at := place(game, hex)
+## (FamilyIds.LEVEL_WORDS) and then `place` (read for `viewer`). A level with no word gives the place alone.
+static func settlement(game: Game, hex: Vector2i, level: int, viewer: StringName = &"") -> String:
+	var at := place(game, hex, viewer)
 	if not (at.begins_with("near ") or at.begins_with("(")):
 		return at
 	var words: Array = FamilyIds.LEVEL_WORDS["settlements"]

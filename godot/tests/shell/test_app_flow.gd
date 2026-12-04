@@ -396,13 +396,12 @@ func _guard_over(app: App) -> bool:
 	return Time.get_ticks_msec() > app.requests().flow.guard_until
 
 
-## One season by the keys: Space, the report, Space.
+## One season by the key: Space, and the next season begins with nothing open (#523: no report).
 func _play_season(vp: SubViewport, app: App) -> void:
 	await _wait_until(func() -> bool: return _guard_over(app), 600)
+	var from_turn := Session.game.turn
 	_send_key(vp, KEY_SPACE)
-	assert_true(await _wait_until(func() -> bool: return _report_up(app)), "the report opens")
-	_send_key(vp, KEY_SPACE)
-	assert_true(await _wait_until(func() -> bool: return app.stack().count() == 0), "the report closes")
+	assert_true(await _wait_until(func() -> bool: return AppFlowHelpers.season_settled(app, from_turn)), "the season ends, no report")
 
 
 ## New game, pick Genoa, build, Space (the report), Space (closes), a second Space inside the guard is refused, J (the same
@@ -438,22 +437,19 @@ func test_m3_flow_pick_build_space_report_j_quicksave_quickload_continue() -> vo
 	assert_true(bool(Session.act("build", {"hex": found["hex"], "family": found["family"]})["ok"]), "a work begins")
 	assert_eq(Session.game.state.works.size(), 1)
 
-	# Space: the season runs and the report opens.
+	# Space: the season runs and the next one begins at once, no report.
 	_send_key(vp, KEY_SPACE)
-	assert_true(await _wait_until(func() -> bool: return _report_up(app)), "the first Space opens the report")
+	assert_true(await _wait_until(func() -> bool: return AppFlowHelpers.season_settled(app, 1)), "the first Space plays the season, no report")
 	assert_eq(Session.game.turn, 2)
-	assert_eq(app.requests().flow.state(), SeasonFlow.State.REPORT)
 	assert_eq(date_end.season(), 1, "the date follows the calendar: Summer")
 	var report_summary := SeasonSummary.of(Session.game, Session.player_tag(), 1)
 
-	# Space closes it; the map shows the calendar's season; a second Space inside the guard is refused. The flow's clock stands
-	# still while the guard is tested (a slow machine must not let 400 ms go by), then the real clock is back.
+	# The map shows the calendar's season; a Space inside the guard is refused. The flow's clock stands still while the guard
+	# is tested (a slow machine must not let 400 ms go by), then the real clock is back.
+	assert_eq(app.map_scene().season, "summer", "the map changes season with the calendar")
 	var frozen := [Time.get_ticks_msec()]
 	app.requests().flow.clock = func() -> int: return frozen[0]
-	_send_key(vp, KEY_SPACE)
-	assert_true(await _wait_until(func() -> bool: return app.stack().count() == 0), "the second Space closes the report")
-	assert_eq(app.requests().flow.state(), SeasonFlow.State.IDLE)
-	assert_eq(app.map_scene().season, "summer", "the map changes season with the calendar")
+	app.requests().flow.guard_until = frozen[0] + 400
 	_send_key(vp, KEY_SPACE)
 	await _wait_frames(3)
 	assert_eq(Session.game.turn, 2, "a Space inside the 400 ms guard plays nothing")
@@ -723,8 +719,12 @@ func _m4_begin_and_undo(vp: SubViewport, app: App) -> void:
 ## Checklist 7: Space: the report, 610 to 656; Open the study opens the Economy page and the report is gone.
 func _m4_report_and_study(vp: SubViewport, app: App) -> Study:
 	await _wait_until(func() -> bool: return _guard_over(app), 600)
+	var from_turn := Session.game.turn
 	_send_key(vp, KEY_SPACE)
-	assert_true(await _wait_until(func() -> bool: return _report_up(app)), "the report opens")
+	assert_true(await _wait_until(func() -> bool: return AppFlowHelpers.season_settled(app, from_turn)), "the season ends, no report")
+	await _wait_until(func() -> bool: return _guard_over(app), 600)
+	_send_key(vp, KEY_J)
+	assert_true(await _wait_until(func() -> bool: return _report_up(app)), "J opens the report on demand")
 	var report := app.stack().top() as SeasonReport
 	var treasury_total := ""
 	for section: Dictionary in SeasonSummary.of(Session.game, &"GEN", 1)["sections"]:

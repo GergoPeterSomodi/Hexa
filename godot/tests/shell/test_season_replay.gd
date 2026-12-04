@@ -68,10 +68,10 @@ func test_the_order_is_running_replay_decisions_report() -> void:
 	assert_eq(_pushed.size(), 0, "no report while the moves play")
 	assert_eq(_speeds, [&"normal"], "the setting's speed")
 	_flow.replay_done()
-	assert_eq(_flow.state(), SeasonFlow.State.REPORT, "then the report")
-	assert_eq(_pushed.size(), 1)
+	assert_eq(_flow.state(), SeasonFlow.State.IDLE, "then the next season, no report")
+	assert_eq(_pushed.size(), 0, "#523: no report screen")
 	assert_eq(_states, [SeasonFlow.State.RUNNING, SeasonFlow.State.REPLAY, SeasonFlow.State.DECISIONS,
-		SeasonFlow.State.REPORT], "RUNNING, REPLAY, DECISIONS, REPORT")
+		SeasonFlow.State.IDLE], "RUNNING, REPLAY, DECISIONS, IDLE")
 	_flow.report_closed()
 	assert_eq(_flow.state(), SeasonFlow.State.IDLE)
 
@@ -93,8 +93,8 @@ func test_end_season_during_the_replay_skips_it_and_starts_no_season() -> void:
 	assert_eq(_skips, 1, "the press asked for the skip")
 	assert_eq(_speeds.size(), 1, "one replay only")
 	assert_eq(Session.game.turn, turn, "no season was played")
-	assert_eq(_flow.state(), SeasonFlow.State.REPORT, "the skip finished the replay: the report")
-	assert_false(_flow.request_end(), "a press with the report open starts nothing")
+	assert_eq(_flow.state(), SeasonFlow.State.IDLE, "the skip finished the replay: back at idle")
+	assert_false(_flow.request_end(), "a press inside the guard starts nothing")
 	assert_eq(_skips, 1)
 	assert_eq(_speeds.size(), 1)
 
@@ -105,14 +105,14 @@ func test_a_skip_that_does_not_finish_is_ended_by_the_flow() -> void:
 	await _settle()
 	assert_true(_flow.skip_replay())
 	assert_eq(_skips, 1)
-	assert_eq(_flow.state(), SeasonFlow.State.REPORT, "the flow ends a replay that its skip left running")
+	assert_eq(_flow.state(), SeasonFlow.State.IDLE, "the flow ends a replay that its skip left running")
 
 
 func test_a_skip_that_finishes_goes_on_to_the_report() -> void:
 	assert_true(_flow.request_end())
 	await _settle()
 	assert_true(_flow.skip_replay(), "the skip is taken")
-	assert_eq(_flow.state(), SeasonFlow.State.REPORT, "the report opens after the skip")
+	assert_eq(_flow.state(), SeasonFlow.State.IDLE, "idle after the skip")
 	assert_false(_flow.skip_replay(), "no replay to skip now")
 
 
@@ -121,7 +121,7 @@ func test_the_instant_setting_plays_no_replay() -> void:
 	assert_true(_flow.request_end())
 	await _settle()
 	assert_eq(_speeds, [&"instant"], "the flow asks for instant")
-	assert_eq(_flow.state(), SeasonFlow.State.REPORT, "the report at once")
+	assert_eq(_flow.state(), SeasonFlow.State.IDLE, "idle at once")
 	assert_false(_states.has(SeasonFlow.State.REPLAY), "the replay state is never entered")
 
 
@@ -137,7 +137,7 @@ func test_a_replay_that_shows_nothing_goes_straight_to_the_report() -> void:
 	_replay_ok = false
 	assert_true(_flow.request_end())
 	await _settle()
-	assert_eq(_flow.state(), SeasonFlow.State.REPORT)
+	assert_eq(_flow.state(), SeasonFlow.State.IDLE)
 	assert_false(_states.has(SeasonFlow.State.REPLAY))
 
 

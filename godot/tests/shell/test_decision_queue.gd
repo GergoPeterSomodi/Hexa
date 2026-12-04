@@ -94,10 +94,10 @@ func test_at_idle_the_last_choice_reads_to_the_map() -> void:
 	assert_eq(report.text, "To the map", "spec 6.6: at idle the choice reads To the map")
 
 
-func test_during_a_season_the_last_choice_reads_to_the_report() -> void:
+func test_during_a_season_the_last_choice_reads_to_the_map_too() -> void:
 	_queue.push(_war(&"SAV"))
 	_queue.next(_ctx)
-	assert_eq(_top().button_for(DecisionQueue.CHOICE_REPORT).text, "To the report")
+	assert_eq(_top().button_for(DecisionQueue.CHOICE_REPORT).text, "To the map")
 
 
 func test_an_unknown_kind_is_skipped() -> void:

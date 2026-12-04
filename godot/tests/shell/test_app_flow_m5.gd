@@ -92,11 +92,14 @@ func _guard_over(app: App) -> bool:
 	return Time.get_ticks_msec() > app.requests().flow.guard_until
 
 
-## Space, then the report is up.
+## Space, then J: the season plays with no report (#523) and the report is opened on demand.
 func _end_season(vp: SubViewport, app: App) -> void:
 	await _wait_until(func() -> bool: return _guard_over(app), 600)
+	var from_turn := Session.game.turn
 	_key(vp, KEY_SPACE)
-	assert_true(await _wait_until(func() -> bool: return app.stack().top() is SeasonReport), "the report opens")
+	assert_true(await _wait_until(func() -> bool: return AppFlowHelpers.season_settled(app, from_turn)), "the season ends, no report")
+	_key(vp, KEY_J)
+	assert_true(await _wait_until(func() -> bool: return app.stack().top() is SeasonReport), "J opens the report")
 
 
 func _close_report(vp: SubViewport, app: App) -> void:

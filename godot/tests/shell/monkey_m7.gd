@@ -321,6 +321,9 @@ func _m7_prepare(rng: Rng, vp: SubViewport, app: App) -> void:
 	Session.dev_money(SAV, 100000 - Countries.by_tag(game, SAV).treasury)
 	var iron := game.defs.good_id(&"iron")
 	Session.dev_goods(SAV, iron, 20 - Countries.by_tag(game, SAV).stock[iron])
+	# Milan's raise needs the same two loads of iron as Savoy's (the computer's Milan may hold none: the raise was then refused,
+	# no Milanese army stood at Alessandria and Savoy never fought a battle).
+	Session.dev_goods(MLO, iron, 20 - Countries.by_tag(game, MLO).stock[iron])
 	_dev_changed = true
 	app.hud().refresh_economy()
 	var milan_there := false

@@ -236,3 +236,51 @@ func _plan_pose(plan: ReplayPlan, army: int) -> Dictionary:
 		if int(pose["army"]) == army:
 			return pose
 	return {}
+
+
+# --- issue 521: the walking pace --------------------------------------------------------------------------------------
+
+func test_pace_100_is_todays_speed_and_the_slow_end_is_about_one_and_a_half_seconds() -> void:
+	assert_almost_eq(ReplayPlan.step_seconds(&"normal"), 0.32, 0.0001, "the default is unchanged")
+	assert_almost_eq(ReplayPlan.step_seconds(&"slow"), 0.8, 0.0001, "slow is unchanged at pace 100")
+	assert_almost_eq(ReplayPlan.step_seconds(&"normal", 40), 0.8, 0.0001, "pace 40 is the old slow")
+	assert_between(ReplayPlan.step_seconds(&"normal", ReplayPlan.PACE_MIN), 1.4, 1.7, "the slowest end is about 1.5 s a step")
+	assert_almost_eq(ReplayPlan.step_seconds(&"normal", 1), ReplayPlan.step_seconds(&"normal", ReplayPlan.PACE_MIN), 0.0001, "clamped")
+
+
+func test_a_slow_pace_lengthens_the_replay_and_the_cap_grows_with_it() -> void:
+	var plan := ReplayPlan.new()
+	plan.pace = ReplayPlan.PACE_MIN
+	plan.setup(_walk_abc(), &"normal")
+	assert_almost_eq(plan.duration(), 3.2, 0.0001, "two steps at 1.6 s")
+	var long_path: Array[Vector2i] = []
+	for x: int in 41:
+		long_path.append(Vector2i(x, 1))
+	var ticks: Array[int] = []
+	for t: int in 40:
+		ticks.append(t + 1)
+	var seen: Array[int] = []
+	for i: int in 41:
+		seen.append(1)
+	var slow := ReplayPlan.new()
+	slow.pace = ReplayPlan.PACE_MIN
+	slow.setup([_rec(1, long_path, seen, ticks)], &"normal")
+	assert_almost_eq(slow.duration(), 48.0, 0.001, "forty steps: the 9.6 s cap grows fivefold at pace 20, a step is 1.2 s")
+	var normal := _plan([_rec(1, long_path, seen, ticks)])
+	assert_almost_eq(normal.duration(), 9.6, 0.001, "at the default the cap is as before")
+
+
+# --- issue 520: the route ahead of a walker ----------------------------------------------------------------------------
+
+func test_a_pose_carries_the_hexes_still_ahead_and_they_shrink_step_by_step() -> void:
+	var path: Array[Vector2i] = [A, B, C, D]
+	var plan := _plan([_rec(1, path, [1, 1, 1, 1], [1, 2, 3])])
+	assert_eq(plan.poses()[0]["ahead"], [C, D] as Array[Vector2i], "at the start: the hexes after the step's end are ahead")
+	plan.advance(0.16)
+	var mid := plan.poses()[0]
+	assert_eq([mid["from"], mid["to"]], [A, B])
+	assert_eq(mid["ahead"], [C, D] as Array[Vector2i], "half way through step one: the hexes after its end")
+	plan.advance(0.32)
+	assert_eq(plan.poses()[0]["ahead"], [D] as Array[Vector2i], "in step two")
+	plan.advance(0.5)
+	assert_eq(plan.poses().size(), 0, "arrived: no pose, no line")

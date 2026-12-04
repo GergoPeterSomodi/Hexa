@@ -157,12 +157,7 @@ func _space_ends_the_season() -> bool:
 
 
 func _close_report() -> void:
-	for i: int in 900:
-		if _app.stack().top() is SeasonReport:
-			break
-		await get_tree().process_frame
-	await _guard()
-	await _key(KEY_SPACE)
+	# #523: no report opens by itself, so there is nothing to close: wait for the season to settle.
 	for i: int in 900:
 		if _app.stack().count() == 0 and _app.requests().flow.state() == SeasonFlow.State.IDLE:
 			break

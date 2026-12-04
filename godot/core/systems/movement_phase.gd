@@ -32,6 +32,10 @@ const NEXT_LEG_TICK := 1000
 ## The marks of game.leg_marks (see the header).
 const MARK_PHASE := &"phase"
 const MARK_NEXT := &"next"
+## Issue 524 (owner playtest): the End-turn leg is off. The new season opens with every army standing still; a standing march
+## walks in the movement phase of the next End turn only, with the points it has left (one leg a season, once per End turn).
+## Set true to bring back the R22a leg (the tests of the leg switch it on).
+static var end_turn_leg := false
 
 
 ## Walks one season of every marching or storming army (4.4). Called by the movement phase (PHASES) and by the tests. Marks the
@@ -56,6 +60,8 @@ static func next_leg(game: Game) -> bool:
 		return true
 	var done := game.leg_marks
 	game.leg_marks = {}
+	if not end_turn_leg:  # #524: nothing walks into the new season
+		return true if game.battles.is_empty() else Battles.fight_all(game)
 	var pick := func(army: Army) -> bool:
 		return not done.has(army.id) and Allowance.full(game, army) > 0 \
 			and not (army.order == Army.ORDER_STORM and army.hex == army.goal)

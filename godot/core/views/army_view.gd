@@ -256,7 +256,7 @@ static func _own_panel(game: Game, a: Army, viewer: StringName) -> Dictionary:
 		"tag": a.tag,
 		"country": _country_name(game, a.tag),
 		"hex": a.hex,
-		"place": Words.place(game, a.hex),
+		"place": Words.place(game, a.hex, game.player),
 		"men": a.men(),
 		"limit": Military.stack_limit(game, a.tag),
 		"here": Armies.units_at(game, a.tag, a.hex),
@@ -366,7 +366,7 @@ static func _order(game: Game, a: Army) -> Dictionary:
 		text = "Halted, can march on"  # a halted march keeps its goal: continue_march resumes it
 	var waiting_text := ""
 	if a.waiting == &"winter":
-		waiting_text = "Waits for spring %s: the pass is closed." % Words.at(game, a.hex, "at")
+		waiting_text = "Waits for spring %s: the pass is closed." % Words.at(game, a.hex, "at", game.player)
 	return {
 		"kind": a.order,
 		"text": text,
