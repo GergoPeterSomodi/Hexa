@@ -35,9 +35,6 @@ func _set_cover(hex: Vector2i, cover: int, climate: int = 2) -> void:
 func test_committed_numbers_are_the_spec_values() -> void:
 	var defs := EconomyFixture.committed()
 	assert_eq(defs.relief_move_add, PackedInt32Array(RELIEF_ADD))
-	assert_eq(defs.highway_cap, 1)
-	assert_eq(defs.road_cap, 2)
-	assert_eq(defs.track_divisor, 2)
 	assert_eq(defs.winter_snow_percent, 200)
 	assert_eq(defs.pass_closing_climate, 0)
 	assert_eq(defs.stream_cost, 1)
@@ -90,17 +87,35 @@ func test_a_pass_beside_snow_closes_in_winter_only() -> void:
 	assert_eq(_step(Vector2i(4, 3), 3, true), StepCosts.CLOSED, "from the snow side too")
 
 
-func test_a_road_caps_or_divides_the_cost() -> void:
+func test_roads_take_no_part_in_a_step_cost() -> void:
+	# Owner's decision, 2026-12-04: a road of any class costs what the edge costs with no road.
 	_set_cover(Vector2i(4, 3), 2)  # woods, 3
-	PathFixture.set_edge(_map, Vector2i(3, 3), 0, &"road", 1)
-	assert_eq(_step(Vector2i(3, 3), 0, false), 2, "a track: ceil(3 / 2)")
-	PathFixture.set_edge(_map, Vector2i(3, 3), 0, &"road", 2)
-	assert_eq(_step(Vector2i(3, 3), 0, false), 2, "a road caps at 2")
-	PathFixture.set_edge(_map, Vector2i(3, 3), 0, &"road", 3)
-	assert_eq(_step(Vector2i(3, 3), 0, false), 1, "a highway caps at 1")
+	assert_eq(_step(Vector2i(3, 3), 0, false), 3, "no road: woods, 3")
+	for quality: int in [1, 2, 3]:
+		PathFixture.set_edge(_map, Vector2i(3, 3), 0, &"road", quality)
+		assert_eq(_step(Vector2i(3, 3), 0, false), 3, "a road of quality %d: still 3" % quality)
 	_set_cover(Vector2i(4, 3), 0)  # farmland, 2
-	PathFixture.set_edge(_map, Vector2i(3, 3), 0, &"road", 1)
-	assert_eq(_step(Vector2i(3, 3), 0, false), 1, "a track over farmland")
+	PathFixture.set_edge(_map, Vector2i(3, 3), 0, &"road", 3)
+	assert_eq(_step(Vector2i(3, 3), 0, false), 2, "a highway over farmland: still 2")
+
+
+func test_road_data_changes_no_step_cost_on_north_italy() -> void:
+	# The same map with its road array zeroed: every step, both seasons, is the same. The crossings stay (see the note).
+	var with_roads: MapData = ResourceLoader.load(EconomyFixture.MAP_PATH, "", ResourceLoader.CACHE_MODE_IGNORE)
+	var without: MapData = ResourceLoader.load(EconomyFixture.MAP_PATH, "", ResourceLoader.CACHE_MODE_IGNORE)
+	without.road = PackedByteArray()
+	without.road.resize(with_roads.road.size())
+	var defs := EconomyFixture.committed()
+	var roads := 0
+	for e: int in with_roads.road.size():
+		if with_roads.road[e] > 0:
+			roads += 1
+	assert_gt(roads, 100, "the map carries roads")
+	for j: int in with_roads.hex_count():
+		for d: int in 6:
+			for w: bool in [false, true]:
+				assert_eq(StepCosts.compute(without, defs, j, d, w), StepCosts.compute(with_roads, defs, j, d, w),
+					"hex %d dir %d winter %s" % [j, d, str(w)])
 
 
 func test_a_winter_on_snow_climate_doubles_the_cost() -> void:
@@ -148,7 +163,7 @@ func test_the_first_rule_that_applies_ends_it() -> void:
 	_set_cover(Vector2i(4, 3), 5, 0)
 	PathFixture.set_edge(_map, Vector2i(3, 3), 0, &"river", 3)
 	assert_eq(_step(Vector2i(3, 3), 0, true), StepCosts.BLOCKED, "a wall, not 12")
-	# A crest with no pass beats a road.
+	# A crest with no pass beats a road (a highway takes no part in the rule).
 	_set_cover(Vector2i(4, 3), 0)
 	PathFixture.set_edge(_map, Vector2i(3, 3), 0, &"river", 0)
 	PathFixture.set_edge(_map, Vector2i(3, 3), 0, &"crest", 1)
@@ -219,7 +234,7 @@ func test_north_italy_worked_steps_of_4_3() -> void:
 	assert_eq(steps.cost(map.index_of(turin), 3, false), 2, "Turin to Susa")
 	assert_eq(steps.cost(map.index_of(susa), 3, false), 9, "Susa to the Mont Cenis saddle: snow 6 + high peaks 3")
 	assert_eq(steps.cost(map.index_of(susa), 3, true), 18, "the same step in winter")
-	assert_eq(steps.cost(map.index_of(saddle), 2, false), 5, "the saddle to (3, 8) across the pass on a track")
+	assert_eq(steps.cost(map.index_of(saddle), 2, false), 9, "the saddle to (3, 8) across the pass, no road (was 5 on a track, 2026-12-04)")
 	assert_eq(steps.cost(map.index_of(saddle), 2, true), StepCosts.CLOSED, "the pass is shut in winter")
 	assert_eq(steps.cost(map.index_of(turin), 3, true), 2, "Turin to Susa in winter (frost, no doubling)")
 

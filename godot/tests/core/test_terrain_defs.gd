@@ -127,11 +127,8 @@ func test_planted_fault_terrain_count() -> void:
 	assert_true(_has(defs.validate(), "terrains has 7 entries, expected 8"), "seven terrains refused")
 
 
-func test_planted_fault_highway_over_road_cap() -> void:
+func test_planted_fault_terrain_move_over_the_limit() -> void:
 	var defs := _committed_defs()
-	defs.highway_cap = 3
-	assert_true(_has(defs.validate(), "highway_cap 3 should not be over road_cap 2"), "highway over road refused")
-	defs = _committed_defs()
 	var slow: Array[TerrainDef] = []
 	for t: TerrainDef in defs.terrains:
 		var c := t.duplicate() as TerrainDef

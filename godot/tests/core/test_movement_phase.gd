@@ -12,6 +12,8 @@ const SAV := &"SAV"
 const TURIN := Vector2i(5, 9)
 const VERCELLI := Vector2i(6, 9)
 const SADDLE := Vector2i(3, 7)
+const SUSA := Vector2i(4, 9)
+const MONT_CENIS := Vector2i(3, 9)
 const AOSTA := Vector2i(3, 8)
 const SEVEN_NINE := Vector2i(7, 9)
 const AUTUMN_1480 := 3
@@ -74,21 +76,21 @@ func test_an_army_walks_within_its_move_points() -> void:
 	var a := _sav(VERCELLI)
 	assert_true(bool(_march(a, AOSTA).ok))
 	MovementPhase.season(_g)
-	assert_eq(a.hex, SADDLE, "ten of its twelve points take it to the saddle; the 5-point step waits")
+	assert_eq(a.hex, SUSA, "Turin and Susa take four of its twelve points; the 9-point Mont Cenis step waits")
 	assert_eq(a.order, Army.ORDER_MARCH, "the march goes on next season")
-	assert_eq(a.route.size(), 1, "one step is left on the stored route")
+	assert_eq(a.route.size(), 2, "two steps are left on the stored route")
 	# moves in the month (R40): the walk keeps where it set out in season_from; moved_from comes at ready_units.
 	assert_eq(a.season_from, VERCELLI)
-	# moves in the month (R22): the phase spends the points: two of its twelve are left.
-	assert_eq(a.points, 2, "ten of twelve spent")
+	# moves in the month (R22): the phase spends the points: eight of its twelve are left.
+	assert_eq(a.points, 8, "four of twelve spent")
 	assert_eq(a.waiting, &"", "no winter wait in autumn")
 	var moved := _moved_for(a.id)
 	assert_eq(moved.size(), 1)
 	var path: Array = moved[0].path
-	assert_eq(path.size(), 5, "the start and four steps: Turin, the Mont Cenis road, the saddle")
+	assert_eq(path.size(), 3, "the start and two steps: Turin and Susa (no road)")
 	assert_eq(path[0], VERCELLI)
-	assert_eq(path[path.size() - 1], SADDLE)
-	assert_eq(Array(moved[0].ticks), [1, 2, 3, 4], "one tick a step")
+	assert_eq(path[path.size() - 1], SUSA)
+	assert_eq(Array(moved[0].ticks), [1, 2], "one tick a step")
 	assert_false(bool(moved[0].arrived))
 	assert_false(bool(moved[0].now), "moves in the month: a phase walk is not an at-once walk")
 
@@ -166,33 +168,32 @@ func test_a_march_with_no_way_left_halts_and_keeps_its_goal() -> void:
 
 
 func test_a_hostile_army_on_the_road_blocks_the_walk() -> void:
-	var holder := Territory.owner_tag(_g, SEVEN_NINE)
-	assert_ne(holder, SAV, "the road's hex is another country's")
+	var holder := &"MLO"
 	Movement.register_test_hostility(SAV, holder)
 	_g.turn = SUMMER_1480
-	var blocker := ArmyFixture.army(_g, holder, SEVEN_NINE, 0, 1, 0)
 	var a := _sav(VERCELLI)
 	assert_true(bool(_march(a, AOSTA).ok))
+	var blocker := ArmyFixture.army(_g, holder, TURIN, 0, 1, 0)
+	Sight.refresh(_g)
 	MovementPhase.season(_g)
-	assert_eq(a.hex, VERCELLI, "the step into the hostile army is not taken")
+	assert_eq(a.hex, VERCELLI, "the step into the hostile army at Turin is not taken")
 	assert_eq(a.halt_why, Movement.WHY_BLOCKED)
 	assert_eq(str(_halts_for(a.id)[0].why), "blocked")
 	assert_string_contains(a.halt_text, "is at")
-	assert_eq(blocker.hex, SEVEN_NINE)
+	assert_eq(blocker.hex, TURIN)
 
 
-func test_planted_fault_without_hostility_the_road_stays_closed() -> void:
-	var holder := Territory.owner_tag(_g, SEVEN_NINE)
+func test_planted_fault_without_hostility_an_army_on_the_road_does_not_block() -> void:
 	_g.turn = SUMMER_1480
 	var a := _sav(VERCELLI)
 	assert_true(bool(_march(a, AOSTA).ok))
+	ArmyFixture.army(_g, SAV, SUSA, 0, 1, 0)
+	Sight.refresh(_g)
 	MovementPhase.season(_g)
-	assert_ne(holder, SAV)
-	assert_eq(_halts_for(a.id).size(), 0, "no hostility: nothing blocks, and the route avoids the foreign hex")
+	assert_eq(_halts_for(a.id).size(), 0, "no hostility: an own army on the road does not block the walk at Susa")
 	var moved := _moved_for(a.id)
 	assert_eq(moved.size(), 1)
-	for hex: Vector2i in moved[0].path:
-		assert_ne(hex, SEVEN_NINE, "the walk never enters the foreign land")
+	assert_true((moved[0].path as Array).has(SUSA), "the walk goes on through Susa")
 
 
 func test_the_stack_limit_is_kept_at_the_phase_end() -> void:
@@ -201,14 +202,22 @@ func test_the_stack_limit_is_kept_at_the_phase_end() -> void:
 	assert_ne(goal, Movement.NO_HEX)
 	var starts: Array[Vector2i] = []
 	for d: int in 6:
-		if starts.size() < 3:
+		if starts.size() < 2:
 			starts.append(_g.map.neighbour(goal, d))
 	var armies: Array[Army] = []
 	for hex: Vector2i in starts:
 		armies.append(ArmyFixture.army(_g, ArmyFixture.TAG, hex, 0, 6, 0))
 	for a: Army in armies.slice(0, 2):
 		assert_true(bool(_march(a, goal).ok), "two armies of six fit")
-	var third := armies[2]
+	# The third army starts two hexes from the town, so its walk has a leg to step back along.
+	var two_away := Movement.NO_HEX
+	for i: int in _g.map.hex_count():
+		var h := _g.map.hex_of(i)
+		if _g.map.is_land(h) and ImproveRules.hex_distance(h, goal) == 2 and Territory.owner_tag(_g, h) == ArmyFixture.TAG:
+			two_away = h
+			break
+	assert_ne(two_away, Movement.NO_HEX, "a hex of ours two away from the town")
+	var third := ArmyFixture.army(_g, ArmyFixture.TAG, two_away, 0, 6, 0)
 	var route := Movement.plan(_g, third, goal)
 	Armies.set_order(_g, third, Army.ORDER_MARCH, goal, route.hexes)
 	MovementPhase.season(_g)
@@ -325,11 +334,10 @@ func test_wade_is_taken_only_as_the_first_step_of_a_season() -> void:
 
 
 func test_a_zone_of_control_ends_the_leg_but_is_not_a_halt() -> void:
-	var path_set: Array[Vector2i] = [VERCELLI, Vector2i(7, 9), Vector2i(7, 8), Vector2i(6, 7), Vector2i(5, 7),
-		Vector2i(4, 7), SADDLE, AOSTA]
+	var path_set: Array[Vector2i] = [VERCELLI, TURIN, SUSA, MONT_CENIS, AOSTA]
 	var beside := Movement.NO_HEX
 	for d: int in 6:
-		var n := _g.map.neighbour(Vector2i(7, 8), d)
+		var n := _g.map.neighbour(SUSA, d)
 		if _g.map.is_land(n) and not path_set.has(n):
 			beside = n
 			break
@@ -339,7 +347,7 @@ func test_a_zone_of_control_ends_the_leg_but_is_not_a_halt() -> void:
 	var blocker := ArmyFixture.army(_g, MLO, beside, 0, 1, 0)
 	var a := _sav(VERCELLI)
 	assert_true(bool(_march(a, AOSTA).ok))
-	assert_true(a.route.has(_g.map.index_of(Vector2i(7, 9))), "the march runs east, through Milan's land, once it is open")
+	assert_true(a.route.has(_g.map.index_of(MONT_CENIS)), "the march runs on through Susa to the Mont Cenis road")
 	MovementPhase.season(_g)
 	assert_ne(a.hex, VERCELLI, "the walk moved")
 	assert_ne(a.hex, AOSTA, "and stopped short, beside the hostile army")
@@ -393,8 +401,8 @@ func test_a_walk_steps_back_more_than_one_hex_when_the_stack_overflows_twice() -
 func test_a_winter_wait_stepped_back_for_the_stack_limit_resumes_next_season() -> void:
 	_g.turn = WINTER_1480
 	var north := Vector2i(4, 7)
-	_sav(SADDLE, 6)
-	_sav(SADDLE, 6)
+	var crowd_a := _sav(SADDLE, 6)
+	var crowd_b := _sav(SADDLE, 6)
 	var a := _sav(north, 6)
 	var route := PackedInt32Array([_g.map.index_of(SADDLE), _g.map.index_of(AOSTA)])
 	Armies.set_order(_g, a, Army.ORDER_MARCH, AOSTA, route)
@@ -405,7 +413,14 @@ func test_a_winter_wait_stepped_back_for_the_stack_limit_resumes_next_season() -
 	assert_eq(_halts_for(a.id).size(), 0, "a stepped-back walk gets no halt event")
 	assert_eq(a.route.size(), 2, "its route keeps the saddle and the goal")
 	_g.turn = SPRING_1481
+	Armies.remove(_g, crowd_a)  # the crowd has marched off by spring
+	Armies.remove(_g, crowd_b)
 	MovementPhase.season(_g)
-	assert_eq(a.hex, AOSTA, "next season it resumes and arrives")
+	assert_eq(a.hex, SADDLE, "spring: the walk resumes and reaches the saddle with its points")
+	assert_eq(a.order, Army.ORDER_MARCH, "the last step waits for the next season's points")
+	_g.turn = 6  # summer 1481
+	Allowance.refill(_g)
+	MovementPhase.season(_g)
+	assert_eq(a.hex, AOSTA, "the season after, it arrives")
 	assert_eq(a.order, Army.ORDER_HOLD)
 

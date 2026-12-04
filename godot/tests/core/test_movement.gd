@@ -240,10 +240,10 @@ func test_plan_in_winter_waits_at_a_closed_pass() -> void:
 	var a := _sav(VERCELLI)
 	var res := Movement.plan(_g, a, AOSTA)
 	assert_true(bool(res.ok))
-	assert_ne(str(res.waits), "", "the summer route crosses the closed Little St Bernard edge: the army waits for spring")
+	assert_ne(str(res.waits), "", "the summer route crosses the closed Mont Cenis edge: the army waits for spring")
 	var steps: PackedInt32Array = res.hexes
 	assert_eq(_g.map.hex_of(steps[steps.size() - 1]), AOSTA, "the goal is the last hex")
-	assert_eq(res.cost, 15, "the summer route costs 15: Turin (2), then over the saddle; Milan holds the east road")
+	assert_eq(res.cost, 22, "the summer route costs 22 (no road): Turin, Susa, then the Mont Cenis road")
 
 
 func test_plan_takes_a_winter_detour_when_it_is_cheap_enough() -> void:
@@ -257,7 +257,7 @@ func test_plan_takes_a_winter_detour_when_it_is_cheap_enough() -> void:
 	var detour := Movement.plan(_g, a, AOSTA)
 	assert_true(bool(detour.ok))
 	assert_eq(str(detour.waits), "", "a detour within the rule is taken")
-	assert_eq(detour.cost, 53, "the winter route round by the Mont Cenis costs 53")
+	assert_eq(detour.cost, 58, "the winter detour costs 58 (no road)")
 
 
 func test_plan_of_the_same_order_is_kept_per_version() -> void:
@@ -275,9 +275,9 @@ func test_walk_plan_stops_on_the_worked_pass_route() -> void:
 	var walk := Movement.walk_plan(_g, a, res.hexes, AUTUMN_1480)
 	var stops: Array = walk.stops
 	assert_eq(stops.size(), 3, "Autumn, Winter, Spring")
-	assert_eq(int(stops[0].index), 4, "Autumn: four steps to the saddle (10 points), the 5-point step waits")
-	assert_eq(int(stops[1].index), 4, "Winter: the closed pass holds it")
-	assert_eq(int(stops[2].index), 5, "Spring: the last step is taken")
+	assert_eq(int(stops[0].index), 2, "Autumn: Turin and Susa on the 12 points (no road); the Mont Cenis step waits")
+	assert_eq(int(stops[1].index), 3, "Winter: the closed pass holds it at Mont Cenis")
+	assert_eq(int(stops[2].index), 4, "Spring: the last step is taken")
 	assert_eq(int(walk.arrives_turn), SPRING_1481)
 	assert_eq(int(walk.seasons), 3)
 
@@ -302,7 +302,7 @@ func test_zone_of_control_needs_a_registered_hostility() -> void:
 func test_cost_field_reaches_the_goal_at_zero() -> void:
 	var field := Movement.cost_field(_g, SAV, AOSTA)
 	assert_eq(field[_g.map.index_of(AOSTA)], 0)
-	assert_eq(field[_g.map.index_of(VERCELLI)], 15)
+	assert_eq(field[_g.map.index_of(VERCELLI)], 22)
 
 
 func test_a_goal_walled_off_by_land_is_no_way() -> void:

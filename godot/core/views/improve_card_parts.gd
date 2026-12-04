@@ -144,18 +144,16 @@ static func requirements(game: Game, tag: StringName, hex: Vector2i, action: Str
 	return out
 
 
-## Stage 2 and 3 reach lines for a goods family: "a place within two hexes or a road", "a town within two hexes".
+## Stage 2 and 3 reach lines for a goods family: "a place within two hexes", "a town within two hexes".
 static func _reach_lines(game: Game, hex: Vector2i, family: int, level: int, facts: Dictionary) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if family == ImproveRules.SETTLEMENT or family == ImproveRules.CASTLE or level < 2 or facts.is_empty():
 		return out
-	out.append({"text": "a place within two hexes or a road", "ok": int(facts.get("place_distance", 99)) <= 2 or bool(facts.get("road", false))})
+	out.append({"text": "a place within two hexes", "ok": int(facts.get("place_distance", 99)) <= 2})
 	if level == 3:
 		out.append({"text": "a town within two hexes", "ok": int(facts.get("town_distance", 99)) <= 2})
 		var mining := family == ImproveRules.MINES or family == ImproveRules.QUARRY
-		if mining:
-			out.append({"text": "a road", "ok": bool(facts.get("road", false))})
-		elif not bool(facts.get("coast", false)):
+		if not mining and not bool(facts.get("coast", false)):
 			out.append({"text": "under 1,200 m", "ok": float(facts.get("height_m", 0.0)) <= ImproveRules.HIGH_M - 200.0})
 	return out
 
@@ -259,10 +257,10 @@ static func _reach_words(game: Game, hex: Vector2i, family: int, level: int, fac
 		var near := _nearest_place(game, hex)
 		if near != "":
 			return near
-		return "a road" if bool(facts.get("road", false)) else "a place within two hexes"
+		return "a place within two hexes"
 	var mining := family == ImproveRules.MINES or family == ImproveRules.QUARRY
 	if mining:
-		return "a town within two hexes, on a road"
+		return "a town within two hexes"
 	if bool(facts.get("coast", false)):
 		return "a town within two hexes"
 	return "a town within two hexes, under 1,200 m"

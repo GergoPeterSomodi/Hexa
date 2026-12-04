@@ -62,9 +62,8 @@ static func terrain_rows(defs: GameDefs) -> Array[String]:
 ## The step cost, supply, forage and sight numbers of GameDefs, one line each.
 static func number_rows(defs: GameDefs) -> Array[String]:
 	return [
-		"step relief_add %s highway %d road %d track_div %d winter_snow %d pass_closing %d" % [
-			str(Array(defs.relief_move_add)), defs.highway_cap, defs.road_cap, defs.track_divisor,
-			defs.winter_snow_percent, defs.pass_closing_climate],
+		"step relief_add %s winter_snow %d pass_closing %d" % [
+			str(Array(defs.relief_move_add)), defs.winter_snow_percent, defs.pass_closing_climate],
 		"rivers stream %d river %d ford %d ferry %d wade_class %d wall_class %d wade_plan %d" % [
 			defs.stream_cost, defs.river_cost, defs.ford_cost, defs.ferry_cost, defs.river_wade_class,
 			defs.river_wall_class, defs.wade_plan_cost],

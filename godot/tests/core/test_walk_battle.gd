@@ -38,6 +38,7 @@ func _free_beside(hex: Vector2i) -> Vector2i:
 
 
 ## A free land hex beside `hex` from which the step onto `hex` is a plain one (no ridge, wade or closed pass), or NO_HEX.
+## Without roads a step can cost more than six points, so any step under the closed-pass cost counts as plain.
 func _plain_step_to(hex: Vector2i) -> Vector2i:
 	var steps := StepCosts.of(_g.map, _g.defs)
 	var m := _g.map
@@ -46,7 +47,7 @@ func _plain_step_to(hex: Vector2i) -> Vector2i:
 		if m.index_of(n) < 0 or not m.is_land(n) or not Armies.at(_g, n).is_empty():
 			continue
 		var c := steps.cost(m.index_of(n), Movement.direction(m, m.index_of(n), m.index_of(hex)), false)
-		if c >= 1 and c <= 6:
+		if c >= 1 and c < StepCosts.CLOSED:
 			return n
 	return Army.NO_HEX
 

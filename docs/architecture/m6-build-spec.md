@@ -1,3 +1,5 @@
+> **Road rules removed (2026-12-04).** By the owner's decision the road rules no longer apply: a road does not cap or divide a step's cost (the road caps and the track divisor are gone), the road terms of the improvement reach, weights and castle shares are gone, and the road facts are gone. The road data (the map's road arrays), its drawing, and the crossings are unchanged. The rules below that mention roads are history; see `docs/notes/roads-rules-out-2026-12-04.md`.
+
 # M6 build spec: Armies
 
 Game and systems designer (Opus), 2026-11-17. **Status: a proposal, design only; it waits for the owner's go.** Builds

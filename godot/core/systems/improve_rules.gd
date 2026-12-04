@@ -81,15 +81,14 @@ const PAIR_NEEDS: Array[String] = [
 const RETRIES := 8
 const BACKTRACK_LIMIT := 20000
 ## The share of a hex's weight that goes to "no piece" before the neighbours speak: far from everything, and the
-## lower shares near places and roads (the nearest applies). The owner disliked crowded maps: keep these high.
+## lower shares near places (the nearest applies). The owner disliked crowded maps: keep these high.
 const WILD_SHARE := 0.80
-const WILD_BY_ROAD := 0.70
+const WILD_NEXT_TO_PLACE := 0.70
 const WILD_NEAR_TOWN := 0.62  # two hexes from a town
 const WILD_AT_TOWN := 0.45  # next to a town
 const WILD_AT_CITY := 0.28  # next to a walled town or city: its farmland shows in the six hexes round it
-## The share of "no castle" on a pass: a pass with a road is the one worth holding.
+## The share of "no castle" on a pass.
 const PASS_OPEN := 0.6
-const PASS_OPEN_BY_ROAD := 0.3
 ## Height in metres above which a hex is "in the hills" (levels fall, the wild share grows) and "high" (more again).
 ## (The heights of the hex table are the highest ground of the hex, so a plain hex beside a hill reads some hundred
 ## metres and an Alpine valley over 2000.)
@@ -149,7 +148,6 @@ static func cell_allowed(family_id: int, level_value: int, facts: Dictionary) ->
 	var climate := str(facts.get("climate", "frost"))
 	var town := int(facts.get("town_distance", 99))  # hexes to the nearest settlement of level 3 or more
 	var place := int(facts.get("place_distance", 99))  # hexes to the nearest settlement of any level
-	var road := bool(facts.get("road", false))
 	if metres > TOP_M:
 		return false
 	if cover_id == WorldCover.SNOW or cover_id == WorldCover.TUNDRA:
@@ -158,14 +156,12 @@ static func cell_allowed(family_id: int, level_value: int, facts: Dictionary) ->
 		return false
 	var mining := family_id == MINES or family_id == QUARRY
 	var upland_cover := cover_id == WorldCover.WOODS or cover_id == WorldCover.GRASSLAND
-	# The level's reach: level 2 near a place or on a road; level 3 within two hexes of a town and not in the hills
-	# (a mine or a quarry is in the hills by its nature: it needs the town and a road instead).
-	if level_value >= 2 and not (place <= 2 or road):
+	# The level's reach: level 2 within two hexes of a place; level 3 within two hexes of a town and not in the hills
+	# (a mine or a quarry is in the hills by its nature: it needs the town instead).
+	if level_value >= 2 and place > 2:
 		return false
 	if level_value == 3:
 		if town > 2:
-			return false
-		if mining and not road:
 			return false
 		if not mining and not coast and metres > HIGH_M - 200.0:
 			return false
@@ -282,13 +278,11 @@ static func cell_reason(family_id: int, level_value: int, facts: Dictionary) -> 
 	if cover_id == WorldCover.MARSH and family_id != SALT:
 		return "marsh stays wild"
 	var mining := family_id == MINES or family_id == QUARRY
-	if level_value >= 2 and not (int(facts.get("place_distance", 99)) <= 2 or bool(facts.get("road", false))):
-		return "level %d needs a place within two hexes or a road" % level_value
+	if level_value >= 2 and int(facts.get("place_distance", 99)) > 2:
+		return "level %d needs a place within two hexes" % level_value
 	if level_value == 3:
 		if int(facts.get("town_distance", 99)) > 2:
 			return "level 3 needs a town within two hexes"
-		if mining and not bool(facts.get("road", false)):
-			return "level 3 needs a road"
 		if not mining and not bool(facts.get("coast", false)) and metres > HIGH_M - 200.0:
 			return "too high for the third stage"
 	return GROUND_NEEDS[family_id] if GROUND_NEEDS[family_id] != "" else "the ground does not fit"
@@ -411,8 +405,7 @@ static func fit(family_id: int, facts: Dictionary) -> float:
 	return 0.0
 
 
-## The weight of a level on a hex: level 1 is the common one; the higher ones grow near towns and roads and fall in
-## the hills.
+## The weight of a level on a hex: level 1 is the common one; the higher ones grow near towns and fall in the hills.
 static func level_weight(level_value: int, facts: Dictionary) -> float:
 	if level_value <= 1:
 		return 1.0
@@ -426,8 +419,6 @@ static func level_weight(level_value: int, facts: Dictionary) -> float:
 		reach = 1.1
 	elif town <= 2:
 		reach = 0.8
-	if bool(facts["road"]):
-		reach *= 1.3
 	if metres > HIGH_M:
 		reach *= 0.4
 	elif metres > HILLS_M:
@@ -445,8 +436,8 @@ static func wild_share(facts: Dictionary) -> float:
 		share = WILD_AT_TOWN
 	elif town <= 2:
 		share = WILD_NEAR_TOWN
-	elif bool(facts["road"]) or int(facts["place_distance"]) <= 1:
-		share = WILD_BY_ROAD
+	elif int(facts["place_distance"]) <= 1:
+		share = WILD_NEXT_TO_PLACE
 	var metres := float(facts["height_m"])
 	if metres > HIGH_M:
 		share = 1.0 - (1.0 - share) * 0.45

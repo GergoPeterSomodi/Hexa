@@ -21,11 +21,11 @@ static func genoa_spring() -> Dictionary:
 		"seal_letter": "G",
 		"quiet": false,
 		"serious": false,
-		"swing_permille": 78,
-		"toast": "Spring 1480 ended: ▲ +48 ducats. J: the report",
+		"swing_permille": 81,
+		"toast": "Spring 1480 ended: ▲ +50 ducats. J: the report",
 		"sections": [
 			_section(&"glance", "At a glance", [
-				_line("Treasury", "good", {"detail": "658", "amount": 48, "value": 658}),
+				_line("Treasury", "good", {"detail": "660", "amount": 50, "value": 660}),
 				_line("People", "good", {"detail": "83,205", "amount": 505, "value": 83205}),
 				_line("Works", "plain", {"detail": "1 under way"}),
 				_line("Wine", "bad", {"detail": "3", "amount": -1, "value": 3}),
@@ -36,27 +36,29 @@ static func genoa_spring() -> Dictionary:
 					"hex": Vector2i(7, 12), "action": [&"look_at", Vector2i(7, 12)], "action_label": "Go to (7, 12)"}),
 				_line("Salt runs out in 4 seasons; none of your land makes it.", "warn", {
 					"hex": Vector2i(8, 13), "action": [&"look_at", Vector2i(8, 13)], "action_label": "Show Genoa"}),
+				_line("Olive oil runs out in 4 seasons; none of your land makes it.", "warn", {
+					"hex": Vector2i(8, 13), "action": [&"look_at", Vector2i(8, 13)], "action_label": "Show Genoa"}),
 				_line("A work slot is free: 1 of 2 in use.", "warn", {
 					"hex": Vector2i(8, 13), "action": [&"look_at", Vector2i(8, 13)], "action_label": "Show Genoa"}),
-			], 3),
+			], 4),
 			_section(&"treasury", "Treasury", [
 				_line("Taxes on people", "good", {"amount": 65, "rank": 65, "top": true}),
-				_line("Taxes on goods", "good", {"amount": 7, "rank": 7}),
+				_line("Taxes on goods", "good", {"amount": 5, "rank": 5}),
 				_line("Port dues, Genoa", "good", {"amount": 30, "rank": 30}),
-				_line("District upkeep, 4 districts", "bad", {"amount": -10, "rank": 10}),
+				_line("District upkeep, 3 districts", "bad", {"amount": -6, "rank": 6}),
 				_line("Walls of Genoa", "bad", {"amount": -4, "rank": 4}),
 				_line("Work begun: vineyard, first stage, near Savona (7, 12)", "bad", {
 					"amount": -40, "rank": 40, "top": true, "hex": Vector2i(7, 12)}),
-				_line("Left over each season", "good", {"amount": 88, "sub": true}),
-				_line("With your spending", "good", {"amount": 48, "sub": true}),
-			], 6, "", _line("610 → 658", "good", {"from": 610, "to": 658, "amount": 48})),
+				_line("Left over each season", "good", {"amount": 90, "sub": true}),
+				_line("With your spending", "good", {"amount": 50, "sub": true}),
+			], 6, "", _line("610 → 660", "good", {"from": 610, "to": 660, "amount": 50})),
 			_section(&"goods", "Goods", [
 				_line("Wine 3", "bad", {"detail": "(drunk 1)", "amount": -1, "value": 3, "rank": 3}),
 				_line("Olive oil 3", "bad", {"detail": "(used 1)", "amount": -1, "value": 3, "rank": 3}),
 				_line("Salt 3", "bad", {"detail": "(used 1)", "amount": -1, "value": 3, "rank": 2}),
-				_line("Timber 40", "plain", {"detail": "(made 6, sold 6)", "value": 40}),
+				_line("Copper 5", "plain", {"detail": "(made 1, sold 1)", "value": 5}),
 				_line("Fish 0", "plain", {"detail": "(caught 6, eaten 4, sold 2)"}),
-				_line("Grain 16", "plain", {"detail": "(made 3, sold 3)", "value": 16}),
+				_line("Grain 16", "plain", {"detail": "(made 4, sold 4)", "value": 16}),
 			], 6, "Unchanged: stone, iron"),
 			_section(&"works", "Works", [
 				_line("Begun: vineyard, first stage, near Savona (7, 12). Ready Spring 1481. (−40 ducats)",

@@ -48,7 +48,7 @@ func test_the_options_are_none_the_settlements_the_castles_and_twelve_goods() ->
 
 func test_the_cell_rules_put_each_family_on_its_ground() -> void:
 	var plain := {"cover": WorldCover.FARMLAND, "height_m": 90.0, "climate": "frost", "place_distance": 2,
-		"town_distance": 2, "road": true, "river": false, "coast": false}
+		"town_distance": 2, "river": false, "coast": false}
 	assert_true(ImproveRules.cell_allowed(ImproveRules.WHEAT, 3, plain), "wheat on the plain near a town")
 	assert_false(ImproveRules.cell_allowed(ImproveRules.HEMP, 1, plain), "hemp needs a river edge")
 	var wet := plain.duplicate()
@@ -64,26 +64,26 @@ func test_the_cell_rules_put_each_family_on_its_ground() -> void:
 	var far := plain.duplicate()
 	far["town_distance"] = 5
 	far["place_distance"] = 5
-	far["road"] = false
 	assert_true(ImproveRules.cell_allowed(ImproveRules.WHEAT, 1, far), "level 1 anywhere on its ground")
-	assert_false(ImproveRules.cell_allowed(ImproveRules.WHEAT, 2, far), "level 2 needs a place or a road")
+	assert_false(ImproveRules.cell_allowed(ImproveRules.WHEAT, 2, far), "level 2 needs a place within two hexes")
 	assert_false(ImproveRules.cell_allowed(ImproveRules.WHEAT, 3, far), "level 3 needs a town")
 	assert_false(ImproveRules.cell_allowed(ImproveRules.SILK, 1, far), "no silk far from a town")
 	var coast_hill := {"cover": WorldCover.GRASSLAND, "height_m": 300.0, "climate": "mild", "place_distance": 1,
-		"town_distance": 1, "road": false, "river": false, "coast": true, "port_near": false}
+		"town_distance": 1, "river": false, "coast": true, "port_near": false}
 	assert_true(ImproveRules.cell_allowed(ImproveRules.OLIVES, 2, coast_hill), "olives on a warm coast hill")
 	assert_true(ImproveRules.cell_allowed(ImproveRules.VINEYARD, 2, coast_hill), "vines on a hill")
 	assert_true(ImproveRules.cell_allowed(ImproveRules.HARBOUR, 1, coast_hill), "a fishing harbour on the coast")
 	coast_hill["port_near"] = true
 	assert_false(ImproveRules.cell_allowed(ImproveRules.HARBOUR, 1, coast_hill), "no fishing harbour beside a port")
-	var rock := {"cover": WorldCover.ROCK, "height_m": 1500.0, "climate": "snow", "place_distance": 2,
-		"town_distance": 2, "road": false, "river": false, "coast": false}
+	var rock := {"cover": WorldCover.ROCK, "height_m": 1500.0, "climate": "snow", "place_distance": 2, "town_distance": 2, "river": false, "coast": false}
 	assert_true(ImproveRules.cell_allowed(ImproveRules.MINES, 2, rock), "a mine on rock")
-	assert_false(ImproveRules.cell_allowed(ImproveRules.MINES, 3, rock), "the smelter needs a road")
+	assert_true(ImproveRules.cell_allowed(ImproveRules.MINES, 3, rock), "the smelter needs only a town within two hexes (no road)")
+	var lone_rock := rock.merged({"town_distance": 3})
+	assert_false(ImproveRules.cell_allowed(ImproveRules.MINES, 3, lone_rock), "the smelter needs a town within two hexes")
 	assert_false(ImproveRules.cell_allowed(ImproveRules.VINEYARD, 1, rock), "no vines on rock")
 	for f: int in range(1, ImproveRules.FAMILIES):
 		var snow := {"cover": WorldCover.SNOW, "height_m": 2000.0, "climate": "snow", "place_distance": 1,
-			"town_distance": 1, "road": true, "river": true, "coast": true}
+			"town_distance": 1, "river": true, "coast": true}
 		assert_false(ImproveRules.cell_allowed(f, 1, snow), "%s never on snow and ice" % ImproveRules.NAMES[f])
 
 
@@ -305,7 +305,9 @@ func test_most_of_the_map_stays_wild_and_the_counts_are_sensible() -> void:
 			top += imp.count_at(f, 3)
 		var share := float(goods) / float(free)
 		assert_between(share, 0.12, 0.38, "goods on 12 to 38 percent of the free hexes (%d of %d)" % [goods, free])
-		assert_lte(top * 5, goods + 4, "the top stage is rare: at most a fifth of the goods (%d of %d)" % [top, goods])
+		# Re-pinned 2026-12-04 (roads take no part): a mine or quarry at level 3 needs only the town, so the top stage is
+		# 14 of 62 goods on this run (23 %%), was at most a fifth; the bound is now a quarter. Owner to confirm.
+		assert_lte(top * 4, goods + 4, "the top stage is rare: at most a quarter of the goods (%d of %d)" % [top, goods])
 		assert_gt(imp.count_of(ImproveRules.WHEAT), 1, "wheat on the plain")
 		assert_gt(imp.count_of(ImproveRules.TIMBER), 3, "timber in the woods")
 		assert_lte(imp.count_of(ImproveRules.DYES), 8, "dye works are rare")
@@ -354,7 +356,7 @@ func test_a_port_gets_the_harbour_add_on_by_its_level_and_mode() -> void:
 
 func test_two_passes_side_by_side_never_both_take_a_castle() -> void:
 	var castles := 0
-	var pass_hex := {"cover": WorldCover.ROCK, "pass": true, "road": true, "height": 1900}
+	var pass_hex := {"cover": WorldCover.ROCK, "pass": true, "height": 1900}
 	for s: int in range(1, 40):
 		var m := ImproveFixture.block(3, 1, pass_hex)
 		var imp := WorldImprove.build(m, s)
@@ -382,7 +384,7 @@ func test_a_plain_round_a_city_is_worked_and_the_far_plain_mostly_wild() -> void
 func test_the_facts_come_from_the_map_arrays() -> void:
 	var m := ImproveFixture.map_of(6, 3, {
 		Vector2i(0, 1): {"cover": WorldCover.WOODS, "height": 300, "climate": 2, "river": true},
-		Vector2i(2, 1): {"cover": WorldCover.SNOW, "height": 3000, "climate": 0, "pass": true, "road": true},
+		Vector2i(2, 1): {"cover": WorldCover.SNOW, "height": 3000, "climate": 0, "pass": true},
 		Vector2i(4, 1): {"track": true, "place": _place(3, true)},
 		Vector2i(2, 2): {},
 	})
@@ -391,15 +393,13 @@ func test_the_facts_come_from_the_map_arrays() -> void:
 	assert_eq(float(woods["height_m"]), 300.0)
 	assert_eq(str(woods["climate"]), "mild")
 	assert_true(bool(woods["river"]), "a river edge")
-	assert_false(bool(woods["road"]))
+	assert_false(woods.has("road"), "no road fact: roads take no part in the rules (2026-12-04)")
 	assert_true(bool(woods["coast"]), "sea beside it (no spec is sea)")
 	var top := Improve.facts_of(m, Vector2i(2, 1))
 	assert_eq(str(top["climate"]), "snow")
 	assert_true(bool(top["pass"]), "a pass id is a pass")
-	assert_true(bool(top["road"]), "a road of quality 2 leaves the hex")
 	assert_false(bool(top["river"]))
 	var town := Improve.facts_of(m, Vector2i(4, 1))
-	assert_false(bool(town["road"]), "a track (quality 1) is not a road")
 	assert_eq(int(town["place_level"]), 3)
 	assert_true(bool(town["port"]))
 	assert_eq(str(town["port_mode"]), "seaside", "a port mode defaults to the seaside")

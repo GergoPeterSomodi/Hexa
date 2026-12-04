@@ -17,6 +17,7 @@ const AOSTA := Vector2i(3, 8)
 const SUMMER_1480 := 2
 const AUTUMN_1480 := 3
 const WINTER_1480 := 4
+const SPRING_1481 := 5
 const BOMBARDS := 3
 
 var _g: Game
@@ -126,18 +127,22 @@ func test_a_route_past_the_seasons_points_walks_one_leg_now_and_stands() -> void
 	var a := _sav(VERCELLI)
 	var res := _march(a, AOSTA)
 	assert_true(bool(res.ok), str(res.reason))
-	assert_eq(a.hex, SADDLE, "ten of its twelve points take it to the saddle now")
+	assert_eq(a.hex, SUSA, "Turin and Susa take four of its twelve points now (no road)")
 	assert_eq(StringName(res.walk.stopped), WalkNow.POINTS)
 	assert_true(bool(res.walk.standing))
 	assert_eq(a.order, Army.ORDER_MARCH)
-	assert_eq(a.route.size(), 1, "the rest of the route is stored")
-	assert_eq(a.points, 2)
+	assert_eq(a.route.size(), 2, "the rest of the route is stored")
+	assert_eq(a.points, 8)
 	MovementPhase.season(_g)
-	assert_eq(a.hex, SADDLE, "P: an army that walks two legs in one season (R5, R21)")
+	assert_eq(a.hex, SUSA, "P: an army that walks two legs in one season (R5, R21)")
 	_g.turn = AUTUMN_1480
 	Allowance.refill(_g)
 	MovementPhase.season(_g)
-	assert_eq(a.hex, AOSTA, "the next season's phase walks the rest")
+	assert_eq(a.hex, MONT_CENIS, "the next season's phase walks to Mont Cenis; the 9-point step to Aosta waits")
+	_g.turn = SPRING_1481
+	Allowance.refill(_g)
+	MovementPhase.season(_g)
+	assert_eq(a.hex, AOSTA, "spring walks the rest")
 	assert_eq(a.order, Army.ORDER_HOLD)
 
 
@@ -312,11 +317,10 @@ func test_the_blocked_words_name_no_country_out_of_sight() -> void:
 
 
 func test_a_zone_of_control_ends_the_walk_and_the_season() -> void:
-	var path_set: Array[Vector2i] = [VERCELLI, Vector2i(7, 9), Vector2i(7, 8), Vector2i(6, 7), Vector2i(5, 7),
-		Vector2i(4, 7), SADDLE, AOSTA]
+	var path_set: Array[Vector2i] = [VERCELLI, TURIN, SUSA, MONT_CENIS, AOSTA]
 	var beside := Army.NO_HEX
 	for d: int in 6:
-		var n := _g.map.neighbour(Vector2i(7, 8), d)
+		var n := _g.map.neighbour(SUSA, d)
 		if _g.map.is_land(n) and not path_set.has(n):
 			beside = n
 			break

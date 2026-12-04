@@ -274,9 +274,6 @@ func test_committed_m6_numbers_equal_spec() -> void:
 	var defs := _committed_defs()
 	assert_eq(defs.validate(), [] as Array[String], "committed defs validate")
 	assert_eq(Array(defs.relief_move_add), [0, 0, 0, 0, 1, 2, 3])
-	assert_eq(defs.highway_cap, 1)
-	assert_eq(defs.road_cap, 2)
-	assert_eq(defs.track_divisor, 2)
 	assert_eq(defs.winter_snow_percent, 200)
 	assert_eq(defs.pass_closing_climate, 0)
 	assert_eq(defs.stream_cost, 1)
@@ -352,9 +349,6 @@ func test_planted_fault_m6_river_classes_and_limits() -> void:
 	defs = _committed_defs()
 	defs.land_sight = 4
 	assert_true(_has(defs.validate(), "land_sight is 4, expected 1 to 3"), "land sight 4 refused")
-	defs = _committed_defs()
-	defs.road_cap = 21
-	assert_true(_has(defs.validate(), "road_cap is 21, expected 1 to 20"), "a cap of 21 refused")
 	defs = _committed_defs()
 	defs.wait_ratio_percent = 99
 	assert_true(_has(defs.validate(), "wait_ratio_percent is 99, expected 100 to 1000"), "wait ratio 99 refused")

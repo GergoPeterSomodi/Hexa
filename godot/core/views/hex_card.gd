@@ -11,10 +11,9 @@ const RELIEF_WORDS: Array[String] = ["sea", "lowland", "plain", "hills", "highla
 const CLIMATE_WORDS: Array[String] = ["snow", "frost", "mild"]
 const DEPTH_WORDS: Array[String] = ["shelf", "open sea", "deep sea"]
 const RIVER_WORDS: Array[String] = ["none", "river", "river", "river", "stream"]
-const ROAD_WORDS: Array[String] = ["none", "track", "road", "highway"]
 const CROSSING_WORDS: Array[String] = ["none", "ford", "wood bridge", "stone bridge", "ferry", "pass"]
 const DIRECTIONS: Array[String] = ["E", "NE", "NW", "W", "SW", "SE"]
-const EDGES: Array[String] = ["coast", "river", "road", "pass"]
+const EDGES: Array[String] = ["coast", "river", "pass"]
 
 
 ## Clamped lookup in a word table; "" when the table is empty.
@@ -47,8 +46,8 @@ static func pass_of(map: MapData, hex: Vector2i) -> String:
 	return "%s (%d m)" % [name, metres] if metres > 0 else name
 
 
-## Summary of the six edges of `hex` for `kind` ("river", "road", "crossing", "crest", "pass_edge"):
-## e.g. "river (E, NW)", "highway (E), road (SW)", or "none".
+## Summary of the six edges of `hex` for `kind` ("river", "crossing", "crest", "pass_edge"):
+## e.g. "river (E, NW)", "crest (SW)", or "none".
 static func edge_summary(map: MapData, hex: Vector2i, kind: String) -> String:
 	if map == null or not map.has(hex):
 		return "none"
@@ -76,7 +75,7 @@ static func edge_summary(map: MapData, hex: Vector2i, kind: String) -> String:
 	return ", ".join(parts)
 
 
-## Summary of the road crossings on the six edges of `hex` (e.g. "stone bridge (E)" or "none").
+## Summary of the crossings on the six edges of `hex` (e.g. "stone bridge (E)" or "none").
 static func crossing_summary(map: MapData, hex: Vector2i) -> String:
 	return edge_summary(map, hex, "crossing")
 
@@ -85,8 +84,6 @@ static func _edge_word(map: MapData, e: int, kind: String) -> String:
 	match kind:
 		"river", "rivers":
 			return word(RIVER_WORDS, int(map.river[e])) if e < map.river.size() else "none"
-		"road", "roads":
-			return word(ROAD_WORDS, int(map.road[e])) if e < map.road.size() else "none"
 		"crossing", "crossings":
 			return word(CROSSING_WORDS, int(map.crossing[e])) if e < map.crossing.size() else "none"
 		"crest":
@@ -206,7 +203,6 @@ static func of(game: Game, hex: Vector2i) -> Dictionary:
 	var pass_name := pass_of(map, hex) if is_land else ""
 	var owner_text := owner_of(game, hex) if is_land else ""
 	var rivers := edge_summary(map, hex, "river")
-	var roads := edge_summary(map, hex, "road")
 	var crossings := crossing_summary(map, hex)
 	var piece := Improve.piece_at(game, hex) if is_land else {}
 	var gives := gives_text(game, hex) if is_land else ""
@@ -225,8 +221,6 @@ static func of(game: Game, hex: Vector2i) -> Dictionary:
 			lines.append(["Pass", &"plain", pass_name])
 		if rivers != "none":
 			lines.append(["Rivers", &"plain", rivers])
-		if roads != "none":
-			lines.append(["Roads", &"plain", roads])
 		if crossings != "none":
 			lines.append(["Crossings", &"plain", crossings])
 		if piece.is_empty():
@@ -273,7 +267,6 @@ static func of(game: Game, hex: Vector2i) -> Dictionary:
 		"pass_name": pass_name,
 		"owner": owner_text,
 		"rivers": rivers,
-		"roads": roads,
 		"crossings": crossings,
 		"piece": piece,
 		"gives": gives,
@@ -342,7 +335,7 @@ static func _undiscovered(game: Game, viewer: StringName, hex: Vector2i) -> bool
 ## The card of an undiscovered hex (D18): the title "Unexplored" and no other fact (no ground, place, owner or people).
 static func _unexplored(hex: Vector2i) -> Dictionary:
 	return {"hex": hex, "title": "Unexplored", "subtitle": "", "is_land": false, "cover": "", "height_m": 0,
-		"relief": "", "climate": "", "place": "", "pass_name": "", "owner": "", "rivers": "none", "roads": "none",
+		"relief": "", "climate": "", "place": "", "pass_name": "", "owner": "", "rivers": "none",
 		"crossings": "none", "piece": {}, "gives": "", "weather": "", "lines": []}
 
 

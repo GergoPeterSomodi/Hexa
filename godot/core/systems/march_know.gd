@@ -1,6 +1,6 @@
 ## The map a country may plan a march on (fog-build-spec.md R1, D15; moves-build-spec.md R38; issue 487). A route, the seasons it
 ## takes, a march's check, the reach and the preview read the true map only on the hexes the country has discovered (explored or in
-## sight). Every undiscovered hex reads as open land (no sea, no ridge, no road, no border, no fortress) that a step takes a whole
+## sight). Every undiscovered hex reads as open land (no sea, no ridge, no border, no fortress) that a step takes a whole
 ## season to cross, as the fog step does (R36): priced as a wade (GameDefs.wade_plan_cost), so a route prefers land the country
 ## knows. So two maps that differ only in undiscovered hexes give the same answers. The walk meets the true map: every step it takes is
 ## beside an army, so in sight, and a route found wrong there is planned again (R18) or halts. A country that has discovered the

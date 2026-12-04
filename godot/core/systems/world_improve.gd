@@ -12,13 +12,13 @@
 ##
 ## Cell rules (hard, see cell_allowed): the family's ground (wheat on low farmland, timber in woods, mines and quarries
 ## on rock or high ground, olives only in the mild winter, salt and fishing harbours only on the coast, hemp only at a
-## river or stream, dye works beside a town, silk within two hexes of one); the level's reach (level 2 near a place or a road,
-## level 3 within two hexes of a town and not in the hills). Fixed cells: a place of the data is a settlement of its
+## river or stream, dye works beside a town, silk within two hexes of one); the level's reach (level 2 within two hexes of a
+## place, level 3 within two hexes of a town and not in the hills). Fixed cells: a place of the data is a settlement of its
 ## level and nothing else; a pass takes a watchtower, a castle or nothing; snow, marsh and tundra stay wild.
 ##
 ## Neighbour rules (hard, PAIR_RULES: pairs of options that may not stand within one or two hexes of each other).
 ##
-## Weights (soft): the family's fit to the ground; the level's weight grows near towns and roads and falls with the
+## Weights (soft): the family's fit to the ground; the level's weight grows near towns and falls with the
 ## height; a share of each hex's weight goes to "none" (WILD_SHARE and the factors beside it), so most of the map stays
 ## wild; a neighbour of the same family raises a family's weight (AFFINITY: fields and vines come in districts) and a
 ## neighbour with the very same family and level lowers it (SAME_PENALTY: the map must not tile).
@@ -120,7 +120,7 @@ func level_at(hex: Vector2i) -> int:
 	return int(state.level[i]) if i >= 0 else 0
 
 
-## The facts the rules read for a land hex: cover (a WorldCover number), height_m, coast, river, road, pass, climate,
+## The facts the rules read for a land hex: cover (a WorldCover number), height_m, coast, river, pass, climate,
 ## place_level, port, port_mode, landmark, place_distance, town_distance, city_distance, port_near, sea_angle.
 func facts_at(hex: Vector2i) -> Dictionary:
 	if not _index.has(hex):
@@ -689,15 +689,15 @@ func _build_priors() -> void:
 			var f := _opt_family[opt]
 			var w := 1.0
 			if f == ImproveRules.CASTLE:
-				# A pass on a road is worth holding; the castle proper is the rarer one.
-				w = (1.0 if _opt_level[opt] == 1 else 0.6) * (1.0 if bool(facts["road"]) else 0.7)
+				# A pass is worth holding; the castle proper is the rarer one (roads take no part, 2026-12-04).
+				w = (1.0 if _opt_level[opt] == 1 else 0.6) * 0.7
 			elif f != ImproveRules.SETTLEMENT:
 				w = ImproveRules.fit(f, facts) * ImproveRules.level_weight(_opt_level[opt], facts)
 			w = maxf(w, 0.001)
 			_prior[i * options + opt] = w
 			worked += w
 		if (mask & 1) == 1:
-			var share := (ImproveRules.PASS_OPEN_BY_ROAD if bool(facts["road"]) else ImproveRules.PASS_OPEN) if bool(facts["pass"]) else ImproveRules.wild_share(facts)
+			var share := ImproveRules.PASS_OPEN if bool(facts["pass"]) else ImproveRules.wild_share(facts)
 			_prior[i * options] = maxf(worked, 0.001) * share / (1.0 - share)
 
 

@@ -151,7 +151,6 @@ static func format_facts(map: MapData, defs: GameDefs, scen: ScenarioDef, owner:
 		"Climate: %s" % HexCard.word(HexCard.CLIMATE_WORDS, int(map.climate[idx])),
 		"Place: %s" % _place_fact(map, hex),
 		"Rivers: %s" % HexCard.edge_summary(map, hex, "river"),
-		"Roads: %s" % HexCard.edge_summary(map, hex, "road"),
 		"Pass: %s" % (pass_text if not pass_text.is_empty() else "none"),
 		"Owner: %s" % _owner_fact(defs, scen, owner, idx),
 		"Seed: %s" % _seed_fact(scen, hex),

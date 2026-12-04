@@ -44,7 +44,6 @@ func test_every_hex_of_north_italy_gives_a_complete_card() -> void:
 		assert_true(HexCard.RELIEF_WORDS.has(str(card["relief"])), "valid relief word for %s" % [hex])
 		assert_true(HexCard.CLIMATE_WORDS.has(str(card["climate"])), "valid climate word for %s" % [hex])
 		assert_ne(str(card["rivers"]), "")
-		assert_ne(str(card["roads"]), "")
 		assert_ne(str(card["crossings"]), "")
 		var lines: Array = card["lines"]
 		assert_gt(lines.size(), 0, "hex %s has hover lines" % [hex])
@@ -119,18 +118,14 @@ func test_place_pass_and_edge_hexes() -> void:
 	assert_true(str(pass_card["subtitle"]).contains("pass"))
 
 	var with_river := 0
-	var with_road := 0
 	var with_crossing := 0
 	for i: int in _map.hex_count():
 		var card := HexCard.of(_game, _map.hex_of(i))
 		if str(card["rivers"]) != "none":
 			with_river += 1
-		if str(card["roads"]) != "none":
-			with_road += 1
 		if str(card["crossings"]) != "none":
 			with_crossing += 1
 	assert_gt(with_river, 0, "some hexes report rivers with directions")
-	assert_gt(with_road, 0, "some hexes report roads with directions")
 	assert_gt(with_crossing, 0, "some hexes report crossings with directions")
 
 
@@ -196,11 +191,9 @@ func test_edge_and_crossing_summaries_on_fixture_map() -> void:
 	map.cover[map.index_of(hex)] = 0
 	map.river[map.edge_index(hex, 0)] = 2  # E
 	map.river[map.edge_index(hex, 2)] = 1  # NW
-	map.road[map.edge_index(hex, 0)] = 3   # E highway
-	map.road[map.edge_index(hex, 4)] = 2   # SW road
 	map.crossing[map.edge_index(hex, 0)] = 3  # E stone bridge
 	assert_eq(HexCard.edge_summary(map, hex, "river"), "river (E, NW)")
-	assert_eq(HexCard.edge_summary(map, hex, "road"), "highway (E), road (SW)")
+	assert_false(HexCard.EDGES.has("road"), "roads are not an edge of the card (2026-12-04)")
 	assert_eq(HexCard.crossing_summary(map, hex), "stone bridge (E)")
 	assert_eq(HexCard.ground_rows(map, hex).size(), 5)
 	assert_eq(HexCard.piece_rows({}).size(), 1)

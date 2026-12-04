@@ -232,15 +232,15 @@ func test_4_15_c_the_vineyard_card() -> void:
 	for cell: Dictionary in cells:
 		before_t.append(int(cell["before_treasury"]))
 		after_t.append(int(cell["after_treasury"]))
-	assert_eq(before_t, [88, 95, 114, 136])
-	assert_eq(after_t, [87, 93, 128, 135])
+	assert_eq(before_t, [90, 99, 98, 82])
+	assert_eq(after_t, [89, 97, 112, 81])
 	var year: Dictionary = card["year"]
-	assert_eq([year["before"], year["after"], year["gain"], year["gain_realm"], year["gain_treasury"]], [511, 533, 22, 22, 10])
+	assert_eq([year["before"], year["after"], year["gain"], year["gain_realm"], year["gain_treasury"]], [402, 424, 22, 22, 10])
 	var lands: Dictionary = card["lands"]
 	assert_eq(lands["district"], {"before": 6, "after": 32})
 	assert_eq(lands["upkeep"], 4)
 	assert_eq(lands["ring"], [{"text": "Ring of six: nothing changes"}])
-	assert_eq([(lands["country"] as Dictionary)["before"], (lands["country"] as Dictionary)["after"]], [511, 533])
+	assert_eq([(lands["country"] as Dictionary)["before"], (lands["country"] as Dictionary)["after"]], [402, 424])
 	var cost: Dictionary = card["cost"]
 	assert_eq(cost["text"], "40 ducats · 4 seasons · ready Spring 1481 · first vintage Autumn 1481")
 	assert_eq([cost["ducats"], cost["seasons"], cost["ready_turn"], cost["first_yield_turn"]], [40, 4, 5, 7])
@@ -252,7 +252,7 @@ func test_4_15_c_the_vineyard_card() -> void:
 	assert_eq(pay["seasons_treasury"], 18)
 	assert_eq(card["next_stages"], [
 		{"level": 2, "ok": true, "text": "Stage 2 possible (Alba (6, 11) 1 hex away)."},
-		{"level": 3, "ok": true, "text": "Stage 3 possible (a town within two hexes, under 1,200 m)."}])
+		{"level": 3, "ok": false, "text": "Stage 3 not possible: near Asti (7, 11) is a third stage beside this district: two third stages never touch"}])
 	assert_false(card["expensive"])
 	var chips: Array = card["chips"]
 	assert_eq((chips[0] as Dictionary)["text"], "wine +12 a year")
@@ -266,8 +266,8 @@ func test_4_15_c_the_vineyard_card() -> void:
 
 func test_4_15_d_genoa_to_city_refused_for_money() -> void:
 	# M5 spec 4.11 (c) replaces M4's 4.15 (d): an upgrade brings room, not people (D17), so the card says "Room 45,000 ->
-	# 100,000" and the gains are the dues, fish, lift and upkeep alone (+15, +16, +15, +10 a season, +56 a year). The people
-	# never change in this game (no people phase runs here), so the realm's year is M4's 557 plus 56.
+	# 100,000" and the gains are the dues, fish, lift and upkeep alone (+14, +15, +14, +8 a season, +51 a year; re-pinned 2026-12-04, was +15, +16, +15, +10 and +56). The people
+	# never change in this game (no people phase runs here), so the realm's year is M4's 557 plus 51 (re-pinned 2026-12-04; was plus 56).
 	var g := EconomyFixture.game(&"GEN")
 	var card := ImprovePreview.of(g, &"GEN", Vector2i(8, 13), {"action": Works.UPGRADE, "family": 0})
 	_same_keys(card, PreviewSample.genoa_city_refused(), "genoa")
@@ -287,29 +287,29 @@ func test_4_15_d_genoa_to_city_refused_for_money() -> void:
 	for cell: Dictionary in card["by_season"]:
 		gains.append(int(cell["gain_realm"]))
 		treasury.append(int(cell["gain_treasury"]))
-	assert_eq(gains, [15, 16, 15, 10])
-	assert_eq(treasury, [13, 15, 14, 8])
+	assert_eq(gains, [14, 15, 14, 8])
+	assert_eq(treasury, [13, 14, 12, 7])
 	assert_eq((card["by_season"][3] as Dictionary)["note"], "port dues 30 % lower")
 	var year: Dictionary = card["year"]
-	assert_eq([year["before"], year["after"], year["gain_realm"], year["gain_treasury"]], [557, 613, 56, 50])
+	assert_eq([year["before"], year["after"], year["gain_realm"], year["gain_treasury"]], [448, 499, 51, 46])
 	var ring: Array = (card["lands"] as Dictionary)["ring"]
-	assert_eq((ring[0] as Dictionary)["text"], "timber near Genoa (9, 13): +1 a season, +2 in winter (the city's market)")
+	assert_eq((ring[0] as Dictionary)["text"], "Ring of six: nothing changes")
 	assert_eq(card["cost"]["text"], "1,000 ducats · 20 timber · 40 stone · 8 seasons · ready Spring 1482 if begun now")
 	assert_eq(card["requirements"], [
 		{"text": "no other town beside it", "ok": true}, {"text": "no castle against a town's wall", "ok": true},
 		{"text": "a free work slot: 0 of 2 in use", "ok": true}, {"text": "1,000 of 610 ducats", "ok": false},
 		{"text": "20 of 40 timber", "ok": true}, {"text": "40 of 40 stone", "ok": true}])
 	var pay: Dictionary = card["payback"]
-	assert_eq([pay["seasons"], pay["text"]], [83, "Pays back in Winter 1500, 83 seasons from now (at today's prices)."])
-	assert_eq([pay["seasons_treasury"], pay["text_treasury"]], [92, "Spring 1503, 92 seasons from now."])
+	assert_eq([pay["seasons"], pay["text"]], [90, "Pays back in Autumn 1502, 90 seasons from now (at today's prices)."])
+	assert_eq([pay["seasons_treasury"], pay["text_treasury"]], [100, "Spring 1505, 100 seasons from now."])
 	assert_eq(card["next_stages"], [{"level": 5, "ok": false, "text": "None: Genoa is at its top level."}])
 	assert_true(card["expensive"])
 
 
 func test_4_11_c_genoa_to_city_with_people_growing() -> void:
 	# The same card on the real, growing defs (spec 4.11 c): the people's taxes grow in both runs, so the gains are the
-	# dues, fish, lift and upkeep alone; the realm's year is 561 -> 617 and the treasury's payback is Autumn 1503, 94 seasons
-	# (spec 4.11 c is right: on still people the treasury's gains are 13, 15, 14, 8 and the payback 92 seasons, Spring 1503).
+	# dues, fish, lift and upkeep alone. Re-pinned 2026-12-04 (roads take no part): the realm's year is 451 -> 502 and the
+	# treasury's payback is Spring 1504, 96 seasons (was 561 -> 617, Autumn 1503, 94 seasons; spec 4.11 c).
 	var g := PeopleFixture.genoa()
 	var card := ImprovePreview.of(g, &"GEN", Vector2i(8, 13), {"action": Works.UPGRADE, "family": 0})
 	assert_eq(card["blocked_by"], &"ducats")
@@ -319,19 +319,19 @@ func test_4_11_c_genoa_to_city_with_people_growing() -> void:
 	for cell: Dictionary in card["by_season"]:
 		gains.append(int(cell["gain_realm"]))
 		treasury.append(int(cell["gain_treasury"]))
-	assert_eq(gains, [15, 16, 15, 10])
-	assert_eq(treasury, [13, 14, 14, 8])
+	assert_eq(gains, [14, 15, 14, 8])
+	assert_eq(treasury, [13, 14, 13, 8])
 	var year: Dictionary = card["year"]
-	assert_eq([year["before"], year["after"], year["gain_realm"], year["gain_treasury"]], [561, 617, 56, 49])
+	assert_eq([year["before"], year["after"], year["gain_realm"], year["gain_treasury"]], [451, 502, 51, 48])
 	assert_eq((card["brings"] as Array)[0], {"field": &"room", "label": "Room", "before": 45000, "after": 100000, "per": &""})
 	assert_eq(card["people_note"], "People 30,000: the new room counts once they pass 45,000, in about 41 seasons.")
 	var chips: Array = card["chips"]
 	assert_eq((chips[1] as Dictionary)["text"], "room +55,000")
 	var ring: Array = (card["lands"] as Dictionary)["ring"]
-	assert_eq((ring[0] as Dictionary)["text"], "timber near Genoa (9, 13): +1 a season, +2 in winter (the city's market)")
+	assert_eq((ring[0] as Dictionary)["text"], "Ring of six: nothing changes")
 	var pay: Dictionary = card["payback"]
-	assert_eq([pay["seasons"], pay["text"]], [83, "Pays back in Winter 1500, 83 seasons from now (at today's prices)."])
-	assert_eq([pay["seasons_treasury"], pay["text_treasury"]], [94, "Autumn 1503, 94 seasons from now."])
+	assert_eq([pay["seasons"], pay["text"]], [90, "Pays back in Autumn 1502, 90 seasons from now (at today's prices)."])
+	assert_eq([pay["seasons_treasury"], pay["text_treasury"]], [96, "Spring 1504, 96 seasons from now."])
 	assert_eq(card["next_stages"], [{"level": 5, "ok": false, "text": "None: Genoa is at its top level."}])
 
 

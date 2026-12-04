@@ -12,13 +12,12 @@ const CLIMATES: Array[String] = ["snow", "frost", "mild"]  # MapData.climate 0, 
 
 
 ## What the rules read of a land hex, from the fixed map: cover (a WorldCover number), height_m, coast (the hex
-## touches the sea), climate ("snow", "frost" or "mild"), river (a river or stream edge), road (a road of quality 2 or
-## 3 leaves the hex), pass, place_level (0: no place), port, port_mode, landmark. The distances to places (place_distance,
+## touches the sea), climate ("snow", "frost" or "mild"), river (a river or stream edge), pass, place_level (0: no place), port, port_mode, landmark. The distances to places (place_distance,
 ## town_distance, city_distance, port_near) are added by WorldImprove, since they change as settlements grow.
 static func facts_of(map: MapData, hex: Vector2i) -> Dictionary:
 	var i := map.index_of(hex)
 	var facts: Dictionary = {
-		"cover": 0, "height_m": 0.0, "coast": false, "climate": "frost", "river": false, "road": false,
+		"cover": 0, "height_m": 0.0, "coast": false, "climate": "frost", "river": false,
 		"pass": false, "place_level": 0, "port": false, "port_mode": "", "landmark": "",
 	}
 	if i < 0:
@@ -29,12 +28,9 @@ static func facts_of(map: MapData, hex: Vector2i) -> Dictionary:
 	facts["climate"] = CLIMATES[clampi(int(map.climate[i]), 0, 2)]
 	facts["pass"] = map.pass_id[i] >= 0
 	var wet := false
-	var paved := false
 	for d: int in 6:
 		wet = wet or map.river_on(hex, d) > 0
-		paved = paved or map.road_on(hex, d) >= 2
 	facts["river"] = wet
-	facts["road"] = paved
 	var place := place_of(map, hex)
 	if not place.is_empty() and int(place.get("level", 0)) >= 1:
 		facts["place_level"] = clampi(int(place["level"]), 1, ImproveRules.TOP_LEVEL[ImproveRules.SETTLEMENT])

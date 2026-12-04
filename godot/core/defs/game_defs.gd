@@ -78,9 +78,6 @@ extends Resource
 @export var tempers: Array[AiTemperDef] = []
 ## Per relief level (7): move points added to entering it.
 @export var relief_move_add: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 1, 2, 3])
-@export var highway_cap := 1
-@export var road_cap := 2
-@export var track_divisor := 2
 @export var winter_snow_percent := 200
 ## A pass edge beside this winter climate closes in winter (0 snow).
 @export var pass_closing_climate := 0
@@ -418,18 +415,13 @@ func _check_armies(errors: Array[String]) -> void:
 	_check_each(errors, "relief_move_add", relief_move_add, 0, 20)
 	_check_each(errors, "forage_percent", forage_percent, 0, 400)
 	_check_each(errors, "starve_permille", starve_permille, 0, 1000)
-	_check_value(errors, "highway_cap", highway_cap, 1, 20)
-	_check_value(errors, "road_cap", road_cap, 1, 20)
-	_check_value(errors, "track_divisor", track_divisor, 1, 20)
 	_check_value(errors, "stream_cost", stream_cost, 1, 20)
 	_check_value(errors, "river_cost", river_cost, 1, 20)
-	_check_value(errors, "ford_cost", ford_cost, 1, 20)
-	_check_value(errors, "ferry_cost", ferry_cost, 1, 20)
 	_check_value(errors, "wade_plan_cost", wade_plan_cost, 1, 20)
 	_check_value(errors, "supply_wade_cost", supply_wade_cost, 1, 20)
+	_check_value(errors, "ford_cost", ford_cost, 1, 20)
+	_check_value(errors, "ferry_cost", ferry_cost, 1, 20)
 	_check_value(errors, "winter_snow_percent", winter_snow_percent, 0, 400)
-	if highway_cap > road_cap:
-		errors.append("highway_cap %d should not be over road_cap %d" % [highway_cap, road_cap])
 	_check_value(errors, "river_wade_class", river_wade_class, 1, 3)
 	_check_value(errors, "river_wall_class", river_wall_class, 1, 3)
 	if river_wade_class >= river_wall_class:

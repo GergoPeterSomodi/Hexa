@@ -241,11 +241,12 @@ func test_the_north_italy_routes_of_4_13() -> void:
 	var c := PathSearch.route(map, steps, allowed, Vector2i(6, 9), Vector2i(3, 8), false, UNREACHED, defs.wade_plan_cost)
 	assert_true(c["ok"])
 	assert_eq(PathFixture.hexes(map, c["hexes"]).back(), Vector2i(3, 8), "ends at (3, 8)")
-	# Spec 4.13 (c) lists its route through Turin at 15 points. Summed on the table, that route is 15, as the spec says; the
-	# search finds a cheaper one (14, round Turin) on the committed map. The spec's figure is flagged to the planning session.
+	# Spec 4.13 (c) lists its route through Turin at 15 points. Roads no longer count (2026-12-04), so that route, over the
+	# Little St Bernard, sums to 26; the search finds the cheapest one, 22, by Turin and the Mont Cenis road. The spec's figure is
+	# flagged to the planning session.
 	var via_turin := [Vector2i(5, 9), Vector2i(5, 8), Vector2i(4, 7), Vector2i(3, 7), Vector2i(3, 8)]
-	assert_eq(_walk_cost(map, steps, Vector2i(6, 9), via_turin, false), 15, "(c) the spec's route sums to 15")
-	assert_eq(c["cost"], 14, "(c) the cheapest route on the committed map is 14, round Turin")
+	assert_eq(_walk_cost(map, steps, Vector2i(6, 9), via_turin, false), 26, "(c) the spec's route sums to 26 (no road)")
+	assert_eq(c["cost"], 22, "(c) the cheapest route on the committed map is 22, by Turin and Mont Cenis")
 
 
 ## The summed step costs of a walk from `start` through `hexes` (each a neighbour of the one before).

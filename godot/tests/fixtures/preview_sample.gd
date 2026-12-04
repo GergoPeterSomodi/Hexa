@@ -30,6 +30,51 @@ static func vineyard() -> Dictionary:
 	}
 
 
+## 4.15 (d): Genoa (8, 13) as an upgrade to city, refused for money; the same keys as vineyard().
+static func genoa_city_refused() -> Dictionary:
+	return {
+	"verdict": _genoa_city_refused_verdict(),
+	"blocked_by": _genoa_city_refused_blocked_by(),
+	"title": _genoa_city_refused_title(),
+	"subtitle": _genoa_city_refused_subtitle(),
+	"reason_words": _genoa_city_refused_reason_words(),
+	"brings": _genoa_city_refused_brings(),
+	"by_season": _genoa_city_refused_by_season(),
+	"year": _genoa_city_refused_year(),
+	"lands": _genoa_city_refused_lands(),
+	"cost": _genoa_city_refused_cost(),
+	"requirements": _genoa_city_refused_requirements(),
+	"payback": _genoa_city_refused_payback(),
+	"next_stages": _genoa_city_refused_next_stages(),
+	"chips": _genoa_city_refused_chips(),
+	"expensive": _genoa_city_refused_expensive(),
+	"map_marks": _genoa_city_refused_map_marks(),
+	"ghost": _genoa_city_refused_ghost()
+	}
+
+
+## 4.15 (e): Savona (6, 13) as an upgrade to a walled town, refused by a pair rule; the same keys as vineyard().
+static func savona_walls_refused() -> Dictionary:
+	return {
+	"verdict": _savona_walls_refused_verdict(),
+	"blocked_by": _savona_walls_refused_blocked_by(),
+	"title": _savona_walls_refused_title(),
+	"subtitle": _savona_walls_refused_subtitle(),
+	"reason_words": _savona_walls_refused_reason_words(),
+	"brings": _savona_walls_refused_brings(),
+	"by_season": _savona_walls_refused_by_season(),
+	"year": _savona_walls_refused_year(),
+	"lands": _savona_walls_refused_lands(),
+	"cost": _savona_walls_refused_cost(),
+	"requirements": _savona_walls_refused_requirements(),
+	"payback": _savona_walls_refused_payback(),
+	"next_stages": _savona_walls_refused_next_stages(),
+	"chips": _savona_walls_refused_chips(),
+	"expensive": _savona_walls_refused_expensive(),
+	"map_marks": _savona_walls_refused_map_marks(),
+	"ghost": _savona_walls_refused_ghost()
+	}
+
 static func _vineyard_verdict() -> Variant:
 	return {
 	"ok": true,
@@ -37,24 +82,29 @@ static func _vineyard_verdict() -> Variant:
 	}
 
 
+
 static func _vineyard_blocked_by() -> Variant:
 	return &""
+
 
 
 static func _vineyard_title() -> Variant:
 	return "Vineyard, first stage"
 
 
+
 static func _vineyard_subtitle() -> Variant:
 	return "near Savona (7, 12) · farmland, 665 m · frost winter · a river on the W edge"
+
 
 
 static func _vineyard_reason_words() -> Variant:
 	return ""
 
 
+
 static func _vineyard_brings() -> Variant:
-	return [{
+	return ([{
 	"after": 12,
 	"before": 0,
 	"field": &"wine",
@@ -84,59 +134,60 @@ static func _vineyard_brings() -> Variant:
 	"field": &"room",
 	"label": "Room",
 	"per": &""
-	}]
+	}])
+
 
 
 static func _vineyard_by_season() -> Variant:
-	return [{
-	"after": 94,
-	"after_realm": 94,
-	"after_treasury": 87,
-	"before": 96,
-	"before_realm": 96,
-	"before_treasury": 88,
+	return ([{
+	"after": 95,
+	"after_realm": 95,
+	"after_treasury": 89,
+	"before": 97,
+	"before_realm": 97,
+	"before_treasury": 90,
 	"gain": -2,
 	"gain_realm": -2,
 	"gain_treasury": -1,
-	"goods": [{
+	"goods": ([{
 	"after": 0,
 	"before": 1,
 	"name": "grain"
-	}],
+	}]),
 	"note": "",
 	"now": true,
 	"season": "Spring",
 	"turn": 1
 	}, {
-	"after": 102,
-	"after_realm": 102,
-	"after_treasury": 93,
-	"before": 105,
-	"before_realm": 105,
-	"before_treasury": 95,
+	"after": 105,
+	"after_realm": 105,
+	"after_treasury": 97,
+	"before": 108,
+	"before_realm": 108,
+	"before_treasury": 99,
 	"gain": -3,
 	"gain_realm": -3,
 	"gain_treasury": -2,
-	"goods": [{
+	"goods": ([{
 	"after": 1,
 	"before": 3,
 	"name": "grain"
-	}],
+	}]),
 	"note": "",
 	"now": false,
 	"season": "Summer",
 	"turn": 2
 	}, {
-	"after": 168,
-	"after_realm": 168,
-	"after_treasury": 128,
-	"before": 140,
-	"before_realm": 140,
-	"before_treasury": 114,
+	"after": 136,
+	"after_realm": 136,
+	"after_treasury": 112,
+	"before": 108,
+	"before_realm": 108,
+	"before_treasury": 98,
 	"gain": 28,
 	"gain_realm": 28,
 	"gain_treasury": 14,
-	"goods": [{
+	"goods": ([{
 	"after": 12,
 	"before": 0,
 	"name": "wine"
@@ -144,75 +195,79 @@ static func _vineyard_by_season() -> Variant:
 	"after": 1,
 	"before": 2,
 	"name": "grain"
-	}],
+	}]),
 	"note": "",
 	"now": false,
 	"season": "Autumn",
 	"turn": 3
 	}, {
-	"after": 169,
-	"after_realm": 169,
-	"after_treasury": 135,
-	"before": 170,
-	"before_realm": 170,
-	"before_treasury": 136,
+	"after": 88,
+	"after_realm": 88,
+	"after_treasury": 81,
+	"before": 89,
+	"before_realm": 89,
+	"before_treasury": 82,
 	"gain": -1,
 	"gain_realm": -1,
 	"gain_treasury": -1,
-	"goods": [],
+	"goods": ([]),
 	"note": "frost: nothing grows",
 	"now": false,
 	"season": "Winter",
 	"turn": 4
-	}]
+	}])
+
 
 
 static func _vineyard_year() -> Variant:
 	return {
-	"after": 533,
-	"after_realm": 533,
-	"after_treasury": 443,
-	"before": 511,
-	"before_realm": 511,
-	"before_treasury": 433,
+	"after": 424,
+	"after_realm": 424,
+	"after_treasury": 379,
+	"before": 402,
+	"before_realm": 402,
+	"before_treasury": 369,
 	"gain": 22,
 	"gain_realm": 22,
 	"gain_treasury": 10
 	}
 
 
+
 static func _vineyard_lands() -> Variant:
 	return {
 	"country": {
-	"after": 533,
-	"after_treasury": 443,
-	"before": 511,
-	"before_treasury": 433
+	"after": 424,
+	"after_treasury": 379,
+	"before": 402,
+	"before_treasury": 369
 	},
 	"district": {
 	"after": 32,
 	"before": 6
 	},
-	"ring": [{
+	"ring": ([{
 	"text": "Ring of six: nothing changes"
-	}],
+	}]),
 	"upkeep": 4
 	}
+
 
 
 static func _vineyard_cost() -> Variant:
 	return {
 	"ducats": 40,
 	"first_yield_turn": 7,
-	"goods": [],
+	"goods": ([]),
 	"ready_turn": 5,
 	"seasons": 4,
 	"text": "40 ducats · 4 seasons · ready Spring 1481 · first vintage Autumn 1481"
 	}
 
 
+
 static func _vineyard_requirements() -> Variant:
-	return [{
+	return ([{
 	"ok": true,
 	"text": "farmland or meadow, 100–900 m, no snow winter"
 	}, {
@@ -221,7 +276,8 @@ static func _vineyard_requirements() -> Variant:
 	}, {
 	"ok": true,
 	"text": "40 of 610 ducats"
-	}]
+	}])
+
 
 
 static func _vineyard_payback() -> Variant:
@@ -237,20 +293,22 @@ static func _vineyard_payback() -> Variant:
 	}
 
 
+
 static func _vineyard_next_stages() -> Variant:
-	return [{
+	return ([{
 	"level": 2,
 	"ok": true,
-	"text": "Stage 2 possible (Savona (6, 13) 1 hex away)."
+	"text": "Stage 2 possible (Alba (6, 11) 1 hex away)."
 	}, {
 	"level": 3,
-	"ok": true,
-	"text": "Stage 3 possible (a town within two hexes, under 1,200 m)."
-	}]
+	"ok": false,
+	"text": "Stage 3 not possible: near Asti (7, 11) is a third stage beside this district: two third stages never touch"
+	}])
+
 
 
 static func _vineyard_chips() -> Variant:
-	return [{
+	return ([{
 	"amount": 12,
 	"amount_realm": 12,
 	"amount_treasury": 12,
@@ -268,11 +326,13 @@ static func _vineyard_chips() -> Variant:
 	"text_realm": "+22 a year",
 	"text_treasury": "+10 a year",
 	"tone": &"good"
-	}]
+	}])
+
 
 
 static func _vineyard_expensive() -> Variant:
 	return false
+
 
 
 static func _vineyard_map_marks() -> Variant:
@@ -282,6 +342,7 @@ static func _vineyard_map_marks() -> Variant:
 	"label": "+12 wine"
 	}
 	}
+
 
 
 static func _vineyard_ghost() -> Variant:
@@ -295,27 +356,6 @@ static func _vineyard_ghost() -> Variant:
 	}
 	}
 
-## 4.15 (d): Genoa, walled town to city, refused for money (610 of 1,000 ducats); the card shows everything with its refusal bar.
-static func genoa_city_refused() -> Dictionary:
-	return {
-		"verdict": _genoa_city_refused_verdict(),
-		"blocked_by": _genoa_city_refused_blocked_by(),
-		"title": _genoa_city_refused_title(),
-		"subtitle": _genoa_city_refused_subtitle(),
-		"reason_words": _genoa_city_refused_reason_words(),
-		"brings": _genoa_city_refused_brings(),
-		"by_season": _genoa_city_refused_by_season(),
-		"year": _genoa_city_refused_year(),
-		"lands": _genoa_city_refused_lands(),
-		"cost": _genoa_city_refused_cost(),
-		"requirements": _genoa_city_refused_requirements(),
-		"payback": _genoa_city_refused_payback(),
-		"next_stages": _genoa_city_refused_next_stages(),
-		"chips": _genoa_city_refused_chips(),
-		"expensive": _genoa_city_refused_expensive(),
-		"map_marks": _genoa_city_refused_map_marks(),
-		"ghost": _genoa_city_refused_ghost(),
-	}
 
 
 static func _genoa_city_refused_verdict() -> Variant:
@@ -325,24 +365,29 @@ static func _genoa_city_refused_verdict() -> Variant:
 	}
 
 
+
 static func _genoa_city_refused_blocked_by() -> Variant:
 	return &"ducats"
+
 
 
 static func _genoa_city_refused_title() -> Variant:
 	return "Genoa, walled town to city"
 
 
+
 static func _genoa_city_refused_subtitle() -> Variant:
 	return "Genoa (8, 13) · woods, 368 m · mild winter · a stream on the E edge · a port"
+
 
 
 static func _genoa_city_refused_reason_words() -> Variant:
 	return "Not enough ducats: 1,000 needed, 610 in the treasury."
 
 
+
 static func _genoa_city_refused_brings() -> Variant:
-	return [{
+	return ([{
 	"after": 100000,
 	"before": 45000,
 	"field": &"room",
@@ -378,131 +423,131 @@ static func _genoa_city_refused_brings() -> Variant:
 	"field": &"upkeep",
 	"label": "Upkeep and walls",
 	"per": &"season"
-	}]
+	}])
+
 
 
 static func _genoa_city_refused_by_season() -> Variant:
-	return [{
+	return ([{
 	"after": 108,
 	"after_realm": 108,
-	"after_treasury": 99,
-	"before": 93,
-	"before_realm": 93,
-	"before_treasury": 86,
-	"gain": 15,
-	"gain_realm": 15,
+	"after_treasury": 101,
+	"before": 94,
+	"before_realm": 94,
+	"before_treasury": 88,
+	"gain": 14,
+	"gain_realm": 14,
 	"gain_treasury": 13,
-	"goods": [{
+	"goods": ([{
 	"after": 10,
 	"before": 6,
 	"name": "fish"
-	}],
+	}]),
 	"note": "",
 	"now": true,
 	"season": "Spring",
 	"turn": 1
 	}, {
-	"after": 116,
-	"after_realm": 116,
-	"after_treasury": 106,
-	"before": 100,
-	"before_realm": 100,
-	"before_treasury": 91,
-	"gain": 16,
-	"gain_realm": 16,
-	"gain_treasury": 15,
-	"goods": [{
+	"after": 118,
+	"after_realm": 118,
+	"after_treasury": 109,
+	"before": 103,
+	"before_realm": 103,
+	"before_treasury": 95,
+	"gain": 15,
+	"gain_realm": 15,
+	"gain_treasury": 14,
+	"goods": ([{
 	"after": 10,
 	"before": 6,
 	"name": "fish"
-	}],
+	}]),
 	"note": "",
 	"now": false,
 	"season": "Summer",
 	"turn": 2
 	}, {
-	"after": 211,
-	"after_realm": 211,
-	"after_treasury": 161,
-	"before": 196,
-	"before_realm": 196,
-	"before_treasury": 147,
-	"gain": 15,
-	"gain_realm": 15,
-	"gain_treasury": 14,
-	"goods": [{
+	"after": 178,
+	"after_realm": 178,
+	"after_treasury": 144,
+	"before": 164,
+	"before_realm": 164,
+	"before_treasury": 132,
+	"gain": 14,
+	"gain_realm": 14,
+	"gain_treasury": 12,
+	"goods": ([{
 	"after": 10,
 	"before": 6,
 	"name": "fish"
-	}],
+	}]),
 	"note": "",
 	"now": false,
 	"season": "Autumn",
 	"turn": 3
 	}, {
-	"after": 178,
-	"after_realm": 178,
-	"after_treasury": 142,
-	"before": 168,
-	"before_realm": 168,
-	"before_treasury": 134,
-	"gain": 10,
-	"gain_realm": 10,
-	"gain_treasury": 8,
-	"goods": [{
+	"after": 95,
+	"after_realm": 95,
+	"after_treasury": 87,
+	"before": 87,
+	"before_realm": 87,
+	"before_treasury": 80,
+	"gain": 8,
+	"gain_realm": 8,
+	"gain_treasury": 7,
+	"goods": ([{
 	"after": 7,
 	"before": 4,
 	"name": "fish"
-	}],
+	}]),
 	"note": "port dues 30 % lower",
 	"now": false,
 	"season": "Winter",
 	"turn": 4
-	}]
+	}])
+
 
 
 static func _genoa_city_refused_year() -> Variant:
 	return {
-	"after": 613,
-	"after_realm": 613,
-	"after_treasury": 508,
-	"before": 557,
-	"before_realm": 557,
-	"before_treasury": 458,
-	"gain": 56,
-	"gain_realm": 56,
-	"gain_treasury": 50
+	"after": 499,
+	"after_realm": 499,
+	"after_treasury": 441,
+	"before": 448,
+	"before_realm": 448,
+	"before_treasury": 395,
+	"gain": 51,
+	"gain_realm": 51,
+	"gain_treasury": 46
 	}
+
 
 
 static func _genoa_city_refused_lands() -> Variant:
 	return {
 	"country": {
-	"after": 613,
-	"after_treasury": 508,
-	"before": 557,
-	"before_treasury": 458
+	"after": 499,
+	"after_treasury": 441,
+	"before": 448,
+	"before_treasury": 395
 	},
 	"district": {
 	"after": 207,
 	"before": 136
 	},
-	"ring": [{
-	"delta": 5,
-	"foreign": false,
-	"hex": Vector2i(9, 13),
-	"name": "near Genoa (9, 13)",
-	"text": "timber near Genoa (9, 13): +1 a season, +2 in winter (the city's market)"
-	}],
+	"ring": ([{
+	"text": "Ring of six: nothing changes"
+	}]),
 	"upkeep": 20
 	}
+
 
 
 static func _genoa_city_refused_cost() -> Variant:
 	return {
 	"ducats": 1000,
 	"first_yield_turn": 0,
-	"goods": [{
+	"goods": ([{
 	"good": &"timber",
 	"n": 20,
 	"name": "timber"
@@ -510,15 +555,16 @@ static func _genoa_city_refused_cost() -> Variant:
 	"good": &"stone",
 	"n": 40,
 	"name": "stone"
-	}],
+	}]),
 	"ready_turn": 9,
 	"seasons": 8,
 	"text": "1,000 ducats · 20 timber · 40 stone · 8 seasons · ready Spring 1482 if begun now"
 	}
 
 
+
 static func _genoa_city_refused_requirements() -> Variant:
-	return [{
+	return ([{
 	"ok": true,
 	"text": "no other town beside it"
 	}, {
@@ -536,39 +582,42 @@ static func _genoa_city_refused_requirements() -> Variant:
 	}, {
 	"ok": true,
 	"text": "40 of 40 stone"
-	}]
+	}])
+
 
 
 static func _genoa_city_refused_payback() -> Variant:
 	return {
 	"prestige": false,
 	"prestige_treasury": false,
-	"seasons": 83,
-	"seasons_treasury": 92,
-	"text": "Pays back in Winter 1500, 83 seasons from now (at today's prices).",
-	"text_treasury": "Spring 1503, 92 seasons from now.",
-	"turn": 84,
-	"turn_treasury": 93
+	"seasons": 90,
+	"seasons_treasury": 100,
+	"text": "Pays back in Autumn 1502, 90 seasons from now (at today's prices).",
+	"text_treasury": "Spring 1505, 100 seasons from now.",
+	"turn": 91,
+	"turn_treasury": 101
 	}
 
 
+
 static func _genoa_city_refused_next_stages() -> Variant:
-	return [{
+	return ([{
 	"level": 5,
 	"ok": false,
 	"text": "None: Genoa is at its top level."
-	}]
+	}])
+
 
 
 static func _genoa_city_refused_chips() -> Variant:
-	return [{
-	"amount": 56,
-	"amount_realm": 56,
-	"amount_treasury": 50,
+	return ([{
+	"amount": 51,
+	"amount_realm": 51,
+	"amount_treasury": 46,
 	"kind": &"gain",
-	"text": "+56 a year",
-	"text_realm": "+56 a year",
-	"text_treasury": "+50 a year",
+	"text": "+51 a year",
+	"text_realm": "+51 a year",
+	"text_treasury": "+46 a year",
 	"tone": &"good"
 	}, {
 	"amount": 55000,
@@ -579,11 +628,13 @@ static func _genoa_city_refused_chips() -> Variant:
 	"text_realm": "room +55,000",
 	"text_treasury": "room +55,000",
 	"tone": &"good"
-	}]
+	}])
+
 
 
 static func _genoa_city_refused_expensive() -> Variant:
 	return true
+
 
 
 static func _genoa_city_refused_map_marks() -> Variant:
@@ -591,12 +642,9 @@ static func _genoa_city_refused_map_marks() -> Variant:
 	Vector2i(8, 13): {
 	"delta": 51,
 	"label": "+15 fish"
-	},
-	Vector2i(9, 13): {
-	"delta": 5,
-	"label": "+5 timber"
 	}
 	}
+
 
 
 static func _genoa_city_refused_ghost() -> Variant:
@@ -613,27 +661,6 @@ static func _genoa_city_refused_ghost() -> Variant:
 	}
 	}
 
-## 4.15 (e): Savona, town to walled town, refused by a rule: only the refusal shows.
-static func savona_walls_refused() -> Dictionary:
-	return {
-		"verdict": _savona_walls_refused_verdict(),
-		"blocked_by": _savona_walls_refused_blocked_by(),
-		"title": _savona_walls_refused_title(),
-		"subtitle": _savona_walls_refused_subtitle(),
-		"reason_words": _savona_walls_refused_reason_words(),
-		"brings": _savona_walls_refused_brings(),
-		"by_season": _savona_walls_refused_by_season(),
-		"year": _savona_walls_refused_year(),
-		"lands": _savona_walls_refused_lands(),
-		"cost": _savona_walls_refused_cost(),
-		"requirements": _savona_walls_refused_requirements(),
-		"payback": _savona_walls_refused_payback(),
-		"next_stages": _savona_walls_refused_next_stages(),
-		"chips": _savona_walls_refused_chips(),
-		"expensive": _savona_walls_refused_expensive(),
-		"map_marks": _savona_walls_refused_map_marks(),
-		"ghost": _savona_walls_refused_ghost(),
-	}
 
 
 static func _savona_walls_refused_verdict() -> Variant:

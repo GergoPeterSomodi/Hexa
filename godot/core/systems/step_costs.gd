@@ -78,7 +78,8 @@ static func edge_slot(i: int, d: int, j: int) -> int:
 
 
 ## The rule of 4.3 for stepping from hex `i` across direction `d`, with no table: the first rule that applies ends it.
-## The summer and winter rules differ only in the closed passes and the snow.
+## The summer and winter rules differ only in the closed passes and the snow. Roads take no part (the owner's decision of
+## 2026-12-04). The crossings laid on river edges (fords, bridges, ferries) still count: see the decision note.
 static func compute(p_map: MapData, p_defs: GameDefs, i: int, d: int, winter: bool) -> int:
 	var j := neighbour_index(p_map.cols, p_map.rows, i, d)
 	if j < 0 or p_map.land[j] != 1:
@@ -90,13 +91,6 @@ static func compute(p_map: MapData, p_defs: GameDefs, i: int, d: int, winter: bo
 			p_map.climate[i] == p_defs.pass_closing_climate or p_map.climate[j] == p_defs.pass_closing_climate):
 		return CLOSED
 	var g: int = p_defs.terrains[p_map.cover[j]].move + p_defs.relief_move_add[p_map.relief[j]]
-	var road := p_map.road[e]
-	if road == 3:
-		g = mini(g, p_defs.highway_cap)
-	elif road == 2:
-		g = mini(g, p_defs.road_cap)
-	elif road == 1:
-		g = ceili(float(g) / p_defs.track_divisor)
 	if winter and p_map.climate[j] == 0:
 		g = floori(float(g * p_defs.winter_snow_percent) / 100.0)
 	var river := p_map.river[e]

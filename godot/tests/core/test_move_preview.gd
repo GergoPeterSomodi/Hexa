@@ -345,13 +345,13 @@ func test_a_long_march_walks_its_points_and_leaves_the_rest_standing() -> void:
 	var leg: Dictionary = p.leg
 	assert_eq(leg.why, &"points", "the points end the walk before the goal")
 	assert_eq(leg.hexes, (p.hexes as Array).slice(0, (leg.hexes as Array).size()), "the leg is the head of the route")
-	assert_eq((leg.hexes as Array).size(), 6)
+	assert_eq((leg.hexes as Array).size(), 2, "the two hexes the points reach (the stone of the pass costs more than two points)")
 	assert_eq(leg.end, (leg.hexes as Array).back())
 	assert_eq(int(leg.points_before), 12)
 	assert_eq(int(leg.full), 12)
-	assert_eq(int(leg.cost), 12, "six hexes of two points")
+	assert_eq(int(leg.cost), 4, "two hexes of two points")
 	assert_eq(int(leg.points_after), int(leg.points_before) - int(leg.cost))
-	assert_true(_has_line(p, "Walks 6 hexes now: 12 of 12 move points, 0 left."), str(_lines_text(p)))
+	assert_true(_has_line(p, "Walks 2 hexes now: 4 of 12 move points, 8 left."), str(_lines_text(p)))
 	assert_true(_has_line(p, "Stops at "), "the stop of a route longer than the season")
 	assert_true(_lines_text(p).any(func(t: String) -> bool: return t.contains("walks on at End turn, there in ")))
 
@@ -439,13 +439,13 @@ func test_an_army_of_a_country_at_peace_in_sight_blocks_the_leg() -> void:
 	var g := MovesFixture.duel()
 	var a := _home(g)
 	var route: Array = _leg(g, a, FAR_GOAL).hexes
-	ArmyFixture.army(g, &"GEN", route[2], 0, 1)
+	ArmyFixture.army(g, &"GEN", route[1], 0, 1)
 	Sight.refresh(g)
 	g.version += 1
 	var p := _leg(g, a, FAR_GOAL)
 	assert_true(bool(p.verdict.ok), str(p.verdict.reason))
 	assert_eq(p.leg.why, &"blocked")
-	assert_eq(p.leg.hexes, route.slice(0, 2), "it stops before the hex held")
+	assert_eq(p.leg.hexes, route.slice(0, 1), "it stops before the hex held")
 	assert_true(_has_line(p, "Stops at "))
 
 
@@ -467,8 +467,9 @@ func test_risks_enemy_land_and_out_of_supply_follow_the_leg_end() -> void:
 
 func test_an_army_the_viewer_does_not_see_makes_no_risk_and_no_stop() -> void:
 	# P: a risk or a leg end that moves with an unseen army. The Milanese army on the goal (7, 4) is out of Savoy's sight.
+	# Knights (kind 2, 16 points) start beside the Milanese land (6, 7) and walk the two hexes to it in one season.
 	var g := MovesFixture.duel()
-	var a := _home(g)
+	var a := ArmyFixture.army(g, MovesFixture.SAVOY, Vector2i(6, 7), 2, 1)
 	var near := MovesFixture.named(g, MovesFixture.NAME_NEAR)
 	assert_false(Knowledge.sees(g, MovesFixture.SAVOY, near.hex), "the fixture's army is out of sight")
 	var p := _leg(g, a, near.hex)
@@ -584,10 +585,10 @@ func test_north_italy_gives_no_fog_leg() -> void:
 # The duel declared by Savoy this season (MovesFixture.declared_now). A Savoyard army on (4, 7) walks east: (5, 7), (6, 7) are
 # Savoy's, (7, 8) and (7, 9) Milan's, (6, 9) beyond them Savoy's again.
 
-const WARNED_START := Vector2i(4, 7)
-const WARNED_LAST := Vector2i(6, 7)
+const WARNED_START := Vector2i(5, 9)
+const WARNED_LAST := Vector2i(6, 9)
 const WARNED_ENEMY := Vector2i(7, 9)
-const WARNED_BEYOND := Vector2i(6, 9)
+const WARNED_BEYOND := Vector2i(6, 7)
 const WARNED_WORDS := "You declared war on the Duchy of Milan this season. Your armies may not enter its land until next season."
 const WARNED_HINT := "Hint: march to your own or unclaimed land, or wait for the next season."
 
@@ -638,7 +639,7 @@ func test_a_march_across_the_declared_land_stops_at_the_border() -> void:
 	assert_true(bool(p.verdict.ok), str(p.verdict.reason))
 	var leg: Dictionary = p.leg
 	assert_eq(leg.why, &"warned")
-	assert_eq(leg.hexes, [Vector2i(5, 7), WARNED_LAST] as Array[Vector2i], "P: the leg ends before the border")
+	assert_eq(leg.hexes, [WARNED_LAST] as Array[Vector2i], "P: the leg ends before the border")
 	assert_eq(leg.end, WARNED_LAST)
 	assert_eq(leg.border, MovesFixture.MILAN)
 	assert_eq(int(leg.points_after), before - int(leg.cost), "P: the points left are kept")

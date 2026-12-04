@@ -28,7 +28,7 @@ const SIEGE_BUTTON := "Show siege"
 ## The placeholder boxes' example rows (TileBoxes; your own land only).
 const PEOPLE_CLASSES: Array = [["Peasants", 0.72], ["Craftsmen", 0.18], ["Merchants", 0.07], ["Clergy", 0.03]]
 const NEEDED_ROWS: Array = [["Hemp", "short 1"], ["Timber", "met"], ["Salt", "met"], ["Wine", "met"]]
-const TRADE_ROWS: Array = [["Market", "local fair"], ["Sells", "grain, cloth"], ["Buys", "hemp, salt"], ["Roads", "2 paved"]]
+const TRADE_ROWS: Array = [["Market", "local fair"], ["Sells", "grain, cloth"], ["Buys", "hemp, salt"]]
 const HAPPENINGS_ROWS: Array = [["Spring", "Fair held"], ["Winter", "Hard frost"], ["Autumn", "Mill built"],
 	["Summer", "Levy raised"]]
 

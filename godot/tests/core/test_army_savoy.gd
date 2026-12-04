@@ -9,6 +9,7 @@ extends GutTest
 const SAV := &"SAV"
 const TURIN := Vector2i(5, 9)
 const VERCELLI := Vector2i(6, 9)
+const SUSA := Vector2i(4, 9)
 const MONT_CENIS := Vector2i(3, 9)
 const SADDLE := Vector2i(3, 7)
 const AOSTA := Vector2i(3, 8)
@@ -157,17 +158,17 @@ func test_b_ordered_to_vercelli_with_no_points_left_it_walks_the_bridge_at_the_e
 # ----- (c): across the Little St Bernard, through Turin ---------------------------------------------------------------
 
 
-func test_c_the_route_to_aosta_by_turin_costs_fifteen_and_waits_for_spring() -> void:
+func test_c_the_route_to_aosta_by_turin_costs_twenty_two_and_waits_for_spring() -> void:
+	# Without roads the cheapest route is by Turin and the Mont Cenis road (not the Little St Bernard), so the closed edge is Mont Cenis.
 	_g.turn = AUTUMN_1480
 	var a := ArmyFixture.army(_g, SAV, VERCELLI, 0, 2, SPRING_1480)
 	var plan := Movement.plan(_g, a, AOSTA)
 	assert_true(bool(plan["ok"]))
-	assert_eq(int(plan["cost"]), 15, "the route by Turin costs 15 points")
+	assert_eq(int(plan["cost"]), 22, "the route by Turin costs 22 points (no road)")
 	assert_true(bool(Movement.march(_g, {"army": a.id, "goal": AOSTA, "tag": SAV}).ok))
-	assert_eq(a.hex, SADDLE, "ten points to the saddle now; the step of five waits")
-	Season.run(_g)  # the End turn of autumn: winter's leg, the pass edge closed by snow
-	assert_eq(a.hex, SADDLE)
-	assert_eq(a.waiting, Movement.WHY_WINTER, "it waits for spring")
+	assert_eq(a.hex, SUSA, "ten points: Turin and Susa now; the Mont Cenis step waits")
+	Season.run(_g)  # the End turn of autumn: winter's leg walks on to Mont Cenis; the edge to Aosta is closed by snow
+	assert_eq(a.hex, MONT_CENIS)
 	Season.run(_g)  # the End turn of winter: spring 1481's leg crosses the pass edge (R22a)
 	assert_eq(a.hex, AOSTA)
 	assert_eq(a.order, Army.ORDER_HOLD)

@@ -56,7 +56,8 @@ func test_b_across_the_po_on_the_wooden_bridge() -> void:
 	assert_eq(a.order, Army.ORDER_HOLD, "it holds at Vercelli")
 
 
-func test_c_across_the_little_st_bernard_waits_for_spring() -> void:
+func test_c_across_the_mont_cenis_waits_for_spring() -> void:
+	# Without roads the cheapest way to Aosta is by Susa and the Mont Cenis road, so the closed pass is Mont Cenis (see test_army_savoy).
 	_g.turn = AUTUMN_1480
 	var a := ArmyFixture.army(_g, SAV, VERCELLI, 0, 2, SPRING_1480)
 	assert_true(bool(Movement.march(_g, {"army": a.id, "goal": AOSTA, "tag": SAV}).ok))
@@ -67,24 +68,23 @@ func test_c_across_the_little_st_bernard_waits_for_spring() -> void:
 		route.append(h as Vector2i)
 	for i: int in a.route:
 		route.append(_g.map.hex_of(i))
-	var expected := _path([TURIN, Vector2i(5, 8), Vector2i(4, 7), SADDLE, AOSTA])
-	assert_eq(route, expected, "the 15-point route by Turin and the Little St Bernard")
+	var expected := _path([TURIN, SUSA, MONT_CENIS, AOSTA])
+	assert_eq(route, expected, "the 22-point route by Turin and the Mont Cenis road (no road)")
 	# moves in the month (R5): the act walks autumn's leg at once.
-	assert_eq(a.hex, SADDLE, "autumn walks ten points to the saddle; the 5-point step waits")
+	assert_eq(a.hex, SUSA, "autumn walks Turin and Susa; the 9-point step to Mont Cenis waits")
 	MovementPhase.season(_g)
-	assert_eq(a.hex, SADDLE, "moves in the month (R22): the phase of the same season has no step its two points pay")
+	assert_eq(a.hex, SUSA, "moves in the month (R22): the phase of the same season has no step its four points pay")
 	_g.turn = WINTER_1480
 	Allowance.refill(_g)  # moves in the month: ready_units refills the points
 	MovementPhase.season(_g)
-	assert_eq(a.hex, SADDLE, "winter: the pass edge is closed by snow")
-	assert_eq(a.waiting, Movement.WHY_WINTER)
+	assert_eq(a.hex, MONT_CENIS, "winter: the walk reaches Mont Cenis and stands there; the edge to Aosta is closed by snow")
 	_g.turn = SPRING_1481
 	Allowance.refill(_g)  # moves in the month: ready_units refills the points
 	MovementPhase.season(_g)
 	assert_eq(a.hex, AOSTA, "spring 1481 crosses the pass edge")
 	assert_eq(a.order, Army.ORDER_HOLD)
 	var walk := _moved(a.id)
-	assert_eq(walk.size(), 2, "one walk in autumn and one in spring")
+	assert_eq(walk.size(), 3, "one walk each in autumn, winter and spring")
 
 
 func test_d_the_mont_cenis_saddle_is_reached_in_one_season() -> void:
