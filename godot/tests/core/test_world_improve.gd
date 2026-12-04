@@ -78,7 +78,7 @@ func test_the_cell_rules_put_each_family_on_its_ground() -> void:
 	var rock := {"cover": WorldCover.ROCK, "height_m": 1500.0, "climate": "snow", "place_distance": 2, "town_distance": 2, "river": false, "coast": false}
 	assert_true(ImproveRules.cell_allowed(ImproveRules.MINES, 2, rock), "a mine on rock")
 	assert_true(ImproveRules.cell_allowed(ImproveRules.MINES, 3, rock), "the smelter needs only a town within two hexes (no road)")
-	var lone_rock := rock.merged({"town_distance": 3})
+	var lone_rock := rock.merged({"town_distance": 3}, true)
 	assert_false(ImproveRules.cell_allowed(ImproveRules.MINES, 3, lone_rock), "the smelter needs a town within two hexes")
 	assert_false(ImproveRules.cell_allowed(ImproveRules.VINEYARD, 1, rock), "no vines on rock")
 	for f: int in range(1, ImproveRules.FAMILIES):

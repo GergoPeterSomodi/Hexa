@@ -12,7 +12,7 @@ look. Numbers marked *example* are placeholders: the M4 district-economy design 
 
 | Where | Fact |
 |---|---|
-| `core/systems/improve*.gd`, `world_improve.gd` | Build, upgrade, clear are instant check/do pairs giving `{ok, reason}`; one event, `hex_changed`. Settlements 1-5 (hamlet to city), castles and goods 1-3; level 2 needs a place within two hexes or a road, level 3 a town within two; pair rules |
+| `core/systems/improve*.gd`, `world_improve.gd` | Build, upgrade, clear are instant check/do pairs giving `{ok, reason}`; one event, `hex_changed`. Settlements 1-5 (hamlet to city), castles and goods 1-3; level 2 needs a place within two hexes, level 3 a town within two; pair rules |
 | `core/state/map_state.gd` | Play state is `main_use` and `level` only: no money, people, works, seasons or history |
 | `core/defs/map_data.gd` | Per hex: cover, height, `climate` (snow, frost, mild: the winter slot), `fertility` and `ore` (**all zero** today), pass, place. Per edge: river, road |
 | `data/maps/north_italy.tres` | **Genoa (8, 13) is level 4, a walled town** (castle 2, port, mild winter). Savona (6, 13) and Cuneo (5, 13) are level 3 towns side by side. (7, 12): farmland, 665 m, frost winter, river on its west edge, no road |
@@ -214,7 +214,7 @@ The seasons add up: −2, −3, +28, −1 = +22 a year. Payback from Spring 1481
 **Genoa is already level 4 in `north_italy.tres`**, so its card is 4 → 5; the 3 → 4 case is Savona's, which the rules refuse.
 
 - "Genoa: walled town to city (level 4 → 5)." "600 ducats · 40 stone · 20 timber · 8 seasons (ready Spring 1482)."
-  "✓ highway", "✓ food to spare in the market (23 a season)", "✓ work slot 1 of 2".
+  "✓ food to spare in the market (23 a season)", "✓ work slot 1 of 2".
 - Brings, a season: "People room 70,000 → 100,000", "Taxes on people 38 → 52 ▲ +14", "Jobs for burghers ▲ +3,000",
   "Sight 2 → 3 hexes", "Market reach 3 → 4 hexes", "Upkeep 6 → 11 ▼ −5". Each season alike; port dues 30 % lower in
   winter. Ring: "2 passes, 1 wood, 1 sea: nothing to lift."

@@ -389,7 +389,7 @@ says so each time you try.
   - Each has its own move cost, defense and population.
   - Vineyards, pastures and plantations show what farmland grows.
 - **Rivers** (Rhine, Danube, Loire, Nile, Mississippi...): river land holds more people, and marching along a river costs one move less.
-- **Roads** join each country's towns and its neighbours' capitals. Along a road, every hex costs one move.
+- **Roads** join each country's towns and its neighbours' capitals. Roads are drawn on the map but change no rule.
 - **Edge-matched tiles:** coasts, rivers, roads, bridges, town walls, towns and castles come from a wave function collapse tileset (`wfctiles.py`).
   - Every tile has a socket on each of its six edges, so coastlines, rivers and roads always join across hexes.
   - Settlements grow from hamlet to great city, and coastal towns get harbours.

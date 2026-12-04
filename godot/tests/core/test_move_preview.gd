@@ -582,8 +582,8 @@ func test_north_italy_gives_no_fog_leg() -> void:
 
 
 # --- fair warning (moves-build-spec.md R73; MV20) -------------------------------------------------------------------------
-# The duel declared by Savoy this season (MovesFixture.declared_now). A Savoyard army on (4, 7) walks east: (5, 7), (6, 7) are
-# Savoy's, (7, 8) and (7, 9) Milan's, (6, 9) beyond them Savoy's again.
+# The duel declared by Savoy this season (MovesFixture.declared_now). A Savoyard army on (5, 9) (WARNED_START) walks to (6, 9),
+# the last hex before Milan's land; (6, 7) lies beyond the border.
 
 const WARNED_START := Vector2i(5, 9)
 const WARNED_LAST := Vector2i(6, 9)

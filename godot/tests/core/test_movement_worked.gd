@@ -87,6 +87,19 @@ func test_c_across_the_mont_cenis_waits_for_spring() -> void:
 	assert_eq(walk.size(), 3, "one walk each in autumn, winter and spring")
 
 
+func test_e_a_winter_march_from_mont_cenis_waits_for_spring() -> void:
+	_g.turn = WINTER_1480
+	var a := ArmyFixture.army(_g, SAV, MONT_CENIS, 0, 2, SPRING_1480)
+	assert_true(bool(Movement.march(_g, {"army": a.id, "goal": AOSTA, "tag": SAV}).ok))
+	assert_eq(a.hex, MONT_CENIS, "the closed edge to Aosta is not crossed in winter")
+	assert_eq(a.waiting, Movement.WHY_WINTER, "it waits for spring at the closed pass")
+	_g.turn = SPRING_1481
+	Allowance.refill(_g)  # moves in the month: ready_units refills the points
+	MovementPhase.season(_g)
+	assert_eq(a.hex, AOSTA, "spring 1481 moves on over the pass")
+	assert_eq(a.order, Army.ORDER_HOLD)
+
+
 func test_d_the_mont_cenis_saddle_is_reached_in_one_season() -> void:
 	var a := ArmyFixture.army(_g, SAV, TURIN, 0, 2, SPRING_1480)
 	assert_true(bool(Movement.march(_g, {"army": a.id, "goal": MONT_CENIS, "tag": SAV}).ok))
