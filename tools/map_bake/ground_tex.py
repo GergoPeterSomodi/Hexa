@@ -2,13 +2,16 @@
 swatches (batch ground-1: grassland-1.png, farmland-1.png, ... one picture a cover) into eight seamless, evenly lit textures
 the game loads as one Texture2DArray (godot/shell/mapview/ground_textures.gd).
 
-Per swatch: crop to a square and resize to SIZE (1024); even out the brightness (a slow light slope is divided away, the
-colour mean is kept); make it seamless by a mirror blend of the edges (each border band is mixed with its own mirror image, so
-the two sides of every edge are the same pixels); write the grain (stones and tufts high, hollows low) into the alpha channel,
-which the shader reads to let grass creep between stones. Writes <cover>.png, manifest.json (a sha of every texture and the
-swatch it came from) and provenance.json (where the pictures come from) into the output folder.
+Per swatch: crop to a square and resize to SIZE (1024); even out the brightness (a slow light slope is divided away); make it
+seamless by a mirror blend of the edges (each border band is mixed with its own mirror image, so the two sides of every edge
+are the same pixels); write the grain (stones and tufts high, hollows low) into the alpha channel, which the shader reads to
+let grass creep between stones. With --detail (the default of the bake) the picture is not used for its colour: its fine
+light is turned into a detail map centred on 1.0 (+/- DETAIL_AMP at the strongest) and multiplied into the cover's own flat
+colour (FLAT, today's tiles colours), so the hue and the brightness of each cover are the tiles' and the picture gives grain.
+Writes <cover>.png, manifest.json (a sha of every texture and the swatch it came from) and provenance.json (where the pictures
+come from) into the output folder.
 
-    python tools/map_bake/ground_tex.py --src C:/hxr/gemini/out/ground-1 --out godot/assets/map/ground
+    python tools/map_bake/ground_tex.py --src C:/hxr/gemini/out/ground-1 --out godot/assets/map/ground --detail
     python tools/map_bake/ground_tex.py --check            # the manifest matches the files and every texture has a source entry
 
 Needs numpy and pygame (no PIL). A cover without a swatch is skipped (the game then uses a flat colour for it).
@@ -29,6 +32,8 @@ import pygame
 COVERS = ["farmland", "grassland", "woods", "marsh", "rock", "snow", "tundra", "sand"]  # MapTiles.COVERS order
 SIZE = 1024
 TEX_PX = 512                 # map px one texture spans (ground_blend.gdshader tex_px): two texels a map px at 1,024
+DETAIL_AMP = 0.16            # --detail: the fine light moves a cover's colour by this share either way at the strongest
+DETAIL_SIGMA = 120.0         # --detail: the fine light is the picture less a blur of size / DETAIL_SIGMA (about 8 px at 1,024)
 BAND = 0.18                  # width of the mirror-blended border band, a share of the size
 SEAM_LIMIT = 1.6             # edge difference over the usual difference of two neighbouring columns
 # Today's baked summer ground colours (tools/worldmap/tileset_bake/flat_tiles.py), the target of --match-palette.
@@ -129,18 +134,24 @@ def grain_of(img):
     return np.clip(0.5 + high / (4.0 * spread), 0.0, 1.0)
 
 
-def match_palette(img, cover):
-    """Scale the texture so its mean light is that of today's flat ground colour of the cover (hue kept)."""
-    want = float(luminance(np.array(FLAT[cover], dtype=np.float64)))
-    have = float(luminance(img).mean())
-    return (img * (want / max(have, 1.0))).clip(0, 255)
+def detail_colour(img, cover):
+    """The cover's own flat colour, lit by the swatch's fine light only: a detail map centred on 1.0 (its mean is 1.0, its
+    strongest share DETAIL_AMP either way), so the hue and the brightness are the tiles' and the picture gives the grain."""
+    lum = luminance(img)
+    fine = lum - blur(lum, img.shape[0] / DETAIL_SIGMA)
+    z = np.clip(fine / (3.0 * max(float(np.std(fine)), 1e-3)), -1.0, 1.0)
+    detail = 1.0 + DETAIL_AMP * z
+    detail /= detail.mean()
+    return np.array(FLAT[cover], dtype=np.float64)[None, None, :] * detail[..., None]
 
 
-def texture(src_path, size, cover=None, match=False):
+def texture(src_path, size, cover=None, detail=False):
     """The finished texture (h, w, 4) uint8 and its numbers, from one swatch."""
-    img = even_out(square(load(src_path), size))
-    if match and cover in FLAT:
-        img = match_palette(img, cover)
+    img = square(load(src_path), size)
+    if detail and cover in FLAT:
+        img = detail_colour(img, cover)
+    else:
+        img = even_out(img)
     img = seamless(img)
     grain = grain_of(img)
     rgba = np.dstack([img.clip(0, 255).round(), (grain * 255.0).round()]).astype(np.uint8)
@@ -167,7 +178,7 @@ def find_source(src_dir, cover, variant):
     return path if path.exists() else None
 
 
-def bake(src_dir, out_dir, size, variant, match=False):
+def bake(src_dir, out_dir, size, variant, detail=False):
     pygame.init()
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -177,14 +188,14 @@ def bake(src_dir, out_dir, size, variant, match=False):
         if src is None:
             print(f"{cover}: no swatch {cover}-{variant}.png in {src_dir}: skipped (the game uses a flat colour)")
             continue
-        rgba, numbers = texture(src, size, cover, match)
+        rgba, numbers = texture(src, size, cover, detail)
         if numbers["seam"] > SEAM_LIMIT:
             raise SystemExit(f"{cover}: the seam is still visible (ratio {numbers['seam']} over {SEAM_LIMIT})")
         save_png(rgba, out_dir / f"{cover}.png")
         covers[cover] = {"file": f"{cover}.png", "source": src.name, "source_sha": sha_file(src), "sha": sha_pixels(rgba), **numbers}
         sources.append({"file": src.name, "sha": covers[cover]["source_sha"], "cover": cover})
         print(f"{cover}: {src.name} -> {cover}.png  seam {numbers['seam']}  grain {numbers['grain_mean']}  mean {numbers['mean']}")
-    manifest = {"schema": SCHEMA, "size": size, "tex_px": TEX_PX, "covers": covers}
+    manifest = {"schema": SCHEMA, "size": size, "tex_px": TEX_PX, "mode": "detail" if detail else "evened", "covers": covers}
     (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=1) + "\n")
     provenance = {"schema": SCHEMA, "source": SOURCE, "date": DATE,
                   "note": "Swatches made by an image model, then made seamless, evened out and given a grain channel by tools/map_bake/ground_tex.py. "
@@ -228,12 +239,12 @@ def main(argv):
     ap.add_argument("--out", default=str(ROOT / "godot" / "assets" / "map" / "ground"))
     ap.add_argument("--size", type=int, default=SIZE)
     ap.add_argument("--variant", type=int, default=1, help="which swatch of each cover (grassland-<variant>.png)")
-    ap.add_argument("--match-palette", action="store_true", help="scale each texture to the mean light of today's flat ground colour")
+    ap.add_argument("--detail", action="store_true", help="the cover's flat colour lit by the picture's fine grain only (see detail_colour)")
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args(argv)
     if args.check:
         return check(args.out)
-    bake(args.src, args.out, args.size, args.variant, args.match_palette)
+    bake(args.src, args.out, args.size, args.variant, args.detail)
     return 0
 
 

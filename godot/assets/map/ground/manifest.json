@@ -1,0 +1,99 @@
+{
+ "schema": "hexa-godot/ground-tex/1",
+ "size": 1024,
+ "tex_px": 512,
+ "mode": "detail",
+ "covers": {
+  "farmland": {
+   "file": "farmland.png",
+   "source": "farmland-1.png",
+   "source_sha": "0bf5aafee31ebcbcc011f7a6ae9364d67f8706af94dd068437ba334923492d9f",
+   "sha": "5724689b2323843f93b93a979b1adda7f3f24cbe12ab3b92e4a2c936702f8c9d",
+   "seam": 0.0,
+   "grain_mean": 0.509,
+   "mean": [
+    178,
+    198,
+    98
+   ]
+  },
+  "grassland": {
+   "file": "grassland.png",
+   "source": "grassland-1.png",
+   "source_sha": "0c69c0f32af66b1ce02a9f81dc40fa827de06e4d1a4bb1d166f54a2fb05898fe",
+   "sha": "bdaecddf9dac960ceffdf5d5fe6d79607446d8f31048ff0d578994bde7bc7ebe",
+   "seam": 0.0,
+   "grain_mean": 0.502,
+   "mean": [
+    146,
+    186,
+    86
+   ]
+  },
+  "woods": {
+   "file": "woods.png",
+   "source": "woods-1.png",
+   "source_sha": "24e201ae3a178bff8bac3d6137d5e92fe65085e6e44c5f8373f4aaa5b51422f6",
+   "sha": "429b4a4bb970d00b945af692cd087550b542975ed293ace90fec70fe6b6d54c6",
+   "seam": 0.0,
+   "grain_mean": 0.498,
+   "mean": [
+    112,
+    164,
+    78
+   ]
+  },
+  "marsh": {
+   "file": "marsh.png",
+   "source": "marsh-1.png",
+   "source_sha": "8e2a0b5f2ee49062b1d3e7aa02d7e2d373bf0b7fadf0b6cf19052dccc467fe59",
+   "sha": "ea2327538b82882b1dc941e5e54bd86f0f2974250ef29aa16b920077aa9036ca",
+   "seam": 0.0,
+   "grain_mean": 0.509,
+   "mean": [
+    128,
+    162,
+    98
+   ]
+  },
+  "rock": {
+   "file": "rock.png",
+   "source": "rock-1.png",
+   "source_sha": "4e234894976c76a617c349df26602902214a18b780fab233ab6841cb23638a14",
+   "sha": "1171c3e06d5d71f08bf0ca1ceb9dbe6943b15948b6e6bd58ebb6997e672ed88d",
+   "seam": 0.0,
+   "grain_mean": 0.512,
+   "mean": [
+    170,
+    156,
+    130
+   ]
+  },
+  "snow": {
+   "file": "snow.png",
+   "source": "snow-1.png",
+   "source_sha": "da98d7bb3ed974b59ee4768413b3e45c09a4489470d552caba3819142e61ff2a",
+   "sha": "90f63227a27e7225a80929ffa80745ff95469daf28f15d9352bf9c691a8f51a3",
+   "seam": 0.0,
+   "grain_mean": 0.506,
+   "mean": [
+    172,
+    160,
+    138
+   ]
+  },
+  "tundra": {
+   "file": "tundra.png",
+   "source": "tundra-1.png",
+   "source_sha": "613a588b82f603ae93dabef37c64b649cef61d8282c5d7fa6af46ae53d99e861",
+   "sha": "4fd202115fe7bc4ec075a6468675dfa749e3dfcdf017183296041c813375f702",
+   "seam": 0.0,
+   "grain_mean": 0.504,
+   "mean": [
+    150,
+    160,
+    112
+   ]
+  }
+ }
+}

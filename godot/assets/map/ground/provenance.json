@@ -1,0 +1,43 @@
+{
+ "schema": "hexa-godot/ground-tex/1",
+ "source": "Gemini image generation via Antigravity, batch ground-1",
+ "date": "2026-12-04",
+ "note": "Swatches made by an image model, then made seamless, evened out and given a grain channel by tools/map_bake/ground_tex.py. No prompt names an artist, a game or a brand; no reference picture is anything but our own art.",
+ "pictures": [
+  {
+   "file": "farmland-1.png",
+   "sha": "0bf5aafee31ebcbcc011f7a6ae9364d67f8706af94dd068437ba334923492d9f",
+   "cover": "farmland"
+  },
+  {
+   "file": "grassland-1.png",
+   "sha": "0c69c0f32af66b1ce02a9f81dc40fa827de06e4d1a4bb1d166f54a2fb05898fe",
+   "cover": "grassland"
+  },
+  {
+   "file": "woods-1.png",
+   "sha": "24e201ae3a178bff8bac3d6137d5e92fe65085e6e44c5f8373f4aaa5b51422f6",
+   "cover": "woods"
+  },
+  {
+   "file": "marsh-1.png",
+   "sha": "8e2a0b5f2ee49062b1d3e7aa02d7e2d373bf0b7fadf0b6cf19052dccc467fe59",
+   "cover": "marsh"
+  },
+  {
+   "file": "rock-1.png",
+   "sha": "4e234894976c76a617c349df26602902214a18b780fab233ab6841cb23638a14",
+   "cover": "rock"
+  },
+  {
+   "file": "snow-1.png",
+   "sha": "da98d7bb3ed974b59ee4768413b3e45c09a4489470d552caba3819142e61ff2a",
+   "cover": "snow"
+  },
+  {
+   "file": "tundra-1.png",
+   "sha": "613a588b82f603ae93dabef37c64b649cef61d8282c5d7fa6af46ae53d99e861",
+   "cover": "tundra"
+  }
+ ]
+}
