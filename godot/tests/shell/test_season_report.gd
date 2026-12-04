@@ -77,7 +77,7 @@ func test_every_section_of_the_fixture_is_drawn_with_its_count() -> void:
 		var heading := report.sheet().section_box(id).get_parent().get_node("Heading") as Label
 		assert_eq(heading.text, section["title"])
 	var nav := report.sheet().nav()
-	assert_eq(_count_of(nav.button_for(&"before")), "3")
+	assert_eq(_count_of(nav.button_for(&"before")), "4")  # Re-pinned 2026-12-04 (roads removed; 0943827 world): four before-the-season items (was 3).
 	assert_eq(_count_of(nav.button_for(&"goods")), "6")
 	assert_eq(_count_of(nav.button_for(&"works")), "1")
 	assert_eq(_count_of(nav.button_for(&"orders")), "3")

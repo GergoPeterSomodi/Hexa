@@ -272,7 +272,7 @@ func _question_2(vp: SubViewport, app: App) -> int:
 	return _inputs
 
 
-## 3. Which good runs short? L, Goods: the first row is Salt, none left, and the note says none of your land makes it.
+## 3. Which good runs short? L, Goods: the first row is Olive oil, none left, and the note says none of your land makes it.
 func _question_3(vp: SubViewport, app: App) -> int:
 	await _bare_map(vp, app)
 	_press(vp, &"game_ledger")
@@ -284,9 +284,9 @@ func _question_3(vp: SubViewport, app: App) -> int:
 	await _wait_frames(3)
 	var tab := study.current_page().get_node("goods") as EconomyGoodsTab
 	var row := tab.table().row_name(int(tab.table().sorted_ids()[0]))
-	assert_true(row.begins_with("Salt"), row)
+	assert_true(row.begins_with("Olive oil"), row)  # Re-pinned 2026-12-04 (roads removed): the road-free world's first short good is olive oil, not salt.
 	assert_true(row.contains("none left"), row)
-	assert_eq(tab.note_label().text, "Your towns need 1 salt a season; none of your land makes it.")
+	assert_eq(tab.note_label().text, "Your towns need 1 olive oil a season; none of your land makes it.")
 	return _inputs
 
 
@@ -310,7 +310,7 @@ func _question_4(vp: SubViewport, app: App) -> int:
 	var words := _words(study.current_page())
 	# North Italy starts fully discovered (fog build, spec 7): every country is known, its numbers exact, no unknown count.
 	assert_true(words.contains("You are 8th of 13."), words)
-	assert_true(words.contains("You are 5th of 13."), words)
+	assert_true(words.contains("You are 6th of 13."), words)  # Re-pinned 2026-12-04 (roads removed; 0943827 world): Genoa's income rank is 6th (was 5th).
 	assert_true(words.contains("Savoy, Value 58") and words.contains("Milan, Value 52"), words)
 	assert_false(words.contains("unknown"), words)
 	return _inputs

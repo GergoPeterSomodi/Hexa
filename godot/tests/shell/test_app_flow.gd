@@ -642,9 +642,9 @@ func _m4_hover_card(vp: SubViewport, app: App) -> void:
 	assert_lt(card.card_rect().end.x, Hud.screen_rect(app.hud().tile_window()).position.x + 1.0, "left of the panel")
 	var marks := app.map_scene().preview_marks()
 	assert_true(marks.shown(), "the ghost and the marks are on the map")
-	# M5 D18: hands count only Genoa's own hexes, so the new woodland at (10, 13), on Genoa's edge, is staffed a little less
-	# than M4's +16 (which counted a neighbour's people): +10 a year.
-	assert_true(marks.labels().any(func(l: Dictionary) -> bool: return str(l["text"]) == "+10 timber"), str(marks.labels()))
+	# M5 D18: hands count only Genoa's own hexes. Re-pinned 2026-12-04 (roads removed): the woodland at (10, 13) gives +16 a
+	# year, the 0943827 world's figure (was +10).
+	assert_true(marks.labels().any(func(l: Dictionary) -> bool: return str(l["text"]) == "+16 timber"), str(marks.labels()))
 	card.hold(true)  # Shift
 	AppFlowHelpers.hover_out(woods)
 	await _wait_frames(2)
@@ -716,7 +716,7 @@ func _m4_begin_and_undo(vp: SubViewport, app: App) -> void:
 	assert_eq(AppFlowHelpers.ducats_shown(app), "570")
 
 
-## Checklist 7: Space: the report, 610 to 656; Open the study opens the Economy page and the report is gone.
+## Checklist 7: Space: the report, 610 to 658 (re-pinned 2026-12-04, roads removed); Open the study opens the Economy page and the report is gone.
 func _m4_report_and_study(vp: SubViewport, app: App) -> Study:
 	await _wait_until(func() -> bool: return _guard_over(app), 600)
 	var from_turn := Session.game.turn
@@ -730,8 +730,8 @@ func _m4_report_and_study(vp: SubViewport, app: App) -> Study:
 	for section: Dictionary in SeasonSummary.of(Session.game, &"GEN", 1)["sections"]:
 		if section["id"] == &"treasury":
 			treasury_total = str((section["total"] as Dictionary)["text"])
-	assert_eq(treasury_total, "610 → 656")
-	assert_true(AppFlowHelpers.labels_under(report).any(func(t: String) -> bool: return t.contains("656")), "the report shows it")
+	assert_eq(treasury_total, "610 → 658")
+	assert_true(AppFlowHelpers.labels_under(report).any(func(t: String) -> bool: return t.contains("658")), "the report shows it")
 	var open_study := report.find_child("StudyButton", true, false) as Button
 	assert_not_null(open_study, "Open the study")
 	open_study.pressed.emit()

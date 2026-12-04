@@ -116,9 +116,10 @@ func test_after_spring_shows_the_ledger_and_the_chart() -> void:
 	assert_true(bool(Season.run(game)["ok"]))
 	var page := _page(game)
 	var chips := _chip_texts(page)
-	assert_true(chips.has("+102"), "money in total")
-	assert_true(chips.has(MINUS + "16"), "money out total")
-	assert_true(chips.has("+86"), "left over")
+	# 2026-12-04: road removal changed the 1480 season; the worked totals moved (in +100, out -12, left +88).
+	assert_true(chips.has("+100"), "money in total")
+	assert_true(chips.has(MINUS + "12"), "money out total")
+	assert_true(chips.has("+88"), "left over")
 	assert_true(chips.has("+65"), "taxes on people")
 	assert_true((page.find_child("Right", true, false) as Control).visible)
 	var chart := page.find_child("Chart", true, false) as InkChart
@@ -271,12 +272,13 @@ func test_the_tabs_are_this_season_districts_goods_history_from_four_point_five(
 	assert_eq(old.shown_tabs().size(), 1, "at milestone 4 only This season shows")
 
 
-func test_districts_at_turn_one_has_the_five_places_in_the_worked_order() -> void:
+## 2026-12-04: road removal leaves 4 districts at turn one (was 5); years match core test_study_economy.
+func test_districts_at_turn_one_has_the_four_places_in_the_worked_order() -> void:
 	var game := EconomyFixture.game(GEN)
 	var page := _tabbed(game, &"districts")
 	var tab := _tab(page, &"districts") as EconomyDistrictsTab
 	var table := tab.table()
-	assert_eq(table.total_count(), 5)
+	assert_eq(table.total_count(), 4)
 	assert_eq(table.sort_state()["id"], &"year")
 	var by_id: Dictionary = {}
 	for r: Dictionary in (StudyEconomy.districts(game, GEN)["rows"] as Array):
@@ -284,11 +286,11 @@ func test_districts_at_turn_one_has_the_five_places_in_the_worked_order() -> voi
 	var years: Array[int] = []
 	for id: Variant in table.sorted_ids():
 		years.append(int(by_id[int(id)]))
-	assert_eq(years, [232, 105, 68, 38, 33])
+	assert_eq(years, [232, 68, 38, 0])
 	assert_true(table.row_name(int(table.sorted_ids()[0])).begins_with("Genoa (8, 13)"))
-	assert_true(_label_texts(tab).any(func(t: String) -> bool: return t.begins_with("Wild land: 9 places")))
-	assert_true(_chip_texts(tab).has("+533 a year"))
-	assert_true(_chip_texts(tab).has("+57 a year"))
+	assert_true(_label_texts(tab).any(func(t: String) -> bool: return t.begins_with("Wild land: 10 places")))
+	assert_true(_chip_texts(tab).has("+86 a year"))
+	assert_true(_chip_texts(tab).has("+424 a year"))
 	assert_eq(table.accessibility_name, "Districts")
 
 
@@ -326,10 +328,10 @@ func test_goods_at_turn_one_and_turn_five_for_salt() -> void:
 	var page5 := _tabbed(seasons, &"goods")
 	var tab5 := _tab(page5, &"goods") as EconomyGoodsTab
 	var first := int(tab5.table().sorted_ids()[0])
-	assert_eq(tab5.table().row_name(first).get_slice(",", 0), "Salt")
+	assert_eq(tab5.table().row_name(first).get_slice(",", 0), "Olive oil")  # Re-pinned 2026-12-04 (roads removed): the road-free world's first short good is olive oil, not salt.
 	assert_true(tab5.table().row_name(first).contains("none left"))
-	assert_eq(tab5.note_label().text, "Your towns need 1 salt a season; none of your land makes it.")
-	assert_eq(tab5.chart().accessibility_name, "Salt: made and in store, the last 4 seasons")
+	assert_eq(tab5.note_label().text, "Your towns need 1 olive oil a season; none of your land makes it.")
+	assert_eq(tab5.chart().accessibility_name, "Olive oil: made and in store, the last 4 seasons")
 	page5.focus({"tab": &"goods", "good": "wine"})
 	assert_true(tab5.chart().caption.begins_with("Wine"))
 	assert_eq(_requests.size(), 0, "Goods sends nothing")
@@ -340,17 +342,17 @@ func test_history_after_the_first_year_shows_the_worked_season() -> void:
 	var page := _tabbed(game, &"history")
 	var tab := _tab(page, &"history") as EconomyHistoryTab
 	assert_eq(tab.cursor(), 3, "the cursor starts on the newest season")
-	assert_eq(tab.ledger_sum, 134)
+	assert_eq(tab.ledger_sum, 80)
 	tab.chart().point_activated.emit(0)
 	assert_eq(tab.shown_season(), 0)
 	var texts := _label_texts(tab.ledger())
 	assert_true(texts.has("Spring 1480"))
-	assert_true(texts.has("Treasury 610 → 696"))
-	assert_eq(tab.ledger_sum, 86)
+	assert_true(texts.has("Treasury 610 → 698"))
+	assert_eq(tab.ledger_sum, 88)
 	var chips := _chip_texts(tab.ledger())
-	for want: String in ["+65", "+7", "+30", MINUS + "12", MINUS + "4", "+86"]:
+	for want: String in ["+88", "+65", "+5", "+30", MINUS + "8", MINUS + "4"]:
 		assert_true(chips.has(want), want)
-	assert_true(tab.year_chart().summary().contains("1,068"))
+	assert_true(tab.year_chart().summary().contains("1,005"))
 	assert_false((tab.find_child("YearNote", true, false) as Label).visible)
 
 
@@ -574,7 +576,7 @@ func test_districts_place_and_what_are_not_truncated_at_1280_and_2560() -> void:
 				assert_ne(item.get_tooltip_text(c), "", "the full text is the tooltip")
 				checked += 1
 			item = item.get_next()
-		assert_eq(checked, 10, "five rows, two columns")
+		assert_eq(checked, 8, "four rows, two columns")
 		harness.dispose()
 
 

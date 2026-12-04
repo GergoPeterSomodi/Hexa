@@ -85,9 +85,10 @@ func test_the_lists_show_the_exact_numbers_of_north_italy() -> void:
 	assert_eq(land[7], ["8", "Genoa (you)", "14"])
 	var income := _row_texts(_table(page, INCOME))
 	assert_eq(income.size(), 13)
-	assert_eq(income[0], ["1", "Venice", "+287"])
-	assert_eq(income[1], ["2", "Milan", "+261"])
-	assert_eq(income[5], ["6", "Genoa (you)", "+86"])
+	# Re-pinned 2026-12-04 (roads removed): the 0943827 world's income is Venice +343, Milan +287, Genoa +88 (was +287, +261, +86).
+	assert_eq(income[0], ["1", "Venice", "+343"])
+	assert_eq(income[1], ["2", "Milan", "+287"])
+	assert_eq(income[5], ["6", "Genoa (you)", "+88"])
 
 
 func test_you_are_ranked_under_both_lists() -> void:

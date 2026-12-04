@@ -72,9 +72,9 @@ func _button(page: PagePeople, node: String) -> KitButton:
 func test_head_says_the_people_and_the_expected_change() -> void:
 	var page := _page(_summer())
 	assert_eq(_label(page, "Head").text,
-		"83,285 people: 40,400 in towns, 42,885 in the countryside; room for 32,415 more.")
+		"83,186 people: 40,400 in towns, 42,786 in the countryside; room for 27,514 more.")  # Re-pinned 2026-12-04 (roads removed; 0943827 world): was 83,285.
 	var chip := page.find_child("Expected", true, false) as DeltaChip
-	assert_eq(chip.text(), "Expected this season +589")
+	assert_eq(chip.text(), "Expected this season +490")  # Re-pinned 2026-12-04 (roads removed; 0943827 world): was +589.
 
 
 func test_the_table_lists_the_settlements_highest_first() -> void:
@@ -107,7 +107,7 @@ func test_the_headers_are_the_six_columns() -> void:
 func test_the_countryside_line_and_the_food_line() -> void:
 	var page := _page(_summer())
 	assert_eq(_label(page, "Countryside").text,
-		"The countryside: 12 places, 42,885 people of 50,700 room, ▲ +185 last season.")
+		"The countryside: 12 places, 42,786 people of 45,700 room, ▲ +86 last season.")  # Re-pinned 2026-12-04 (roads removed; 0943827 world): was +185.
 	var food := _label(page, "FoodLine").text
 	assert_true(food.begins_with("Food: "), food)
 	assert_true(food.contains("Fed, "), food)

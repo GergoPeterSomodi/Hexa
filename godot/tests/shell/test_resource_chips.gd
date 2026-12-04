@@ -1,5 +1,5 @@
 ## GUT tests for the top bar's resource chips (docs/architecture/m4-build-spec.md 6.3): the Ducats and Stores values and
-## hover cards from EconomyCards (Genoa, seed 1480: 610 ducats, +86 expected), the refreshes on the bus, the click that
+## hover cards from EconomyCards (Genoa, seed 1480: 610 ducats, +88 expected), the refreshes on the bus, the click that
 ## asks for the study, the hiding in the sandbox, in the country pick and after the game ends, and the narrowing.
 extends GutTest
 
@@ -95,7 +95,7 @@ func test_ducats_chip_shows_the_treasury_and_the_expected_card() -> void:
 	assert_eq(_chips.ducats_chip().name_label().text, "Ducats")
 	var card := _chips.ducats_card()
 	assert_eq(card["title"], "Ducats")
-	assert_eq(_amount_of(card, "Expected this season"), "▲ +86", "Expected this season +86")
+	assert_eq(_amount_of(card, "Expected this season"), "▲ +88", "Expected this season +88")  # Re-pinned 2026-12-04 (roads removed; 0943827 world): was +86.
 	var lines := card["lines"] as Array
 	assert_eq((lines[0] as Array)[0], "No season has ended yet.", "no season has ended yet")
 	assert_eq(str((lines[-1] as Array)[0]), "L: the Economy page", "the hint is the last row")

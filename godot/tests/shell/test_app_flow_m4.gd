@@ -8,6 +8,9 @@ extends GutTest
 const APP_SCENE := preload("res://shell/app/app.tscn")
 const GENOA := Vector2i(8, 13)
 const VINEYARD := Vector2i(7, 12)
+# Re-pinned 2026-12-04 (roads removed): the vineyard's stage 3 is refused by the hemp third stage at (7, 11), so the upgrade
+# test uses the copper mine at (5, 15), which can go to stage 2 in the road-free world.
+const UPGRADE := Vector2i(5, 15)
 const WOODS := Vector2i(10, 13)
 
 var _prev_game: Game = null
@@ -104,7 +107,7 @@ func test_u_with_confirm_works_always_opens_the_card_and_begins_nothing() -> voi
 	var vp := env["vp"] as SubViewport
 	var app := env["app"] as App
 	app.settings().set_value("game/confirm_works", "always")
-	await _u_on(app, vp, VINEYARD)
+	await _u_on(app, vp, UPGRADE)
 	var card := app.stack().top() as WorksPreview
 	assert_not_null(card, "Always: the card opens")
 	assert_eq(str(card.shown_option()["action"]), "upgrade")
@@ -129,7 +132,7 @@ func test_u_with_confirm_works_off_begins_the_work_at_once() -> void:
 	var vp := env["vp"] as SubViewport
 	var app := env["app"] as App
 	app.settings().set_value("game/confirm_works", "off")
-	await _u_on(app, vp, VINEYARD)
+	await _u_on(app, vp, UPGRADE)
 	assert_eq(app.stack().count(), 0, "Off: no card")
 	assert_eq(Session.game.state.works.size(), 1, "the upgrade began")
 	assert_true(AppFlowHelpers.has_toast(app, "Work begun"), str(AppFlowHelpers.toasts(app)))

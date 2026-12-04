@@ -70,17 +70,24 @@ func test_a_name_with_no_land_clear_of_the_cover_is_still_written() -> void:
 	assert_eq(_of(_show(labels, g, WHOLE_PX), ParchmentLabels.KIND_COUNTRY).size(), 13, "under it, as before")
 
 
+## The lines for the goods icons in `items` that lie on a country name: one per name and icon.
+func _icon_overlaps(items: Array[Dictionary], good: StringName) -> Array[String]:
+	var over: Array[String] = []
+	for item: Dictionary in _of(items, ParchmentLabels.KIND_COUNTRY):
+		for icon: Dictionary in _of(items, ParchmentLabels.KIND_ICON):
+			if _meets(icon["rect"], item):
+				over.append("%s under the %s icon at %s" % [item["text"], good, icon["hex"]])
+	return over
+
+
 ## [country names under an icon of the good, the names' sizes by text].
 func _icon_case(labels: ParchmentLabels, g: Game, good: StringName) -> Array:
 	labels.set_good(g.defs.good_id(good))
 	var items := _show(labels, g, WHOLE_PX)
-	var over: Array[String] = []
+	var over := _icon_overlaps(items, good)
 	var sizes: Dictionary = {}
 	for item: Dictionary in _of(items, ParchmentLabels.KIND_COUNTRY):
 		sizes["%s %s" % [item["text"], (item["hex"] as Vector2i).x < 6]] = item["size"]
-		for icon: Dictionary in _of(items, ParchmentLabels.KIND_ICON):
-			if _meets(icon["rect"], item):
-				over.append("%s under the %s icon at %s" % [item["text"], good, icon["hex"]])
 	assert_eq(_of(items, ParchmentLabels.KIND_ICON).size(), ParchmentView.count_of(g, GEN, g.defs.good_id(good)),
 		"%s: every district has its icon" % good)
 	return [over, sizes]
@@ -95,18 +102,27 @@ func test_country_names_slide_off_the_goods_icons_without_shrinking() -> void:
 	labels.set_mode(MapModes.Mode.GOODS)
 	for good: StringName in [&"grain", &"oil", &"wine", &"salt", &"hemp", &"wool", &"stone"]:
 		var found := _icon_case(labels, g, good)
-		# RQ8b: Bologna is the Papal States' capital now; its dot and name leave the country's name no clear room in the
-		# stone view, so the last search puts it under the stone icon of (19, 16) (the layout's own fallback).
+		# 2026-11-27 amendment (R10): a goods icon with no free spot because of a country name is drawn over that name.
+		# In the road-free world (2026-12-04) two districts of the Papal States have no such spot: grain (20, 16) and
+		# oil (18, 15). The stone fallback at (19, 16) of the old world is gone: that district finds a spot clear of names.
 		var under: Array[String] = []
-		if good == &"stone":
-			under.append("Papal States under the stone icon at (19, 16)")
-		assert_eq(found[0], under, "%s: no icon covers a name's letters" % good)
+		if good == &"grain":
+			under.append("Papal States under the grain icon at (20, 16)")
+		elif good == &"oil":
+			under.append("Papal States under the oil icon at (18, 15)")
+		assert_eq(found[0], under, "%s: an icon covers a name's letters only where the amendment allows" % good)
 		assert_eq(found[1], plain, "%s: no name shrinks for an icon" % good)
-	var faulty := _labels(g, NoCare.new())
-	faulty.set_mode(MapModes.Mode.GOODS)
-	var wine: Array = _icon_case(faulty, g, &"wine")
-	assert_true((wine[0] as Array).any(func(line: String) -> bool: return line.begins_with("Austria")),
-		"(P) the wine icon over Austria is reported")
+
+## (P) The checker itself, on a synthetic layout whose icon certainly lies on a name (no world needed): the overlap is
+## reported; an icon clear of the name is not.
+func test_the_overlap_check_reports_an_icon_on_a_name() -> void:
+	var country := {"kind": ParchmentLabels.KIND_COUNTRY, "text": "Papal States", "hex": Vector2i(20, 16),
+		"centre": Vector2(100.0, 100.0), "angle": 0.0, "extent": Vector2(200.0, 40.0), "size": 20}
+	var on := {"kind": ParchmentLabels.KIND_ICON, "hex": Vector2i(20, 16), "rect": Rect2(90.0, 90.0, 20.0, 20.0)}
+	var off := {"kind": ParchmentLabels.KIND_ICON, "hex": Vector2i(21, 16), "rect": Rect2(900.0, 900.0, 20.0, 20.0)}
+	var items: Array[Dictionary] = [country, on, off]
+	var want: Array[String] = ["Papal States under the grain icon at (20, 16)"]
+	assert_eq(_icon_overlaps(items, &"grain"), want, "(P) an icon lying on a name is reported")
 
 
 func test_the_names_follow_the_discovered_set_when_only_the_sight_moves() -> void:

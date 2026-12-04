@@ -172,7 +172,9 @@ func test_a_country_name_costs_no_district_its_icon() -> void:
 	bare.set_mode(MapModes.Mode.GOODS)
 	var without := _icons_of_all_goods(bare, g, 36.0, [])
 	assert_gt(int(far["over_names"]), 0)
-	assert_eq(int(far["icons"]), int(without["icons"]), "country names cost no icon at 36 px")
+	# 2026-12-04: the count is greedy in placing order, so a name can let a district take an icon that the no-name layout
+	# places elsewhere (wool and timber here: 52 with names, 50 without). The invariant is that names never cost an icon.
+	assert_gte(int(far["icons"]), int(without["icons"]), "country names cost no icon at 36 px")
 	assert_eq(far["problems"], [] as Array[String])
 
 

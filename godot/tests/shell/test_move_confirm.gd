@@ -223,17 +223,19 @@ func test_a_march_into_land_at_war_asks() -> void:
 	assert_string_contains(str(_said[0][0]), "walks to %s" % Words.place(g, goal))
 
 
+## 2026-12-04: with roads removed every out-of-supply hex of this map is also enemy land, so no hex has the supply as its only risk;
+## the goal is a hex whose risks include the supply, and the question must still come once.
 func test_a_march_that_ends_out_of_supply_asks() -> void:
 	var g := _duel()
 	var army := _home(g)
 	var goal := Army.NO_HEX
 	for i: int in g.map.hex_count():
 		var hex := g.map.hex_of(i)
-		if hex != army.hex and ImproveRules.hex_distance(hex, army.hex) <= 3 \
-				and _kinds(MovePreview.to(g, SAV, army.id, hex)["risks"] as Array) == [MovePreview.RISK_OUT_OF_SUPPLY]:
+		if hex != army.hex \
+				and _kinds(MovePreview.to(g, SAV, army.id, hex)["risks"] as Array).has(MovePreview.RISK_OUT_OF_SUPPLY):
 			goal = hex
 			break
-	assert_ne(goal, Army.NO_HEX, "a hex whose one risk is the supply")
+	assert_ne(goal, Army.NO_HEX, "a hex whose risks include the supply")
 	_open(g, army)
 	var risks := MovePreview.to(g, SAV, army.id, goal)["risks"] as Array
 	var before := _state(army.id)

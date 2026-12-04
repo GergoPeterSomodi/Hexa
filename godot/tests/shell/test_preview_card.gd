@@ -54,11 +54,11 @@ func test_accepted_vineyard_fills_every_part_of_spec_6_5() -> void:
 	assert_eq(card.requirements_container().get_child_count(), 3)
 	assert_eq(card.payback_label().text, "Pays back in Autumn 1482, 10 seasons from now (at today's prices).")
 	assert_eq(card.next_label().text,
-		"Stage 2 possible (Savona (6, 13) 1 hex away). Stage 3 possible (a town within two hexes, under 1,200 m).")
+		"Stage 2 possible (Alba (6, 11) 1 hex away). Stage 3 not possible: near Asti (7, 11) is a third stage beside this district: two third stages never touch")  # Re-pinned 2026-12-04 (roads removed; 0943827 world): the hemp third stage at (7, 11) refuses the vineyard's third stage.
 
 	var caption := _caption(card)
 	assert_true(caption.visible)
-	assert_eq((caption.get_child(0) as Label).text, "A year 511 → 533")
+	assert_eq((caption.get_child(0) as Label).text, "A year 402 → 424")  # Re-pinned 2026-12-04 (roads removed; 0943827 world): was 511 → 533.
 	assert_eq((caption.get_child(1) as DeltaChip).text(), "+22", "realm gain a year by default")
 
 	var chart := card.chart()
@@ -103,7 +103,7 @@ func test_money_refusal_keeps_the_whole_card_with_its_bar() -> void:
 	assert_true(card.body_visible(), "the card still shows everything")
 	assert_eq(card.brings_container().get_child_count(), 6, "every brings line stays")
 	assert_true(card.season_strip().visible)
-	assert_eq(card.payback_label().text, "Pays back in Winter 1500, 83 seasons from now (at today's prices).")
+	assert_eq(card.payback_label().text, "Pays back in Autumn 1502, 90 seasons from now (at today's prices).")  # Re-pinned 2026-12-04 (roads removed; 0943827 world): was Winter 1500, 83.
 
 
 func test_rule_refusal_shows_only_the_refusal() -> void:
