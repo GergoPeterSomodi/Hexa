@@ -13,7 +13,7 @@ A hex is **104 x 102 map px** (`MapTiles.CELL`) [now]. On screen: 52 px wide at 
 | Kind | Today [now] | Standard [new] |
 |---|---|---|
 | Ground textures (blend) | 2 texels a map px (1,024 px over 512 map px), mipmaps, crisp 50-200 % | keep |
-| Sprite atlases (trees, relief, pieces, coast, marks) | 1 texel a map px, no mipmaps: soft or stair-stepped at 200 %, unfiltered shrink at 50 % | **2 texels a map px** for every standing thing (trees, relief, buildings, bridges); mipmaps on |
+| Sprite atlases (trees, relief, pieces, coast, marks) | 1 texel a map px: soft or stair-stepped at 200 %. Trees and relief: **2 texels a map px, mipmaps on [now]** (2x masters drawn at layer scale 0.5); pieces and the rest still 1 texel [now] | **2 texels a map px** for every standing thing (trees, relief, buildings, bridges); mipmaps on |
 | Flat ground detail sprites (coast tiles, old ground tiles) | 1 texel a map px | 1 texel allowed only for pictures with no ink and no edge sharper than 2 map px; retire with the blend |
 | Code-drawn (fields, rivers, roads, borders, army discs) | vector, antialiased, crisp at any zoom | keep; but line widths follow section 3 |
 | "Half" texture quality | 0.5 texel a map px | 1 texel a map px (half of the master) |
@@ -24,9 +24,10 @@ downsample) and at 50 % (mip 2), so every zoom is crisp and nothing is magnified
 **Drawing rule [new]:** a code-drawn sprite is drawn at 4x and box-filtered down to the 2x master (today: pieces 2x, marks
 4x, trees and relief 1x with `pygame.draw` and no antialiasing). No sprite is drawn at 1x again.
 
-**Memory [now, measured]:** one season's atlas set is 76 M texels (pieces 41 M, coast 26 M); BPTC is 1 byte a texel, so
-76 MB, 101 MB with mipmaps. All at 2x would be about 400 MB a season: too much. Hence 2x for standing things only
-(trees 2.4 M, relief 1.8 M, the pieces' standing bands); see owner decision D1.
+**Memory [now, measured]:** trees plus relief per season are now about 15.7 M texels at 2x (the 1x masters had 2.4 M
+and 1.8 M). One season's atlas set is about 110 MB with mipmaps at full quality (BPTC, 1 byte a texel; it was 76 MB
+without mipmaps before the 2x trees and relief). All at 2x would be about 400 MB a season: too much. Hence 2x for
+standing things only (trees, relief, the pieces' standing bands); see owner decision D1.
 
 ## 2. Size classes (map px at 100 %, the drawn object without its shadow)
 
@@ -81,7 +82,7 @@ within 6 OKLab ΔE of a ramp colour after the normalise step [new].
 | sand | 234,216,162 | 173,160,120 | - |
 | hills / green ridge | 132,166,86 | 92,128,70 | 52,44,46 |
 | rock ridge | 172,162,138 | 122,114,100 | 52,44,46 |
-| high ridge | 184,175,162 | 126,118,116 | 52,44,46 |
+| high ridge | 182,170,150 [now, as baked] | 122,114,106 [now, as baked] | 52,44,46 |
 | snow | 242,245,250 | 204,212,230 | 52,44,46 |
 | broadleaf (summer) | 96,158,72 / spot 130,186,92 | 70,128,60 | rim 38,60,38 |
 | conifer | 66,120,70 | 46,92,58 | rim 34,56,40 |
@@ -113,7 +114,7 @@ another style) [new]. Sprites that cross a hex edge overlap 3 px (`OVER`) [now].
 | Ground array | linear mipmap, repeat [now] | on [now] | lossless today; VRAM when the size is final |
 | UI family | linear | off [now] | lossless [now] |
 
-Today the project default canvas filter is plain linear and no atlas has mipmaps [now]: shrinking to 50 % skips texels.
+The map layers set linear with mipmaps per layer (`tile_map_view.gd` `_new_layer`) and the art test checks that every map atlas has mipmaps on [now]; shrinking to 50 % without them skips texels.
 
 ## 8. Seasons and fog
 

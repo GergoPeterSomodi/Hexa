@@ -441,9 +441,9 @@ func clear() -> void:
 				layer.queue_free()
 		if chunk != Vector2i.ZERO:
 			_chunks.erase(chunk)
-	_clear_edge_chunks(_lines, _line_chunks)
-	_clear_edge_chunks(_borders, _border_chunks)
-	_clear_edge_chunks(_areas, _area_chunks)
+	EdgeChunks.clear_chunks(_lines, _line_chunks)
+	EdgeChunks.clear_chunks(_borders, _border_chunks)
+	EdgeChunks.clear_chunks(_areas, _area_chunks)
 
 
 # ----- the sliced fill ----------------------------------------------------------------------------------------------
@@ -578,17 +578,17 @@ func _process(_delta: float) -> void:
 ## Rivers, streams and roads of one chunk (EdgeLines.for_chunk): one mesh node for the chunk, replaced when the
 ## chunk's lines change; no lines frees it.
 func set_chunk_lines(chunk: Vector2i, lines: Array[Dictionary]) -> void:
-	_set_chunk_edge_layer(_lines, _line_chunks, "Lines", chunk, lines)
+	EdgeChunks.set_chunk(_lines, _line_chunks, "Lines", chunk, lines)
 
 
 ## The chunks that have a line node.
 func line_chunks() -> Array[Vector2i]:
-	return _edge_chunk_keys(_line_chunks)
+	return EdgeChunks.keys_of(_line_chunks)
 
 
 ## All the lines of the map at once (the trial's way): cut at the chunk borders, one node a chunk.
 func set_lines(lines: Array[Dictionary]) -> void:
-	_clear_edge_chunks(_lines, _line_chunks)
+	EdgeChunks.clear_chunks(_lines, _line_chunks)
 	var cut := EdgeLines.cut(lines)
 	for chunk: Vector2i in cut:
 		var list: Array[Dictionary] = []
@@ -602,17 +602,17 @@ func set_lines(lines: Array[Dictionary]) -> void:
 ## Country borders and inner tinted bands of one chunk (BorderLines.for_chunk): one mesh node for the chunk,
 ## replaced when the chunk's borders change; [] frees it.
 func set_chunk_borders(chunk: Vector2i, lines: Array[Dictionary]) -> void:
-	_set_chunk_edge_layer(_borders, _border_chunks, "Borders", chunk, lines)
+	EdgeChunks.set_chunk(_borders, _border_chunks, "Borders", chunk, lines)
 
 
 ## The chunks that have a border node.
 func border_chunks() -> Array[Vector2i]:
-	return _edge_chunk_keys(_border_chunks)
+	return EdgeChunks.keys_of(_border_chunks)
 
 
 ## Builds every border chunk of `map` from `owner` and `palette`.
 func set_borders(map: MapData, owner: PackedByteArray, palette: PackedColorArray) -> void:
-	_clear_edge_chunks(_borders, _border_chunks)
+	EdgeChunks.clear_chunks(_borders, _border_chunks)
 	if map == null:
 		return
 	var chunks_x := ceili(float(map.cols) / float(EdgeLines.CHUNK))
@@ -643,49 +643,17 @@ func set_borders_visible(value: bool) -> void:
 ## The castle-area dashed lines of one chunk (AreaLines.for_chunk, each with its "colour" set): one mesh node for the chunk,
 ## replaced when the chunk's lines change; [] frees it. M7 6.3: z 82, under the borders.
 func set_chunk_areas(chunk: Vector2i, lines: Array[Dictionary]) -> void:
-	_set_chunk_edge_layer(_areas, _area_chunks, "Areas", chunk, lines)
+	EdgeChunks.set_chunk(_areas, _area_chunks, "Areas", chunk, lines)
 
 
 ## The chunks that have an area node.
 func area_chunks() -> Array[Vector2i]:
-	return _edge_chunk_keys(_area_chunks)
+	return EdgeChunks.keys_of(_area_chunks)
 
 
 ## Frees every area node (the gate went off, a peace, a new game).
 func clear_areas() -> void:
-	_clear_edge_chunks(_areas, _area_chunks)
-
-
-func _set_chunk_edge_layer(parent: Node2D, store: Dictionary[Vector2i, EdgeLineLayer], prefix: String,
-		chunk: Vector2i, lines: Array[Dictionary]) -> void:
-	if store.has(chunk):
-		var old := store[chunk]
-		if parent != null and old.get_parent() == parent:
-			parent.remove_child(old)
-		old.queue_free()
-		store.erase(chunk)
-	if lines.is_empty():
-		return
-	var node := EdgeLineLayer.new()
-	node.name = "%s_%d_%d" % [prefix, chunk.x, chunk.y]
-	parent.add_child(node)
-	node.set_lines(lines)
-	store[chunk] = node
-
-
-func _clear_edge_chunks(parent: Node2D, store: Dictionary[Vector2i, EdgeLineLayer]) -> void:
-	for chunk: Vector2i in store:
-		var old := store[chunk]
-		if parent != null and old.get_parent() == parent:
-			parent.remove_child(old)
-		old.queue_free()
-	store.clear()
-
-
-func _edge_chunk_keys(store: Dictionary[Vector2i, EdgeLineLayer]) -> Array[Vector2i]:
-	var out: Array[Vector2i] = []
-	out.assign(store.keys())
-	return out
+	EdgeChunks.clear_chunks(_areas, _area_chunks)
 
 
 # ----- under the parchment ------------------------------------------------------------------------------------------

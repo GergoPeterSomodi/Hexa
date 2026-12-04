@@ -7,10 +7,7 @@ full/pieces_0: density below 2.0 texel per map px
 full/pieces_1: density below 2.0 texel per map px
 full/pieces_2: density below 2.0 texel per map px
 full/pieces_2: saturation p95 above 0.65
-full/relief: density below 2.0 texel per map px
-full/relief: outer ring ink share below 0.5
 full/relief: partial-alpha edge share below 0.25
-full/trees: density below 2.0 texel per map px
 full/trees: partial-alpha edge share below 0.25
 full/trees: saturation p95 above 0.65
 half/coast_0: density below 1.0 texel per map px
@@ -23,9 +20,6 @@ half/pieces_0: density below 1.0 texel per map px
 half/pieces_1: density below 1.0 texel per map px
 half/pieces_2: density below 1.0 texel per map px
 half/pieces_2: saturation p95 above 0.65
-half/relief: density below 1.0 texel per map px
-half/relief: outer ring ink share below 0.5
 half/relief: partial-alpha edge share below 0.25
 half/shade: density below 1.0 texel per map px
-half/trees: density below 1.0 texel per map px
 half/trees: saturation p95 above 0.65

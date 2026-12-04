@@ -4,9 +4,10 @@
 It reads every map atlas under godot/assets/tiles (the full set of each season, and the half set in tiles/half) and
 measures the numbers the standard can measure from the picture and its .import file:
 
-- density: texels per map px (the full set is drawn at scale 1, the half set at scale 2 in TileMapView, so 1.0 and 0.5);
-  the target is 2.0 for the standing things and the ground (section 1), 1.0 for the flat detail (coast, shade, marks)
-  and 1.0 for every half picture (the half row of section 1);
+- density: texels per map px, from the draw scale of the atlas's layer in TileMapView (`draw` in ATLASES: 1.0 for flat
+  pictures, 0.5 for trees and relief, whose masters are 2x; the half set's layers are drawn at 2x more), so the full
+  set gives 1.0 or 2.0 and the half set 0.5 or 1.0; the target is 2.0 for the standing things and the ground (section 1),
+  1.0 for the flat detail (coast, shade, marks) and 1.0 for every half picture (the half row of section 1);
 - partial-alpha edge share of the silhouette, at least 25 % for the standing things (section 12);
 - ink on the outer ring (section 3): the share of ring pixels within 40 (RGB) of INK or the green rim, median over the
   sprites. Gated for trees and relief (always inked); printed only for the pieces (flat pieces have no ink, and no
@@ -57,21 +58,26 @@ PAGE_MAX = 4096
 #   ink rule: "gate" (the outer ring is INK or the green rim: a breach below 50 % of the ring; trees and relief are
 #   standing things, always inked), "info" (measured and printed, not gated: the pieces atlas holds flat pieces with
 #   no ink, and no manifest tags the standing ones yet), or "" (no rule: flat ground and marks).
+#   draw: the layer scale of the atlas at full quality (TileMapView._scale_for: 0.5 for trees and relief, whose
+#   TileSets have 2x cells; 1.0 for the rest). Density = 1 / draw, and the half set's layers are drawn at 2x more.
 ATLASES = {
-    "ground": {"standing": False, "density": 2.0, "ink": "", "sat": SAT_GROUND_MAX, "ground": True},
-    "shade": {"standing": False, "density": 1.0, "ink": "", "sat": None, "ground": False},
-    "coast_0": {"standing": False, "density": 1.0, "ink": "", "sat": None, "ground": False},
-    "coast_1": {"standing": False, "density": 1.0, "ink": "", "sat": None, "ground": False},
-    "marks": {"standing": False, "density": 1.0, "ink": "", "sat": None, "ground": False},
-    "trees": {"standing": True, "density": 2.0, "ink": "gate", "sat": SAT_OBJECT_MAX, "ground": False},
-    "relief": {"standing": True, "density": 2.0, "ink": "gate", "sat": SAT_OBJECT_MAX, "ground": False},
-    "pieces_0": {"standing": True, "density": 2.0, "ink": "info", "sat": SAT_OBJECT_MAX, "ground": False},
-    "pieces_1": {"standing": True, "density": 2.0, "ink": "info", "sat": SAT_OBJECT_MAX, "ground": False},
-    "pieces_2": {"standing": True, "density": 2.0, "ink": "info", "sat": SAT_OBJECT_MAX, "ground": False},
+    "ground": {"standing": False, "density": 2.0, "draw": 1.0, "ink": "", "sat": SAT_GROUND_MAX, "ground": True},
+    "shade": {"standing": False, "density": 1.0, "draw": 1.0, "ink": "", "sat": None, "ground": False},
+    "coast_0": {"standing": False, "density": 1.0, "draw": 1.0, "ink": "", "sat": None, "ground": False},
+    "coast_1": {"standing": False, "density": 1.0, "draw": 1.0, "ink": "", "sat": None, "ground": False},
+    "marks": {"standing": False, "density": 1.0, "draw": 1.0, "ink": "", "sat": None, "ground": False},
+    "trees": {"standing": True, "density": 2.0, "draw": 0.5, "ink": "gate", "sat": SAT_OBJECT_MAX, "ground": False},
+    "relief": {"standing": True, "density": 2.0, "draw": 0.5, "ink": "gate", "sat": SAT_OBJECT_MAX, "ground": False},
+    "pieces_0": {"standing": True, "density": 2.0, "draw": 1.0, "ink": "info", "sat": SAT_OBJECT_MAX, "ground": False},
+    "pieces_1": {"standing": True, "density": 2.0, "draw": 1.0, "ink": "info", "sat": SAT_OBJECT_MAX, "ground": False},
+    "pieces_2": {"standing": True, "density": 2.0, "draw": 1.0, "ink": "info", "sat": SAT_OBJECT_MAX, "ground": False},
 }
 HALF_DENSITY_TARGET = 1.0
-FULL_DENSITY = 1.0
-HALF_DENSITY = 0.5  # TileMapView draws the half set at scale 2.0 (layer.scale in _new_layer)
+
+
+def density_of(name: str, half: bool) -> float:
+    """Texels per map px of one atlas as drawn: 1 / (layer scale). The half set's layers are drawn at 2x."""
+    return 1.0 / (ATLASES[name]["draw"] * (2.0 if half else 1.0))
 
 
 def load_rgba(path: Path) -> np.ndarray:
@@ -111,12 +117,12 @@ def sprite_rects(season_dir: Path, half: bool) -> dict[str, list[tuple[int, int,
     return out
 
 
-def measure(rgba: np.ndarray, rects: list[tuple[int, int, int, int]], rules: dict, half: bool) -> dict:
+def measure(rgba: np.ndarray, rects: list[tuple[int, int, int, int]], rules: dict, density: float) -> dict:
     """The measured numbers of one atlas: per sprite (the median over the sprites), and the colour statistics
     of all its solid pixels. Pixels of a sprite that is empty are skipped."""
     height, width = rgba.shape[:2]
     out = {"width": width, "height": height, "page_ok": max(width, height) <= PAGE_MAX,
-           "density": HALF_DENSITY if half else FULL_DENSITY, "sprites": 0}
+           "density": density, "sprites": 0}
     edge_shares: list[float] = []
     ink_shares: list[float] = []
     sat_hist = np.zeros(1001, dtype=np.int64)
@@ -201,7 +207,7 @@ def collect() -> tuple[list[str], list[dict], dict[str, list[str]]]:
                 digest = hashlib.sha256(path.read_bytes()).hexdigest()
                 if digest not in seen:
                     seen.add(digest)
-                    m = measure(load_rgba(path), rects.get(name, []), rules, kind == "half")
+                    m = measure(load_rgba(path), rects.get(name, []), rules, density_of(name, kind == "half"))
                     rows.append({"kind": kind, "name": name, "season": season, **m})
                     for rule, detail in breaches(name, kind, m):
                         key = f"{kind}/{name}: {rule}"
