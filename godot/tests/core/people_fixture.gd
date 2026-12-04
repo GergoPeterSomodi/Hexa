@@ -53,10 +53,10 @@ static func no_food(defs: GameDefs = null) -> GameDefs:
 
 
 ## The 1480 scenario as Genoa on seed 1480 with calm weather (a copy of `defs` with weather_odds 100, 0, 0).
-static func genoa(defs: GameDefs = null, fixture: bool = false, pinned: bool = true) -> Game:
+static func genoa(defs: GameDefs = null, fixture: bool = false) -> Game:
 	var d := copy_of(defs)
 	d.weather_odds = PackedInt32Array([100, 0, 0])
-	var g := EconomyFixture.new_scenario(d, EconomyFixture.SEED, pinned)
+	var g := Game.new_scenario(EconomyFixture.map(), d, d.scenarios[d.scenarios.size() - 1], EconomyFixture.SEED)
 	if fixture:
 		g.improvement.clear(EconomyFixture.VINEYARD_HEX)
 		g.districts.clear()

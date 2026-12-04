@@ -109,7 +109,6 @@ func test_setup_with_no_game_draws_nothing() -> void:
 func test_a_work_lost_with_its_land_loses_its_mark() -> void:
 	Session.new_scenario(String(Session.defs().scenarios.back().id), MapScene.START_SEED, &"GEN")
 	var game := Session.game
-	EconomyFixture.pin_goods(game)  # master's goods districts (the search moved with the mine rule): Genoa has a piece to upgrade
 	_marks.setup(game)
 	var found := {}
 	for i: int in Territory.districts(game, Countries.by_tag(game, &"GEN").id):

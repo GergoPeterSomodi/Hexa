@@ -416,7 +416,7 @@ func test_opening_sorting_hovering_every_page_leaves_the_game_as_it_was() -> voi
 	var app := env["app"] as App
 	await _play_setup(vp, app)
 	var game := Session.game
-	assert_eq(game.digest(), InsightsFixture.genoa_1483(false).digest(), "the keys played what the fixture plays")
+	assert_eq(game.digest(), InsightsFixture.genoa_1483().digest(), "the keys played what the fixture plays")
 	_count_events()
 	var before := _state(game)
 	var touched := {"pages": 0, "tabs": 0, "segments": 0, "sorts": 0, "rows": 0, "hovers": 0, "older": 0, "cards": 0, "headers": 0}
@@ -443,7 +443,7 @@ func test_opening_sorting_hovering_every_page_leaves_the_game_as_it_was() -> voi
 	for sig: String in after["events"]:
 		assert_eq(int(after["events"][sig]), 0, "no %s was emitted" % sig)
 	# The twin: that game and a fresh one play eight more seasons to one digest (the reading left no trace in the play).
-	var twin := InsightsFixture.genoa_1483(false)  # unpinned, as the read game is (Session builds the generator's own districts)
+	var twin := InsightsFixture.genoa_1483()
 	for _n: int in 8:
 		Season.run(game)
 		Season.run(twin)

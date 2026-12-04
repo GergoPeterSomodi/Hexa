@@ -1,5 +1,29 @@
 # Mining rule, 2026-12-04
 
+## Revision (owner decision, same day): add-only
+
+The owner ruled that the 1480 start must stay exactly as on master. Two rules now exist side by side:
+
+- **The map generator keeps the old rule**: a mine or quarry at stage 3 needs a town within two hexes. The search in
+  `WorldImprove` (`_domain_of`) calls `ImproveRules.cell_allowed(..., generator = true)`.
+- **The player's rule is the new one**: a mine or quarry at stage 3 needs no town (it keeps the stage-2 place rule).
+  The player's upgrades (`upgrade_check`, `build_check`, `build_options`) and the improve card use the default
+  (`generator = false`). `violations()` uses the default too: the old rule's worlds satisfy the relaxed one.
+- **Measured**: the 1480 start with the current code equals master's start. A state dump of `Game.new_scenario` / the
+  economy fixture game (seed 1480, no pin) has the same digest, the same `main_use` and `level` rows, the same goods rows
+  and the same by-family and by-level counts on master cfb5b02 and on this branch.
+- **Effect for the player**: mines and quarries at stage 3 can be reached only by upgrading a stage-2 mine or quarry
+  that already stands within two hexes of a place. A new stage-3 mine or quarry is still not built on a hex with no town.
+  Generated worlds are unchanged.
+- **Tests**: the fixture pin is removed (`economy_fixture.gd`, `economy_districts_1480.gd`, the pinned flags of the
+  AI, people and insights fixtures) and the test re-pins that existed only because of the pin are reverted to master.
+  What is still new: `test_world_improve_cells.gd` (the player's rule, and the generator's rule for the same hex),
+  `test_refill_close.gd` (the refill invariant), `test_world_improve.gd` line for the smelter (generator flag), and the
+  refill order in `season.gd`. The top-stage bound in `test_world_improve.gd` is master's, unchanged.
+
+The sections below are the first version of this note. Where they say the 1480 goods were pinned, or that a test was
+re-pinned for the pin, they are superseded by this revision.
+
 ## What changed
 
 - **The rule.** Mines and quarries at stage 3 no longer need a town within two hexes. They keep the stage-2 place rule

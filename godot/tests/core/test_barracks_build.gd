@@ -14,7 +14,7 @@ var _town := Army.NO_HEX
 
 ## The 1480 game, calm, Milan chosen, events cleared.
 func _game() -> Game:
-	var g := EconomyFixture.game(MLO, false, true, EconomyFixture.SEED, true, false)
+	var g := EconomyFixture.game(MLO)
 	_town = _free_town(g, MLO)
 	g.events.clear()
 	return g

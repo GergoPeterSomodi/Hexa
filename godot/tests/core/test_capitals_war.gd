@@ -32,7 +32,7 @@ func after_each() -> void:
 
 
 func _game(player: StringName = SAV) -> Game:
-	var g := EconomyFixture.game(player, false, true, EconomyFixture.SEED, true, false)
+	var g := EconomyFixture.game(player)
 	for c: Country in g.countries:
 		g.dev_money(c.tag, 100000)
 		for gid: int in g.defs.goods.size():

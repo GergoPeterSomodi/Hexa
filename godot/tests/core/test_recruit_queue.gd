@@ -27,7 +27,7 @@ func after_each() -> void:
 
 ## The calm 1480 game as Milan, with money and goods to spare (through the logged developer doors).
 func _game() -> Game:
-	var g := EconomyFixture.game(MLO, false, true, EconomyFixture.SEED, true, false)
+	var g := EconomyFixture.game(MLO)
 	g.dev_money(MLO, 100000)
 	for gid: int in g.defs.goods.size():
 		g.dev_goods(MLO, gid, 500)

@@ -18,7 +18,6 @@ var _next_id := 90
 func before_each() -> void:
 	var defs := EconomyFixture.defs()  # calm weather: a save does not carry the weather until Snapshot does (N5)
 	_g = Game.new_scenario(load(MAP_PATH) as MapData, defs, defs.scenarios[defs.scenarios.size() - 1], 1480)
-	EconomyFixture.pin_goods(_g)
 	assert_true(bool(_g.act("choose_country", {"tag": &"GEN"})["ok"]))
 	_g.improvement.clear(SAVONA)
 
@@ -56,7 +55,6 @@ func _rich_game() -> Game:
 	defs.start_treasury_base = 1000000
 	defs.reserve_seasons = 10000
 	var g := Game.new_scenario(load(MAP_PATH) as MapData, defs, defs.scenarios[defs.scenarios.size() - 1], 1480)
-	EconomyFixture.pin_goods(g)
 	assert_true(bool(g.act("choose_country", {"tag": &"GEN"})["ok"]))
 	g.improvement.clear(SAVONA)
 	return g

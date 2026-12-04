@@ -181,7 +181,7 @@ func test_each_of_the_five_questions_is_answered_in_at_most_four_inputs() -> voi
 	var vp := env["vp"] as SubViewport
 	var app := env["app"] as App
 	await _play_setup(vp, app)
-	assert_eq(Session.game.digest(), InsightsFixture.genoa_1483(false).digest(), "the keys played what the fixture plays")
+	assert_eq(Session.game.digest(), InsightsFixture.genoa_1483().digest(), "the keys played what the fixture plays")
 	var counts: Array[int] = []
 	counts.append(await _question_1(vp, app))
 	counts.append(await _question_2(vp, app))

@@ -39,6 +39,9 @@ func test_the_cell_rules_put_each_family_on_its_ground() -> void:
 	var lone_rock := rock.merged({"town_distance": 3}, true)
 	assert_true(ImproveRules.cell_allowed(ImproveRules.MINES, 3, lone_rock), "a mine at stage 3 needs no town")
 	assert_true(ImproveRules.cell_allowed(ImproveRules.QUARRY, 3, lone_rock), "a quarry at stage 3 needs no town")
+	# The map generator keeps the old rule: the same hex is refused there, so the 1480 start is unchanged.
+	assert_false(ImproveRules.cell_allowed(ImproveRules.MINES, 3, lone_rock, true), "the generator still needs a town")
+	assert_false(ImproveRules.cell_allowed(ImproveRules.QUARRY, 3, lone_rock, true), "the generator still needs a town (quarry)")
 	var no_place := rock.merged({"town_distance": 3, "place_distance": 3}, true)
 	assert_false(ImproveRules.cell_allowed(ImproveRules.MINES, 3, no_place), "a mine at stage 3 still needs a place within two hexes")
 	assert_false(ImproveRules.cell_allowed(ImproveRules.QUARRY, 3, no_place), "a quarry at stage 3 still needs a place within two hexes")

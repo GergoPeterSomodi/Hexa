@@ -664,7 +664,8 @@ func _domain_of(i: int) -> int:
 	if bool(facts["pass"]):
 		return mask | (1 << ImproveRules.option_of(ImproveRules.CASTLE, 1)) | (1 << ImproveRules.option_of(ImproveRules.CASTLE, 2))
 	for opt: int in range(1, _opt_family.size()):
-		if ImproveRules.cell_allowed(_opt_family[opt], _opt_level[opt], facts):
+		# The search is the map generator: it keeps the old town rule for mines and quarries (see cell_allowed).
+		if ImproveRules.cell_allowed(_opt_family[opt], _opt_level[opt], facts, true):
 			mask = mask | (1 << opt)
 	return mask
 

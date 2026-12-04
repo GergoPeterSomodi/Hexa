@@ -434,7 +434,7 @@ func test_keys_do_nothing_while_the_map_is_off() -> void:
 
 func test_the_replay_of_a_merge_and_a_split_through_the_session_is_the_same_game() -> void:
 	var turin := Vector2i(5, 9)
-	var g := EconomyFixture.game(&"SAV", false, true, EconomyFixture.SEED, false, false)
+	var g := EconomyFixture.game(&"SAV", false, true, EconomyFixture.SEED, false)
 	var c := Countries.by_tag(g, &"SAV")
 	g.dev_money(&"SAV", 3000 - c.treasury)
 	var iron := g.defs.good_id(&"iron")

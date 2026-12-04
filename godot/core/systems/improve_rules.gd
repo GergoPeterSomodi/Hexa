@@ -134,7 +134,9 @@ static func option_of(family_id: int, level_value: int) -> int:
 
 ## The cell rules: whether a family may stand at a level on a hex with these facts (see facts_at). Places and passes
 ## are decided before the rules (see _domain_of): this is the rule for a free hex.
-static func cell_allowed(family_id: int, level_value: int, facts: Dictionary) -> bool:
+## Two rules for a mine or quarry at stage 3 (2026-12-04): the player's (the default) needs no town; the map generator's
+## (`generator` true, WorldImprove's search) keeps the old town rule, so the 1480 start is the same world as before.
+static func cell_allowed(family_id: int, level_value: int, facts: Dictionary, generator: bool = false) -> bool:
 	if family_id == NONE:
 		return level_value == 0
 	if family_id == SETTLEMENT or family_id == CASTLE:
@@ -157,11 +159,11 @@ static func cell_allowed(family_id: int, level_value: int, facts: Dictionary) ->
 	var mining := family_id == MINES or family_id == QUARRY
 	var upland_cover := cover_id == WorldCover.WOODS or cover_id == WorldCover.GRASSLAND
 	# The level's reach: level 2 within two hexes of a place; level 3 within two hexes of a town and not in the hills
-	# (a mine or a quarry is in the hills by its nature, so it takes no town: removed 2026-12-04, it keeps the place rule).
+	# (a mine or a quarry is in the hills by its nature: for the player it takes no town at stage 3, see the header).
 	if level_value >= 2 and place > 2:
 		return false
 	if level_value == 3:
-		if town > 2 and not mining:
+		if town > 2 and (generator or not mining):
 			return false
 		if not mining and not coast and metres > HIGH_M - 200.0:
 			return false

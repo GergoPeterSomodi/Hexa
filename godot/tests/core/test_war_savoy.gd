@@ -38,7 +38,7 @@ var _vercelli := 0
 
 
 func before_each() -> void:
-	_g = EconomyFixture.game(SAV, false, true, EconomyFixture.SEED, false, false)
+	_g = EconomyFixture.game(SAV, false, true, EconomyFixture.SEED, false)
 	Movement.clear_test_hostility()
 	var c := Countries.by_tag(_g, SAV)
 	assert_true(_g.dev_money(SAV, TREASURY - c.treasury), "the treasury is set to 1,500")
